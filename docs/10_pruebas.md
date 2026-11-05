@@ -10,7 +10,7 @@ Las pruebas de carga (CP11, CP12) las corre el simulador de `tools/simulador/` y
 
 | Caso | Criterio | Necesita ver la pantalla | Estado |
 |---|---|---|---|
-| CP01 | Publicación y sincronización en < 60 s | No | ✅ 5 de 10: ≤ 2,5 s (28/10/2026) |
+| CP01 | Publicación y sincronización en < 60 s | No | ✅ 10 de 10, versión final: ≤ 2,3 s (05/11/2026) |
 | CP02 | Segmentación por pantalla, ubicación y edificio | No (necesita 2 reproductores) | Sin ejecutar |
 | CP03 | Orden de prioridad | No | ✅ 1 de 2 vueltas, 6 pasos correctos (28/10/2026) |
 | CP04 | Alerta global con sonido, < 2 s (p95) | La latencia no; el sonido sí | ✅ 5 de 10: ≤ 0,5 s, sonó en todas (28/10/2026) |
@@ -352,6 +352,31 @@ Cuestionario SUS estándar (10 ítems, escala 1–5) a operadores del CMS despu�
 ## 4. Registro de corridas
 
 Las planillas completas de cada corrida se agregan debajo, con la fecha. La más reciente va primero.
+
+### 05/11/2026 — CP01 sobre la versión final, por log
+
+**Condiciones.** Versión `2714363` en la Pi, monitor Philips conectado y sin mirar la pantalla. Red: la Pi llega al CMS por lo que indique su `/etc/hosts` (Tailscale según `09` §16; no se comprobó en esta corrida).
+
+**Cómo se corrió.** Los 10 Guardar los hizo un script por HTTP real contra el CMS, con 36 s entre uno y otro. Para que cada cambio se viera enseguida, la pantalla usó una playlist de prueba de dos textos de 8 s, y al terminar volvió a la suya. El título llevaba el número de repetición, así el log muestra que se reproduce la versión nueva.
+
+| # | `MQTT comando publicado` (CMS) | Aviso recibido (Pi) | `Sync OK` (Pi) | Latencia | Título nuevo en el log, tras el aviso |
+|---|---|---|---|---|---|
+| 1 | 13:22:24,800 | 13:22:24,635 | 13:22:26,462 | 1,66 s | "CP01 prueba 1", 1,98 s |
+| 2 | 13:23:01,253 | 13:23:01,096 | 13:23:03,291 | 2,04 s | "CP01 prueba 2", 2,27 s |
+| 3 | 13:23:40,590 | 13:23:40,422 | 13:23:42,249 | 1,66 s | "CP01 prueba 3", 1,91 s |
+| 4 | 13:24:17,042 | 13:24:16,875 | 13:24:18,695 | 1,65 s | "CP01 prueba 4", 1,84 s |
+| 5 | 13:24:53,589 | 13:24:53,426 | 13:24:55,168 | 1,58 s | "CP01 prueba 5", 1,76 s |
+| 6 | 13:25:30,158 | 13:25:29,993 | 13:25:30,870 | 0,71 s | "CP01 prueba 6", 1,01 s |
+| 7 | 13:26:06,662 | 13:26:06,501 | 13:26:08,980 | 2,32 s | "CP01 prueba 7", 2,52 s |
+| 8 | 13:26:43,208 | 13:26:43,151 | 13:26:44,702 | 1,49 s | "CP01 prueba 8", 1,60 s |
+| 9 | 13:27:19,747 | 13:27:19,583 | 13:27:20,506 | 0,76 s | "CP01 prueba 9", 1,09 s |
+| 10 | 13:27:56,266 | 13:27:56,103 | 13:27:58,276 | 2,01 s | "CP01 prueba 10", 2,32 s |
+
+**Resultado: ✅ cumple en 10 de 10.** Latencia promedio 1,59 s, máxima 2,32 s, contra un límite de 60 s. La parte mayor es la demora al azar de 0 a 2 s del aviso, que es a propósito.
+
+**Relojes.** El aviso aparece en la Pi unos 0,16 s *antes* de que el CMS registre la publicación, algo imposible con relojes iguales (en la repetición 8, 0,06 s). O el reloj de la Pi va atrasado, o el CMS registra después de publicar, o ambas cosas. Con esos relojes, la latencia puede estar subestimada en unos 0,2 s. No cambia el veredicto. La última columna se mide sólo con el reloj de la Pi, sin ese error.
+
+**Queda sin ver:** el texto en la pantalla.
 
 ### 28/10/2026 — Acceso remoto de desarrollo (Tailscale y espejo), en casa
 
