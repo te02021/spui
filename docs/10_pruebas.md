@@ -12,7 +12,7 @@ Las pruebas de carga (CP11, CP12) las corre el simulador de `tools/simulador/` y
 |---|---|---|---|
 | CP01 | Publicación y sincronización en < 60 s | No | ✅ 10 de 10, versión final: ≤ 2,3 s (05/11/2026) |
 | CP02 | Segmentación por pantalla, ubicación y edificio | No (necesita 2 reproductores) | Sin ejecutar |
-| CP03 | Orden de prioridad | No | ✅ 1 de 2 vueltas, 6 pasos correctos (28/10/2026) |
+| CP03 | Orden de prioridad | No | ✅ 2 de 2 vueltas, versión final: 6 pasos correctos (05/11/2026) |
 | CP04 | Alerta global con sonido, < 2 s (p95) | La latencia no; el sonido sí | ✅ 5 de 10: ≤ 0,5 s, sonó en todas (28/10/2026) |
 | CP05 | Corte de red sin interrupción | No (se ve en el log) | ✅ Cumple (3 de 3, 25 y 27/10/2026) |
 | CP06 | Resincronización tras el corte, < 60 s | No | ✅ Cumple (3 de 3: 0,8–38,6 s) |
@@ -352,6 +352,28 @@ Cuestionario SUS estándar (10 ítems, escala 1–5) a operadores del CMS despu�
 ## 4. Registro de corridas
 
 Las planillas completas de cada corrida se agregan debajo, con la fecha. La más reciente va primero.
+
+### 05/11/2026 — CP03 sobre la versión final, por log
+
+**Condiciones.** Versión `2714363` en la Pi, monitor Philips conectado y sin mirar la pantalla. Parlante apagado: el sonido no es parte de este caso. Red sin comprobar, como en CP01.
+
+**Cómo se corrió.** Un script hizo las acciones por HTTP real contra el CMS (formulario de la pantalla, botones de la regla y de la alerta), con 32 s entre una y otra. Las reglas y la alerta, dirigida a esta pantalla, se crearon inactivas y se borraron al terminar. Cada playlist de prueba tenía un texto de 8 s con su nombre. Entre vuelta y vuelta se desactivó la regla A, porque el paso 1 arranca sin reglas. La regla A es la 30 y la B, la 31.
+
+| Paso | Esperado | Vuelta 1 | Vuelta 2 | En el log de la Pi |
+|---|---|---|---|---|
+| 1. Sin reglas ni respaldo | Pantalla de espera | ✅ 14:36:40 | ✅ 14:40:58 | `[FALLBACK] Sin programación` |
+| 2. Sólo respaldo | Playlist de respaldo | ✅ 14:37:11 | ✅ 14:41:30 | `programacion=None`, "CP03 respaldo" |
+| 3. Regla A, prioridad 5 | Playlist de A | ✅ 14:37:43 | ✅ 14:42:03 | `programacion=30`, "CP03 regla A" |
+| 4. Regla B, prioridad 10 | Playlist de B | ✅ 14:38:17 | ✅ 14:42:35 | `programacion=31`, "CP03 regla B" |
+| 5. Se desactiva B | Vuelve a A | ✅ 14:38:47 | ✅ 14:43:06 | `programacion=30`, "CP03 regla A" |
+| 6. Se activa la alerta | Alerta | ✅ 14:39:19 | ✅ 14:43:38 | `Alerta de emergencia recibida — id=58`, `ALERTA: CP03 alerta` |
+| 6. Se desactiva | Vuelve a A | ✅ 14:39:51 | ✅ 14:44:10 | `Alerta desactivada — volviendo a programación normal`, "CP03 regla A" |
+
+**Resultado: ✅ cumple en 2 de 2 vueltas, los 6 pasos.** Desde el pedido al CMS hasta el `Sync OK`, los cambios de regla o de respaldo tardaron entre 0,79 y 3,17 s. La alerta llegó en 0,13 y 0,21 s, y la baja en 0,09 y 0,05 s. Estos tiempos no son un criterio de CP03 y dependen de los relojes de las dos máquinas (§2.2).
+
+Durante la alerta hubo un sync periódico (`programacion=30 alerta=58`) y no la cortó. Al terminar, la Pi volvió a su playlist original y no apareció ningún 429 ni error.
+
+**Queda sin ver:** lo que se dibujó en la pantalla.
 
 ### 05/11/2026 — CP01 sobre la versión final, por log
 
