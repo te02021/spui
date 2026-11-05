@@ -38,7 +38,12 @@ sudo apache2ctl -M 2>/dev/null | grep -E 'proxy_wstunnel|proxy_http|proxy_fcgi|p
 grep -E '^pm(\.max_children)? ' /etc/php/8.4/fpm/pool.d/www.conf
 ```
 
-También hace falta saber si la VM tiene salida hacia el bucket S3 y si las Pi del piloto llegan al 443 y al 8883.
+También hace falta saber si la VM tiene salida hacia el bucket S3 y si las Pi del piloto llegan al 443 y al 8883. Para el S3, el primer comando muestra sólo la dirección y el puerto, sin las claves; el segundo imprime un código: cualquiera, incluso 403, significa que llega, y `000` que no llega o que ese S3 no usa HTTPS (probar con `http://`):
+
+```bash
+grep -E 'S3_ENDPOINT|S3_PORT' <carpeta_de_la_intranet>/.env.local.php
+curl -s -o /dev/null -w '%{http_code}\n' --max-time 10 https://<direccion>:<puerto>/
+```
 
 ## 3. Pasos para la migración, cuando se defina la fecha
 

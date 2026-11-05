@@ -158,7 +158,10 @@ Lo que falta para cerrar el Proyecto Final, con la sección del Informe que comp
 | Pendiente | Sección | Depende de |
 |---|---|---|
 | Repetir las pruebas sobre la versión final del reproductor (`10_pruebas.md` §1.2) | §9.11 | Mateo, por log |
-| Simulador con 10, 25, 50 y 100: gráfico de latencia, recursos y ancho de banda por escenario | §9.11 (a, b) | Se puede en desarrollo; después en la VM |
+| Simulador con 10, 25, 50 y 100: gráfico de latencia, recursos y ancho de banda por escenario | §9.11 (a, b) | Primero en una VM local parecida a la de la intranet (2 núcleos, 3,8 GB); después en la VM real |
+| Revisar los cambios marcados del Informe v9: aceptar o rechazar cada uno en Word | Todo el Informe | Mateo |
+| Consultas a la VM de la intranet (`08_pendientes_vm.md` §2) | §9.3 | Mateo |
+| Subidas con archivos reales: foto de celular, video con saltos en la barra, un video que no cumpla y su llegada a la Pi | §9.11 | Mateo |
 | CP02, segmentación | Tabla 7 | Segundo reproductor real |
 | CP10 con la pantalla del piloto | §9.5, Tabla 7 | Alguien mirando la pantalla |
 | Hardening de la Pi: cortafuegos, SSH con clave, actualizaciones, usuario sin `sudo` | §9.9 | Mateo, con vuelta atrás si se corta el SSH |
