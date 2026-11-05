@@ -13,7 +13,7 @@ Las pruebas de carga (CP11, CP12) las corre el simulador de `tools/simulador/` y
 | CP01 | Publicación y sincronización en < 60 s | No | ✅ 10 de 10, versión final: ≤ 2,3 s (05/11/2026) |
 | CP02 | Segmentación por pantalla, ubicación y edificio | No (necesita 2 reproductores) | Sin ejecutar |
 | CP03 | Orden de prioridad | No | ✅ 2 de 2 vueltas, versión final: 6 pasos correctos (05/11/2026) |
-| CP04 | Alerta global con sonido, < 2 s (p95) | La latencia no; el sonido sí | ✅ 5 de 10: ≤ 0,5 s, sonó en todas (28/10/2026) |
+| CP04 | Alerta global con sonido, < 2 s (p95) | La latencia no; el sonido sí | ✅ 10 de 10, versión final: ≤ 0,3 s (05/11/2026); el sonido, oído el 28/10/2026 en 5 de 5 |
 | CP05 | Corte de red sin interrupción | No (se ve en el log) | ✅ Cumple (3 de 3, 25 y 27/10/2026) |
 | CP06 | Resincronización tras el corte, < 60 s | No | ✅ Cumple (3 de 3: 0,8–38,6 s) |
 | CP07 | Descarga interrumpida o archivo alterado no entra a caché | No | ✅ Cumple (descarga 2 de 2, alterado 3 de 3) |
@@ -352,6 +352,35 @@ Cuestionario SUS estándar (10 ítems, escala 1–5) a operadores del CMS despu�
 ## 4. Registro de corridas
 
 Las planillas completas de cada corrida se agregan debajo, con la fecha. La más reciente va primero.
+
+### 05/11/2026 — CP04 sobre la versión final, por log
+
+**Condiciones.** Versión `2714363` en la Pi, monitor Philips conectado y sin mirar la pantalla, parlante apagado. Red sin comprobar, como en CP01.
+
+**Cómo se corrió.** Un script hizo los 10 Activar y Desactivar por HTTP real contra el CMS, sobre una alerta de alcance Todas (id 59), con 15 s de alerta y 20 s entre una repetición y la siguiente. La alerta se borró al terminar. La Pi era el único reproductor conectado.
+
+| # | Se pide Activar (PC) | `MQTT alerta publicada` (CMS) | Recibida (Pi) | Pedido → Pi | Imagen, tras recibir | Primer sonido, tras recibir | Se pide Desactivar (PC) | Baja recibida (Pi) | Pedido → Pi |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 14:48:03,923 | 14:48:04,044 | 14:48:03,890 | −0,03 s | 0,07 s | 0,40 s | 14:48:19,098 | 14:48:19,195 | 0,10 s |
+| 2 | 14:48:39,408 | 14:48:39,638 | 14:48:39,680 | 0,27 s | 0,07 s | 1,09 s | 14:48:54,696 | 14:48:54,672 | −0,02 s |
+| 3 | 14:49:14,877 | 14:49:15,086 | 14:49:15,106 | 0,23 s | 0,02 s | 1,05 s | 14:49:30,146 | 14:49:30,256 | 0,11 s |
+| 4 | 14:49:50,493 | 14:49:50,655 | 14:49:50,496 | 0,00 s | 0,18 s | 0,64 s | 14:50:05,708 | 14:50:05,740 | 0,03 s |
+| 5 | 14:50:25,974 | 14:50:26,207 | 14:50:26,051 | 0,08 s | 0,07 s | 1,09 s | 14:50:41,287 | 14:50:41,324 | 0,04 s |
+| 6 | 14:51:01,538 | 14:51:01,715 | 14:51:01,557 | 0,02 s | 0,17 s | 1,20 s | 14:51:16,805 | 14:51:16,966 | 0,16 s |
+| 7 | 14:51:37,085 | 14:51:37,327 | 14:51:37,241 | 0,16 s | 0,15 s | 1,17 s | 14:51:52,407 | 14:51:52,442 | 0,04 s |
+| 8 | 14:52:12,692 | 14:52:12,953 | 14:52:12,795 | 0,10 s | 0,17 s | 0,65 s | 14:52:28,009 | 14:52:28,236 | 0,23 s |
+| 9 | 14:52:48,318 | 14:52:48,504 | 14:52:48,350 | 0,03 s | 0,11 s | 0,59 s | 14:53:03,579 | 14:53:03,630 | 0,05 s |
+| 10 | 14:53:23,875 | 14:53:24,139 | 14:53:23,983 | 0,11 s | 0,12 s | 0,58 s | 14:53:39,197 | 14:53:39,270 | 0,07 s |
+
+**Resultado: ✅ cumple en 10 de 10.** Desde que se pide Activar hasta que la Pi recibe la alerta pasan 0,27 s como máximo, contra un límite de 2 s. Con 10 repeticiones, ese máximo es también el p95. Activar respondió en 158 a 319 ms y Desactivar, en 180 a 345 ms.
+
+**La medida.** La de §3 (de `MQTT alerta publicada` a recibida) no sirve acá: en 8 de 10 repeticiones la Pi recibe *antes* de esa línea, hasta 0,16 s, porque el CMS la escribe después de publicar y los relojes pueden diferir. Por eso se midió desde el pedido, que siempre es anterior a la publicación. Aun así dos valores dan negativos, así que el reloj de la Pi va algo atrasado respecto de la PC. Si ese desfase fuera de 0,2 s, como se estimó en CP01, el máximo sería cerca de 0,5 s y seguiría cumpliendo. Las columnas "tras recibir" se miden sólo con el reloj de la Pi.
+
+**Sonido.** En las 10 activaciones el log dice `Sonido de alerta reproduciendo` y se repite mientras la alerta sigue activa. Después de cada baja no aparece ninguna línea más. Eso muestra el intento, no que se oiga: el parlante estaba apagado. Lo último oído es del 28/10/2026, en 5 activaciones.
+
+Durante las alertas hubo syncs periódicos (`alerta=59`) y no las cortaron. No apareció ningún 429 ni error.
+
+**Queda sin ver ni oír:** la imagen de la alerta en la pantalla y el sonido.
 
 ### 05/11/2026 — CP03 sobre la versión final, por log
 
