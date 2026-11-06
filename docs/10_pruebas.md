@@ -219,11 +219,11 @@ Cada paso es una repetición. Se corre la secuencia completa 2 veces.
 2. Le agrega un byte y espera (hasta 15 min) la línea `Archivo del caché alterado o incompleto (hash distinto): <archivo> — se descarta.` y que la descarga nueva termine. Suele llegar con el próximo sync, sin esperar a que le toque reproducirse.
 3. Al final compara el SHA-256 del archivo con el que tenía antes de alterarlo: tienen que coincidir.
 
-**B. Descarga interrumpida:** `bash /opt/spui/pruebas/cp07.sh descarga`, 2 repeticiones.
-1. Con el script esperando, subir al CMS un video grande (cientos de MB) y agregarlo a la playlist de la pantalla.
+**B. Descarga interrumpida:** `bash /opt/spui/pruebas/cp07.sh descarga <archivo>`, 2 repeticiones, con un video de la playlist que tarde más de unos segundos en bajar.
+1. El script altera el archivo, y el cliente lo descarta y lo vuelve a bajar en el próximo sync. Sin `<archivo>`, hay que subir un video grande al CMS y agregarlo a la playlist mientras el script espera.
 2. Apenas aparece `Descargando media: <archivo>`, el script corta la red y comprueba que el archivo **no** quedó con su nombre final. A lo sumo queda el `.part`, y si la descarga falló el cliente lo borra.
-3. Después de 60 s restaura y espera hasta 10 min a que la descarga se complete.
-4. Si el archivo terminó de bajar antes del corte, la prueba no vale: el script lo avisa, y hay que repetir con un archivo más grande.
+3. Después de 60 s restaura y espera hasta 10 min a que el archivo esté completo y con el hash que indica el último sync. No alcanza con que exista el nombre.
+4. Si el nombre final aparece durante el corte, la prueba no vale y hay que repetirla sin tocar ese archivo. Si bajó antes del corte, repetir con uno más grande.
 
 Cubierto además por los tests de `pi-client/tests/`.
 

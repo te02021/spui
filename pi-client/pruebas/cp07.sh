@@ -4,13 +4,14 @@
 #
 # Uso, en la Pi:
 #     bash /opt/spui/pruebas/cp07.sh alterado [archivo]   # variante A
-#     bash /opt/spui/pruebas/cp07.sh descarga             # variante B
+#     bash /opt/spui/pruebas/cp07.sh descarga [archivo]   # variante B
 #
 # A: altera un archivo del caché (agrega un byte) y espera a que el cliente lo
 #    descarte al ir a reproducirlo y lo vuelva a bajar. Sin [archivo] ofrece la
 #    lista. Tiene que ser uno de la playlist que se está mostrando.
-# B: espera a que empiece una descarga (subir un video grande al CMS y
-#    agregarlo a la playlist de esta pantalla mientras el script espera), corta
+# B: espera a que empiece una descarga. Con [archivo], un video de la playlist,
+#    la fuerza él mismo alterándolo; sin él, hay que subir un video grande al
+#    CMS y agregarlo a la playlist de esta pantalla mientras espera. Corta
 #    la red en medio de la descarga y comprueba que el archivo no quedó con su
 #    nombre final. Después restaura y espera a que la descarga se complete.
 
@@ -105,52 +106,95 @@ PY
     fi
 }
 
+# Hash que el último sync guardado espera para ese archivo. Vacío si no lo encuentra.
+hash_esperado() {
+    python3 -I - "$CACHE/spui.db" "$1" <<'PY'
+import json, sqlite3, sys
+try:
+    fila = sqlite3.connect(f'file:{sys.argv[1]}?mode=ro', uri=True).execute(
+        "SELECT value FROM sync_data WHERE key = 'ultimo_sync'").fetchone()
+    pantallas = (json.loads(fila[0]) if fila else {}).get('pantallas') or [{}]
+    for item in ((pantallas[0].get('playlist') or {}).get('items') or []):
+        c = item.get('contenido') or {}
+        if (c.get('url_descarga') or '').rstrip('/').split('/')[-1] == sys.argv[2]:
+            print(c.get('hash_archivo') or '')
+            break
+except Exception:
+    pass
+PY
+}
+
+# El temporal lleva el proceso y el hilo en el nombre: <archivo>.<pid>-<hilo>.part
+hay_parcial() {
+    compgen -G "$MEDIA/$1.*.part" > /dev/null && echo sí || echo no
+}
+
 variante_descarga() {
-    local t0 t_desc linea archivo limite=1800 t_rest t_ok final_corte part_corte
+    local archivo=${1:-} t0 t_desc linea limite=1800 t_rest t_ok final_corte=no part_inicio part_fin esperado fin
+    if [ -n "$archivo" ] && [ ! -f "$MEDIA/$archivo" ]; then echo "No existe $MEDIA/$archivo"; exit 1; fi
     encabezado "CP07 B (descarga interrumpida)"
     t0=$(ahora)
     echo "Esperando que empiece una descarga (hasta $limite s)."
-    echo "Ahora: subí un video grande al CMS y agregalo a la playlist de esta pantalla."
-    t_desc=$(esperar_log "$t0" "Descargando media: " "$limite") || { echo "No empezó ninguna descarga."; exit 1; }
-    linea=$(log_desde "$t0" | grep "Descargando media: " | head -1)
+    if [ -n "$archivo" ]; then
+        # Un byte de más alcanza: el cliente lo descarta en el próximo sync y lo vuelve a bajar.
+        printf 'x' | sudo tee -a "$MEDIA/$archivo" > /dev/null
+        echo "Alterado $archivo para forzar la descarga. No hace falta tocar nada más."
+    else
+        echo "Ahora: subí un video grande al CMS y agregalo a la playlist de esta pantalla."
+    fi
+    t_desc=$(esperar_log "$t0" "Descargando media: $archivo" "$limite") || { echo "No empezó ninguna descarga."; exit 1; }
+    linea=$(log_desde "$t0" | grep "Descargando media: $archivo" | head -1)
     archivo=${linea##*Descargando media: }
+    esperado=$(hash_esperado "$archivo")
     sleep 1
     cortar reject 900 || exit 1
     sleep 5
-    [ -f "$MEDIA/$archivo" ] && final_corte=sí || final_corte=no
-    # El temporal lleva el proceso y el hilo en el nombre: <archivo>.<pid>-<hilo>.part
-    compgen -G "$MEDIA/$archivo.*.part" > /dev/null && part_corte=sí || part_corte=no
-    echo "Durante el corte: nombre final presente=$final_corte · .part presente=$part_corte"
+    part_inicio=$(hay_parcial "$archivo")
+    [ -f "$MEDIA/$archivo" ] && final_corte=sí
+    echo "A los 5 s del corte: nombre final presente=$final_corte · .part presente=$part_inicio"
     echo "60 s con la red cortada..."
-    sleep 60
+    fin=$(( SECONDS + 60 ))
+    while [ $SECONDS -lt $fin ]; do
+        [ -f "$MEDIA/$archivo" ] && final_corte=sí
+        sleep 2
+    done
+    part_fin=$(hay_parcial "$archivo")
+    echo "Al terminar el corte: nombre final apareció=$final_corte · .part presente=$part_fin"
     local errores; errores=$(log_desde "$t_desc" | grep -cE "Traceback")
 
     t_rest=$(ahora)
     restaurar
-    echo "Red restaurada a las $(hora "$t_rest"). Esperando a que se complete la descarga (hasta 600 s)..."
+    echo "Red restaurada a las $(hora "$t_rest"). Esperando el archivo completo y con su hash (hasta 600 s)..."
+    # Completo es que coincida el hash, no que exista el nombre: un archivo con ese
+    # nombre puede venir de otro lado, y dio un falso ✅ el 06/11/2026.
     t_ok=""
-    local fin=$(( SECONDS + 600 ))
+    fin=$(( SECONDS + 600 ))
     while [ $SECONDS -lt $fin ]; do
-        if [ -f "$MEDIA/$archivo" ]; then t_ok=$(ahora); break; fi
+        if [ -f "$MEDIA/$archivo" ] && [ -n "$esperado" ] &&
+           [ "$(sudo sha256sum "$MEDIA/$archivo" | cut -d' ' -f1)" = "$esperado" ]; then
+            t_ok=$(ahora); break
+        fi
         sleep 2
     done
 
     echo
-    echo "| Archivo | Descarga empezó | Corte | Nombre final durante el corte | Excepciones sin manejar | Completo tras restaurar |"
-    echo "|---|---|---|---|---|---|"
+    echo "| Archivo | Descarga empezó | Corte | Nombre final durante el corte | .part a los 5 s / al final | Excepciones sin manejar | Completo y con su hash tras restaurar |"
+    echo "|---|---|---|---|---|---|---|"
     local completo=no; [ -n "$t_ok" ] && completo="$(hora "$t_ok") (+$(dif "$t_rest" "$t_ok") s)"
-    echo "| $archivo | $(hora "$t_desc") | $(hora "$t_desc") + 1 s | $final_corte | $errores | $completo |"
+    echo "| $archivo | $(hora "$t_desc") | $(hora "$t_desc") + 1 s | $final_corte | $part_inicio / $part_fin | $errores | $completo |"
     echo
-    if [ "$final_corte" = no ] && [ -n "$t_ok" ] && [ "$errores" -eq 0 ]; then
+    if [ -z "$esperado" ]; then
+        echo "❌ El último sync no trae el hash de este archivo: no se pudo comprobar."
+    elif [ "$final_corte" = no ] && [ -n "$t_ok" ] && [ "$errores" -eq 0 ]; then
         echo "✅ La descarga cortada nunca quedó con el nombre que usa el player, y se completó al volver la red."
     else
         echo "❌ Ver el detalle de la tabla."
     fi
-    echo "Si la descarga terminó antes del corte (archivo chico o red rápida), la prueba no vale: usar un archivo más grande."
+    echo "Si el nombre final apareció durante el corte, o la descarga terminó antes, la prueba no vale: repetirla sin tocar ese archivo."
 }
 
 case "$VARIANTE" in
     alterado) variante_alterado "${2:-}" ;;
-    descarga) variante_descarga ;;
-    *) echo "Uso: bash $0 alterado [archivo] | descarga"; exit 2 ;;
+    descarga) variante_descarga "${2:-}" ;;
+    *) echo "Uso: bash $0 alterado [archivo] | descarga [archivo]"; exit 2 ;;
 esac
