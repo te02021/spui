@@ -28,7 +28,7 @@ trap 'restaurar' EXIT
 trap 'echo; echo "Cortado a mano: se restaura la red."; exit 130' INT TERM
 
 variante_alterado() {
-    local archivo=${1:-} t0 t_detecta t_baja h0 h1 limite=900
+    local archivo=${1:-} t0 t_detecta t_inicio t_baja h0 h1 limite=900
     if [ -z "$archivo" ]; then
         # Sólo los archivos de la playlist que se está mostrando, en su orden,
         # sacados del último sync guardado. Antes se listaba todo el caché por
@@ -76,8 +76,19 @@ PY
         exit 1
     fi
     echo "Descartado a las $(hora "$t_detecta"). Esperando la descarga nueva..."
-    t_baja=$(esperar_log "$t_detecta" "Descargando media: $archivo" 300)
-    sleep 5
+    # Esa línea del log marca el comienzo de la descarga: un video tarda bastante
+    # más que unos segundos, y comparar antes daba un falso ❌ (06/11/2026).
+    # Termina cuando el archivo tiene su nombre final: el cliente lo mueve ahí de una
+    # sola vez, recién cuando llegó completo y su hash coincide.
+    t_inicio=$(esperar_log "$t_detecta" "Descargando media: $archivo" 300)
+    t_baja=""
+    if [ -n "$t_inicio" ]; then
+        local fin=$(( SECONDS + 900 ))
+        while [ $SECONDS -lt $fin ]; do
+            if [ -f "$MEDIA/$archivo" ]; then t_baja=$(ahora); break; fi
+            sleep 2
+        done
+    fi
     h1=$(sha256sum "$MEDIA/$archivo" 2> /dev/null | cut -d' ' -f1)
 
     echo
@@ -90,7 +101,7 @@ PY
     if [ "$h1" = "$h0" ]; then
         echo "✅ La copia alterada se descartó antes de reproducirse y se reemplazó por la original."
     else
-        echo "❌ El archivo del caché no coincide con el original (¿no hubo red para bajarlo?)."
+        echo "❌ El archivo del caché no coincide con el original, o no terminó de bajar en 15 min."
     fi
 }
 
@@ -107,7 +118,8 @@ variante_descarga() {
     cortar reject 900 || exit 1
     sleep 5
     [ -f "$MEDIA/$archivo" ] && final_corte=sí || final_corte=no
-    [ -f "$MEDIA/$archivo.part" ] && part_corte=sí || part_corte=no
+    # El temporal lleva el proceso y el hilo en el nombre: <archivo>.<pid>-<hilo>.part
+    compgen -G "$MEDIA/$archivo.*.part" > /dev/null && part_corte=sí || part_corte=no
     echo "Durante el corte: nombre final presente=$final_corte · .part presente=$part_corte"
     echo "60 s con la red cortada..."
     sleep 60
@@ -119,7 +131,7 @@ variante_descarga() {
     t_ok=""
     local fin=$(( SECONDS + 600 ))
     while [ $SECONDS -lt $fin ]; do
-        if [ -f "$MEDIA/$archivo" ] && [ ! -f "$MEDIA/$archivo.part" ]; then t_ok=$(ahora); break; fi
+        if [ -f "$MEDIA/$archivo" ]; then t_ok=$(ahora); break; fi
         sleep 2
     done
 
