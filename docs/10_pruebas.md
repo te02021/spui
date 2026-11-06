@@ -16,7 +16,7 @@ Las pruebas de carga (CP11, CP12) las corre el simulador de `tools/simulador/` y
 | CP04 | Alerta global con sonido, < 2 s (p95) | La latencia no; el sonido sí | ✅ 10 de 10, versión final: ≤ 0,3 s (05/11/2026); el sonido, oído el 28/10/2026 en 5 de 5 |
 | CP05 | Corte de red sin interrupción | No (se ve en el log) | ✅ 3 de 3, versión final (06/11/2026) |
 | CP06 | Resincronización tras el corte, < 60 s | No | ✅ 3 de 3, versión final: 3,7–11,1 s (06/11/2026) |
-| CP07 | Descarga interrumpida o archivo alterado no entra a caché | No | ✅ Cumple (descarga 2 de 2, alterado 3 de 3) |
+| CP07 | Descarga interrumpida o archivo alterado no entra a caché | No | ✅ Alterado 3 de 3, versión final (06/11/2026); descarga 2 de 2, anterior |
 | CP08 | Desconexión abrupta visible en el panel | No | ✅ Cumple (6 de 6: 113–155 s) |
 | CP09 | Solicitud o mensaje sin credenciales, rechazado | No | ✅ Cumple desde la Pi (25/10/2026, y otra vez el 28/10 con el 1883 cerrado; 5 repeticiones) |
 | CP10 | Encendido y apagado programado | **Sí** | ✅ Monitor Philips: apagado, encendido y brillo real al 30 % (28/10/2026); falta el Smart TV |
@@ -215,8 +215,8 @@ Cada paso es una repetición. Se corre la secuencia completa 2 veces.
 **Qué prueba.** Un archivo incompleto o modificado nunca se reproduce. El caché vive en `SPUI_CACHE_DIR` de `/etc/spui/spui.env`. `install.sh` lo deja en `/var/cache/spui`, así que los archivos están en `/var/cache/spui/media/`.
 
 **A. Archivo alterado:** `bash /opt/spui/pruebas/cp07.sh alterado`, 3 repeticiones.
-1. El script ofrece la lista de archivos del caché. Elegir uno de la playlist que se está mostrando: si no se reproduce, nunca se verifica.
-2. Le agrega un byte y espera (hasta 15 min) la línea `Archivo del caché alterado o incompleto (hash distinto): <archivo> — se descarta.` y la descarga nueva.
+1. El script ofrece los archivos de la playlist que se está mostrando. Fuera de ella, un archivo no se revisa.
+2. Le agrega un byte y espera (hasta 15 min) la línea `Archivo del caché alterado o incompleto (hash distinto): <archivo> — se descarta.` y que la descarga nueva termine. Suele llegar con el próximo sync, sin esperar a que le toque reproducirse.
 3. Al final compara el SHA-256 del archivo con el que tenía antes de alterarlo: tienen que coincidir.
 
 **B. Descarga interrumpida:** `bash /opt/spui/pruebas/cp07.sh descarga`, 2 repeticiones.
@@ -352,6 +352,24 @@ Cuestionario SUS estándar (10 ítems, escala 1–5) a operadores del CMS despu�
 ## 4. Registro de corridas
 
 Las planillas completas de cada corrida se agregan debajo, con la fecha. La más reciente va primero.
+
+### 06/11/2026 — CP07 A (archivo alterado) sobre la versión final
+
+**Condiciones.** Versión `2714363` en la Pi, monitor Philips conectado y sin mirar la pantalla. Red: Tailscale, como en CP05. Corrió `cp07.sh alterado` con videos de la playlist de la pantalla.
+
+| # | Archivo | Alterado | Descartado | Descarga completa | Primera reproducción después | ¿Se usó la copia mala? | ¿Cumple? |
+|---|---|---|---|---|---|---|---|
+| 1 | Estudia en la UNRaf | 11:06:43 | 11:06:51 | ≤ 11:07:58 | 11:07:58 | No | ✅ |
+| 2 | Facultades de la UNRaf | 11:58:05 | 11:58:25 | ≤ 12:01:14 | 12:01:14 | No | ✅ |
+| 3 | Estudia en la UNRaf | 12:52:36 | 12:52:51 | 12:53:37 | Sin mirar | No (el script) | ✅ |
+
+**Resultado: ✅ cumple en 3 de 3.** En las tres el archivo terminó con el mismo SHA-256 que el original: las dos primeras se compararon a mano con el del CMS, la tercera la comparó el script.
+
+**Falso fallo del script en las dos primeras.** `cp07.sh` comparaba el hash a los 5 s de empezar la descarga, y un video tarda más (la tercera, 46 s): daba ❌ con el archivo todavía sin bajar. El log de esas dos muestra el descarte, la descarga y la reproducción del video a su turno, sin errores. Se corrigió el script (commit `2be7df8`) y la tercera corrió con la versión corregida. El mismo commit arregla la variante B, que buscaba el temporal `.part` con un nombre que el cliente no usa.
+
+**La detección llega antes de lo previsto.** La revisión ocurre también en la descarga anticipada que corre con el sync, no sólo al ir a reproducir: en la primera corrida, el archivo se descartó 8 s después de alterarlo, con otro video en pantalla. La playlist siguió en orden mientras se volvía a bajar.
+
+**Queda sin ver:** la imagen en la pantalla.
 
 ### 06/11/2026 — CP05 y CP06 sobre la versión final, por log
 
