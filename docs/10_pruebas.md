@@ -14,8 +14,8 @@ Las pruebas de carga (CP11, CP12) las corre el simulador de `tools/simulador/` y
 | CP02 | Segmentación por pantalla, ubicación y edificio | No (necesita 2 reproductores) | Sin ejecutar |
 | CP03 | Orden de prioridad | No | ✅ 2 de 2 vueltas, versión final: 6 pasos correctos (05/11/2026) |
 | CP04 | Alerta global con sonido, < 2 s (p95) | La latencia no; el sonido sí | ✅ 10 de 10, versión final: ≤ 0,3 s (05/11/2026); el sonido, oído el 28/10/2026 en 5 de 5 |
-| CP05 | Corte de red sin interrupción | No (se ve en el log) | ✅ Cumple (3 de 3, 25 y 27/10/2026) |
-| CP06 | Resincronización tras el corte, < 60 s | No | ✅ Cumple (3 de 3: 0,8–38,6 s) |
+| CP05 | Corte de red sin interrupción | No (se ve en el log) | ✅ 3 de 3, versión final (06/11/2026) |
+| CP06 | Resincronización tras el corte, < 60 s | No | ✅ 3 de 3, versión final: 3,7–11,1 s (06/11/2026) |
 | CP07 | Descarga interrumpida o archivo alterado no entra a caché | No | ✅ Cumple (descarga 2 de 2, alterado 3 de 3) |
 | CP08 | Desconexión abrupta visible en el panel | No | ✅ Cumple (6 de 6: 113–155 s) |
 | CP09 | Solicitud o mensaje sin credenciales, rechazado | No | ✅ Cumple desde la Pi (25/10/2026, y otra vez el 28/10 con el 1883 cerrado; 5 repeticiones) |
@@ -352,6 +352,20 @@ Cuestionario SUS estándar (10 ítems, escala 1–5) a operadores del CMS despu�
 ## 4. Registro de corridas
 
 Las planillas completas de cada corrida se agregan debajo, con la fecha. La más reciente va primero.
+
+### 06/11/2026 — CP05 y CP06 sobre la versión final, por log
+
+**Condiciones.** Versión `2714363` en la Pi, monitor Philips conectado y sin mirar la pantalla. Red: la Pi llega al CMS por Tailscale; el script cortó hacia una dirección de ese rango (100.x). Playlist normal de la pantalla y sync cada minuto. Corrió `cp05_06.sh` con 300 s de corte, 3 veces seguidas.
+
+| # | Corte | Primer uso de caché | Intervalos (s) | Reproducciones / errores | CP05 | CP06 latencia | CP06 |
+|---|---|---|---|---|---|---|---|
+| 1 | 10:36:15 → 10:41:16 (300,9 s) | +9,9 s | 28,2 · 25,9 · 29,4 · 31,8 · 25,5 · 30,4 · 37,7 · 26,6 · 36,5 | 6 / 0 | ✅ | 5,8 s | ✅ |
+| 2 | 10:41:53 → 10:46:53 (300,6 s) | +32,3 s | 41,9 · 32,8 · 34,1 · 29,7 · 35,5 · 40,2 · 34,0 | 4 / 0 | ✅ | 11,1 s | ✅ |
+| 3 | 10:47:35 → 10:52:35 (299,7 s) | +32,4 s | 42,2 · 24,4 · 31,0 · 36,4 · 27,7 · 23,1 · 42,0 · 23,2 | 6 / 0 | ✅ | 3,7 s | ✅ |
+
+**Resultado: ✅ CP05 y CP06 cumplen en 3 de 3.** La Pi siguió reproduciendo desde la caché, sin errores, y se resincronizó entre 3,7 y 11,1 s después de volver la red, contra un límite de 60 s. Los intervalos varían entre 23,1 y 42,2 s, dentro de lo esperado.
+
+**Queda sin ver:** que la imagen en la pantalla no se haya interrumpido. El script lo comprueba por las reproducciones del log.
 
 ### 05/11/2026 — CP04 sobre la versión final, por log
 
