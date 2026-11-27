@@ -17,7 +17,7 @@ Las pruebas de carga (CP11, CP12) las corre el simulador de `tools/simulador/` y
 | CP05 | Corte de red sin interrupción | No (se ve en el log) | ✅ 3 de 3, versión final (06/11/2026) |
 | CP06 | Resincronización tras el corte, < 60 s | No | ✅ 3 de 3, versión final: 3,7–11,1 s (06/11/2026) |
 | CP07 | Descarga interrumpida o archivo alterado no entra a caché | No | ✅ Versión final: alterado 3 de 3 (06/11/2026), descarga interrumpida 2 de 2 (27/11/2026) |
-| CP08 | Desconexión abrupta visible en el panel | No | ✅ 6 de 6, versión anterior: 113–155 s. Versión final: 3 de 6 (27/11/2026), 123–131 s; faltan 1 `colgado` y 2 `red` |
+| CP08 | Desconexión abrupta visible en el panel | No | ✅ 6 de 6, versión final: 123–166 s (27/11/2026) |
 | CP09 | Solicitud o mensaje sin credenciales, rechazado | No | ✅ 7 vectores × 5 repeticiones, versión final (27/11/2026) |
 | CP10 | Encendido y apagado programado | **Sí** | ✅ Monitor Philips: apagado, encendido y brillo real al 30 % (28/10/2026); falta el Smart TV |
 | CP11 | Carga con 50 simulados: error < 1 %, API < 500 ms (p95) | No | ✅ Cumple (13/10/2026, entorno de desarrollo) |
@@ -384,21 +384,26 @@ La descarga cortada quedó como temporal `.part` y nunca con el nombre que usa e
 | MQTT con clave incorrecta | rechazado | rechazado |
 | El reproductor publica una alerta | no llega | no llegó |
 
-**CP08 — ✅ cumple en las 3 corridas hechas; faltan 3 (1 `colgado`, 2 `red`).** El LWT sale del log del daemon (`telemetria.log`).
+**CP08 — ✅ cumple (6 de 6: 3 colgado, 3 red).** El LWT sale del log del daemon (`telemetria.log`).
 
 | # | Variante | Caída | LWT (broker) | Desconectado en el panel | Demora | Volvió a Conectado |
 |---|---|---|---|---|---|---|
 | 1 | colgado | 12:15:26 | 12:16:56 (+90 s) | 12:17:37 | **131,4 s** | +19,6 s |
 | 2 | colgado | 12:18:20 | 12:19:10 (+50 s) | 12:20:23 | **122,8 s** | +17,5 s |
 | 3 | red | 12:21:15 | 12:21:55 (+40 s) | 12:23:20 | **125,1 s** | +16,7 s |
+| 4 | colgado | 12:37:32 | 12:38:57 (+85 s) | 12:39:51 | **138,4 s** | +17,5 s |
+| 5 | red | 12:40:21 | 12:41:23 (+62 s) | 12:42:35 | **133,9 s** | +18,6 s |
+| 6 | red | 12:42:58 | 12:44:22 (+84 s) | 12:45:44 | **166,2 s** | +73,3 s¹ |
 
-**Lo esperable.** El panel marca Desconectado 150 s después del último heartbeat, y ese heartbeat llega como mucho 60 s antes de la caída. Contada desde la caída, la demora esperable va de 90 a 210 s: las tres están adentro.
+¹ El CMS publicó el aviso de reconexión a las 12:45:51, 7 s después de restaurar la red. Los 73 s son lo que tardó en refrescarse el panel, no el sistema.
+
+**Lo esperable.** El panel marca Desconectado 150 s después del último heartbeat, y ese heartbeat llega como mucho 60 s antes de la caída. Contada desde la caída, la demora esperable va de 90 a 210 s: las seis están adentro. El broker detectó la caída entre 40 y 90 s después.
 
 **Qué registró el CMS.**
-- En las corridas 2 y 3, el aviso de desconexión a los navegadores (`MQTT aviso de conexión publicado … desconectado`) sale a las 12:20:16 y a las 12:23:04. Es decir, 116 y 110 s después de la caída, unos segundos antes del Enter.
-- En la 1 no hay aviso: el proceso se liberó a las 12:17:37, antes de la vuelta de mantenimiento siguiente. Antes de eso, la de las 12:17:23 todavía no lo contaba. El panel ya lo mostraba porque calcula el estado al cargar la página, con el mismo umbral.
+- En las corridas 2, 3 y 4, el aviso de desconexión a los navegadores (`MQTT aviso de conexión publicado … desconectado`) sale a las 12:20:16, 12:23:04 y 12:39:14. Es decir, 116, 110 y 102 s después de la caída, unos segundos o decenas de segundos antes del Enter.
+- En las corridas 1, 5 y 6 no hay aviso: se restauró antes de que el mantenimiento marcara al reproductor. El panel ya lo mostraba porque calcula el estado al cargar la página, con el mismo umbral.
 
-**Queda sin ver:** la pantalla, en los tres casos.
+**Queda sin ver:** la pantalla, en las seis corridas.
 
 ### 06/11/2026 — CP07 A (archivo alterado) sobre la versión final
 
