@@ -16,9 +16,9 @@ Las pruebas de carga (CP11, CP12) las corre el simulador de `tools/simulador/` y
 | CP04 | Alerta global con sonido, < 2 s (p95) | La latencia no; el sonido sí | ✅ 10 de 10, versión final: ≤ 0,3 s (05/11/2026); el sonido, oído el 28/10/2026 en 5 de 5 |
 | CP05 | Corte de red sin interrupción | No (se ve en el log) | ✅ 3 de 3, versión final (06/11/2026) |
 | CP06 | Resincronización tras el corte, < 60 s | No | ✅ 3 de 3, versión final: 3,7–11,1 s (06/11/2026) |
-| CP07 | Descarga interrumpida o archivo alterado no entra a caché | No | ✅ Alterado 3 de 3, versión final (06/11/2026); descarga 2 de 2, anterior |
-| CP08 | Desconexión abrupta visible en el panel | No | ✅ Cumple (6 de 6: 113–155 s) |
-| CP09 | Solicitud o mensaje sin credenciales, rechazado | No | ✅ Cumple desde la Pi (25/10/2026, y otra vez el 28/10 con el 1883 cerrado; 5 repeticiones) |
+| CP07 | Descarga interrumpida o archivo alterado no entra a caché | No | ✅ Versión final: alterado 3 de 3 (06/11/2026), descarga interrumpida 2 de 2 (27/11/2026) |
+| CP08 | Desconexión abrupta visible en el panel | No | ✅ 6 de 6, versión anterior: 113–155 s. Versión final: 3 de 6 (27/11/2026), 123–131 s; faltan 1 `colgado` y 2 `red` |
+| CP09 | Solicitud o mensaje sin credenciales, rechazado | No | ✅ 7 vectores × 5 repeticiones, versión final (27/11/2026) |
 | CP10 | Encendido y apagado programado | **Sí** | ✅ Monitor Philips: apagado, encendido y brillo real al 30 % (28/10/2026); falta el Smart TV |
 | CP11 | Carga con 50 simulados: error < 1 %, API < 500 ms (p95) | No | ✅ Cumple (13/10/2026, entorno de desarrollo) |
 | CP12 | Alerta simultánea a 100 simulados, < 5 s | No | ✅ Cumple (13/10 y 15/10/2026, entorno de desarrollo) |
@@ -352,6 +352,53 @@ Cuestionario SUS estándar (10 ítems, escala 1–5) a operadores del CMS despu�
 ## 4. Registro de corridas
 
 Las planillas completas de cada corrida se agregan debajo, con la fecha. La más reciente va primero.
+
+### 27/11/2026 — CP07 B, CP09 y CP08 sobre la versión final, por log
+
+**Condiciones.**
+- La Pi tiene la versión `2714363` del cliente. Desde ese commit no cambió nada en `pi-client/spui`, `main.py` ni `config.py`: es la versión final.
+- Los scripts de prueba son los de `952a42d`.
+- Monitor Philips conectado, sin mirar la pantalla.
+- Red: Tailscale.
+- El panel de Reproductores se miró en el navegador de la PC del CMS.
+- Horas en hora local, con el reloj de la Pi.
+
+**CP07 B — ✅ cumple (2 de 2).** Corrió `cp07.sh descarga <archivo>`: el script altera el video para forzar que se vuelva a bajar y corta la red 1 s después de que empieza la descarga.
+
+| # | Archivo | Descarga empezó | Corte | Nombre final durante el corte | `.part` a los 5 s / al final | Excepciones | Completo y con su hash tras restaurar |
+|---|---|---|---|---|---|---|---|
+| 1 | Estudia en la UNRaf | 12:05:34 | +1 s, 60 s | no | sí / no | 0 | 12:07:34 (+52,5 s) |
+| 2 | Facultades de la UNRaf | 12:09:41 | +1 s, 60 s | no | sí / no | 0 | 12:11:47 (+58,5 s) |
+
+La descarga cortada quedó como temporal `.part` y nunca con el nombre que usa el player. Al fallar la descarga, el cliente borró el temporal. Tras volver la red, el archivo se bajó entero y con el SHA-256 que indica el sync. Esta vez el script exige ese hash, no sólo que exista el nombre (§4, 06/11, falso ✅). El broker registró la caída durante el primer corte (LWT a las 12:06:23) y la reconexión a las 12:06:43.
+
+**CP09 — ✅ cumple (5 repeticiones por vector).** Corrió `cp09.py --repeticiones 5`: API por HTTP y broker por TLS en el 8883. Control: la API con la clave real responde 200.
+
+| Vector | Esperado | Resultado (5 de 5) |
+|---|---|---|
+| API sin clave | 401 | 401 |
+| API con clave inválida | 401 | 401 |
+| Media sin clave | 401 | 401 |
+| MQTT anónimo, 8883 | rechazado | rechazado |
+| 1883 sin TLS desde la red | cerrado | cerrado |
+| MQTT con clave incorrecta | rechazado | rechazado |
+| El reproductor publica una alerta | no llega | no llegó |
+
+**CP08 — ✅ cumple en las 3 corridas hechas; faltan 3 (1 `colgado`, 2 `red`).** El LWT sale del log del daemon (`telemetria.log`).
+
+| # | Variante | Caída | LWT (broker) | Desconectado en el panel | Demora | Volvió a Conectado |
+|---|---|---|---|---|---|---|
+| 1 | colgado | 12:15:26 | 12:16:56 (+90 s) | 12:17:37 | **131,4 s** | +19,6 s |
+| 2 | colgado | 12:18:20 | 12:19:10 (+50 s) | 12:20:23 | **122,8 s** | +17,5 s |
+| 3 | red | 12:21:15 | 12:21:55 (+40 s) | 12:23:20 | **125,1 s** | +16,7 s |
+
+**Lo esperable.** El panel marca Desconectado 150 s después del último heartbeat, y ese heartbeat llega como mucho 60 s antes de la caída. Contada desde la caída, la demora esperable va de 90 a 210 s: las tres están adentro.
+
+**Qué registró el CMS.**
+- En las corridas 2 y 3, el aviso de desconexión a los navegadores (`MQTT aviso de conexión publicado … desconectado`) sale a las 12:20:16 y a las 12:23:04. Es decir, 116 y 110 s después de la caída, unos segundos antes del Enter.
+- En la 1 no hay aviso: el proceso se liberó a las 12:17:37, antes de la vuelta de mantenimiento siguiente. Antes de eso, la de las 12:17:23 todavía no lo contaba. El panel ya lo mostraba porque calcula el estado al cargar la página, con el mismo umbral.
+
+**Queda sin ver:** la pantalla, en los tres casos.
 
 ### 06/11/2026 — CP07 A (archivo alterado) sobre la versión final
 
