@@ -358,9 +358,7 @@ class SyncController extends AbstractController
                 'tipo'             => $c->getTipo()->value,
                 'contenido_texto'  => $c->getContenidoTexto(),
                 'hash_archivo'     => $c->getHashArchivo(),
-                'url_descarga'     => $this->media->rutaParaUrl($c->getRutaArchivo()) !== null
-                    ? $request->getSchemeAndHttpHost() . '/api/spui/media/' . $this->media->rutaParaUrl($c->getRutaArchivo())
-                    : null,
+                'url_descarga'     => $this->media->urlDescarga($c->getRutaArchivo()),
                 'cronograma_items' => $cronogramaItems,
                 // Cómo se dibuja en el TV (noviembre 2026). Un video va
                 // siempre sin plantilla, como en la vista previa del CMS.
@@ -382,9 +380,7 @@ class SyncController extends AbstractController
             'mensaje'   => $alerta->getMensaje(),
             'prioridad' => $alerta->getPrioridad(),
             'expira_en' => $alerta->getExpiraEn()?->format('c'),
-            'sonido_url'  => $this->media->rutaParaUrl($alerta->getSonidoArchivo()) !== null
-                ? $request->getSchemeAndHttpHost() . '/api/spui/media/' . $this->media->rutaParaUrl($alerta->getSonidoArchivo())
-                : null,
+            'sonido_url'  => $this->media->urlDescarga($alerta->getSonidoArchivo()),
             'sonido_hash' => $alerta->getSonidoHashArchivo(),
             // Mismas claves planas que publica AlertaPublisherService por MQTT
             // (ver el docblock ahí) — Player.mostrar_alerta() del pi-client usa
@@ -392,17 +388,13 @@ class SyncController extends AbstractController
             // 'contenido' (el objeto anidado de abajo) queda además por si algo
             // más necesita la forma completa (contenido_texto, id, etc.).
             'contenido_tipo' => $c?->getTipo()->value,
-            'contenido_url'  => $c !== null && $this->media->rutaParaUrl($c->getRutaArchivo()) !== null
-                ? $request->getSchemeAndHttpHost() . '/api/spui/media/' . $this->media->rutaParaUrl($c->getRutaArchivo())
-                : null,
+            'contenido_url'  => $this->media->urlDescarga($c?->getRutaArchivo()),
             'contenido_hash' => $c?->getHashArchivo(),
             'contenido' => $c !== null ? [
                 'id'              => $c->getId(),
                 'tipo'            => $c->getTipo()->value,
                 'contenido_texto' => $c->getContenidoTexto(),
-                'url_descarga'    => $this->media->rutaParaUrl($c->getRutaArchivo()) !== null
-                    ? $request->getSchemeAndHttpHost() . '/api/spui/media/' . $this->media->rutaParaUrl($c->getRutaArchivo())
-                    : null,
+                'url_descarga'    => $this->media->urlDescarga($c->getRutaArchivo()),
             ] : null,
         ];
     }

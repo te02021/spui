@@ -52,6 +52,6 @@ trait CsrfProtegidoTrait
 
         $this->addFlash('error', $mensaje);
 
-        return $this->redirect($request->headers->get('referer') ?: '/spui');
+        return $this->redirect($request->headers->get('referer') ?: $this->generateUrl('spui_cms_dashboard'));
     }
 }

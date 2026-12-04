@@ -351,7 +351,7 @@ class AlertaCmsController extends AbstractController
 
         $alerta->activar();
         $this->em()->flush();
-        $this->publisher->publicarActivacion($alerta, $request->getSchemeAndHttpHost());
+        $this->publisher->publicarActivacion($alerta);
         $msg = 'Alerta "' . $alerta->getTitulo() . '" ACTIVADA. Reproductores notificados vía MQTT.';
         if ($request->isXmlHttpRequest()) {
             return $this->json(['success' => true, 'message' => $msg]);

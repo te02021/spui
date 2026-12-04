@@ -10,6 +10,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\File\Exception\FileException;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\String\Slugger\SluggerInterface;
 
 /**
@@ -96,6 +97,7 @@ final class MediaStorageService
         private readonly S3StorageService $s3,
         private readonly SluggerInterface $slugger,
         private readonly LoggerInterface $logger,
+        private readonly UrlGeneratorInterface $urlGenerator,
         #[Autowire('%kernel.project_dir%/public/uploads/spui')]
         private readonly string $uploadDir,
         #[Autowire('%env(default:spui_storage_driver_default:SPUI_STORAGE_DRIVER)%')]
@@ -465,6 +467,24 @@ final class MediaStorageService
         }
 
         return implode('/', array_map('rawurlencode', explode('/', $clave)));
+    }
+
+    /**
+     * URL absoluta con la que el reproductor baja un archivo, o null si no
+     * hay archivo. Es el único lugar que la arma: sale del router, así que
+     * trae el esquema, el host y el prefijo con que se sirve el CMS. En
+     * producción la intranet cuelga de /Intranet/ (`docs/08_pendientes_vm.md`
+     * §1.1); armada a mano con getSchemeAndHttpHost() perdía ese prefijo y
+     * la Pi recibía un 404 en cada descarga.
+     */
+    public function urlDescarga(?string $rutaRelativa): ?string
+    {
+        $clave = $rutaRelativa === null ? null : $this->claveDesdeRuta($rutaRelativa);
+        if ($clave === null) {
+            return null;
+        }
+
+        return $this->urlGenerator->generate('spui_media_serve', ['filename' => $clave], UrlGeneratorInterface::ABSOLUTE_URL);
     }
 
     // -------------------------------------------------------------------------
