@@ -473,7 +473,7 @@ final class MediaStorageService
      * URL absoluta con la que el reproductor baja un archivo, o null si no
      * hay archivo. Es el único lugar que la arma: sale del router, así que
      * trae el esquema, el host y el prefijo con que se sirve el CMS. En
-     * producción la intranet cuelga de /Intranet/ (`docs/08_pendientes_vm.md`
+     * producción la intranet cuelga de /Intranet/public/ (`docs/08_pendientes_vm.md`
      * §1.1); armada a mano con getSchemeAndHttpHost() perdía ese prefijo y
      * la Pi recibía un 404 en cada descarga.
      */

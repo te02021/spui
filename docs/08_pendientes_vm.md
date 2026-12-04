@@ -32,9 +32,9 @@ SPUI va a la VM donde ya corren las apps de la intranet. **La fecha todavía no 
 
 ### 1.1. Cómo está montada la intranet en la VM (04/12/2026)
 
-- **No es como en desarrollo.** El `DocumentRoot` es `/var/www/html`, no el `public/` del monorepo. Ahí conviven varias apps Symfony sueltas, cada una con su `bin/console`, y el monorepo es la carpeta `Intranet/`, que tiene `.git`. Por eso la intranet se sirve bajo **`/Intranet/`**: el CMS de SPUI quedaría en `https://<dominio>/Intranet/spui/...` y la API en `.../Intranet/api/spui`.
+- **No es como en desarrollo.** El `DocumentRoot` es `/var/www/html`, no el `public/` del monorepo. Ahí conviven varias apps Symfony sueltas, cada una con su `bin/console`, y el monorepo es la carpeta `Intranet/`, que tiene `.git`. La intranet se sirve bajo **`/Intranet/public/`**: `Intranet/index.php` redirige ahí y el `.htaccess` de `public/` pasa todo al front controller. El CMS de SPUI queda en `https://<dominio>/Intranet/public/spui` y la API en `.../Intranet/public/api/spui`, que es el `SPUI_API_URL` de las Pi.
 - **SPUI todavía no está en el monorepo de producción.** `Intranet/apps/` tiene contratos, frontend, portallaburo, sgp, sistemasat, TestApp y viaticos.
-- **`/var/www/html/spui` es otro proyecto**, un SPUI anterior y obsoleto (Symfony suelto de 2023–2025, dueño `root`), reemplazado por este. Ocupa la URL `/spui/` y no choca con `/Intranet/spui/`. No se tiene en cuenta (Mateo, 04/12/2026).
+- **`/var/www/html/spui` es otro proyecto**, un SPUI anterior y obsoleto (Symfony suelto de 2023–2025, dueño `root`), reemplazado por este. Ocupa la URL `/spui/` y no choca con `/Intranet/public/spui`. No se tiene en cuenta (Mateo, 04/12/2026).
 - **Las tareas de la intranet** se programan en el cron del sistema con `APP_ID=<app> php bin/console …`, como el aviso semanal de viáticos.
 - **Configuración propia de la UNRaf** en Apache:
   - `unraf-headers.conf`: `nosniff`, `X-Frame-Options SAMEORIGIN`, HSTS de un día y sin `X-Powered-By`.
@@ -63,7 +63,7 @@ curl -s -o /dev/null -w '%{http_code}\n' --max-time 10 https://<direccion>:<puer
 1. **PHP:** `sudo apt install php8.4-intl php8.4-mbstring`; subir `upload_max_filesize` a 200M y `post_max_size` por encima de eso en `/etc/php/8.4/fpm/php.ini`; reiniciar con `sudo systemctl restart php8.4-fpm`. Afecta a todas las apps de la VM: acordarlo antes.
 2. **Base:** crear el schema `spui` y correr `php bin/console doctrine:migrations:migrate --id=spui`.
 3. **Mosquitto:** instalarlo y adaptar `config/mosquitto/mosquitto.conf`, que hoy tiene rutas de Windows (certificados y plugin). Generar certificados con el nombre del servidor.
-4. **Puertos:** 1883 sólo en `127.0.0.1`; 8883 abierto únicamente a las Pi; 9001 sólo en `127.0.0.1`, sin abrirlo al firewall. Por HTTPS, el navegador entra con `wss://` por el puerto del sitio (ruta `/Intranet/spui-mqtt`: el prefijo de la intranet más `MqttSecurityService::RUTA_WEBSOCKET`), así que Apache necesita `proxy_wstunnel` y una regla de esa ruta hacia `ws://127.0.0.1:9001` (`config/mosquitto/README.md`).
+4. **Puertos:** 1883 sólo en `127.0.0.1`; 8883 abierto únicamente a las Pi; 9001 sólo en `127.0.0.1`, sin abrirlo al firewall. Por HTTPS, el navegador entra con `wss://` por el puerto del sitio (ruta `/Intranet/public/spui-mqtt`: el prefijo de la intranet más `MqttSecurityService::RUTA_WEBSOCKET`), así que Apache necesita `proxy_wstunnel` y una regla de esa ruta hacia `ws://127.0.0.1:9001` (`config/mosquitto/README.md`).
 5. **Servicio:** `config/servicios/instalar-servicio.sh`. Un solo servicio cubre telemetría, mantenimiento y rollup.
 6. **Entorno:** en la configuración de la VM, `SPUI_MQTT_SALT` (idéntico al de cada Pi), `MQTT_*` y `SPUI_CORS_ORIGINS` con el dominio real. Compilar los assets con `php bin/console asset-map:compile --id=spui`.
 7. **Pi:** apuntar `SPUI_API_URL` y `MQTT_HOST` al servidor nuevo y repetir §5.
