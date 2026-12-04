@@ -106,6 +106,19 @@ cd c:\wamp64\www\intranet\apps\spui\config\servicios
 
 Sin este proceso la telemetría no llega a la base, y tampoco corren el mantenimiento ni el rollup, que viven dentro de él.
 
+### 4.1. VM local de ensayo (diciembre 2026)
+
+Una VM de Hyper-V en la PC de desarrollo, `spui-vm`, armada igual que la de la intranet (Debian 12, 2 núcleos, 4 GB, `/var/www/html/Intranet`, SPUI bajo `/Intranet/public/`). Se usa para ensayar la migración y para medir CP11 y CP12 con recursos parecidos a los reales.
+
+- **Nombre y certificado:** entra a la tailnet como `<nombre_vm>.<tailnet>.ts.net`, con certificado de Let's Encrypt (`tailscale cert`, vence a los 90 días). Lo usan Apache y Mosquitto (8883), y la Pi valida los dos con las CA del sistema (`MQTT_CA_CERT` vacío).
+- **Entrar al panel:** `ssh <usuario>@<vm> "sudo -u www-data php /var/www/html/Intranet/apps/spui/tools/verificacion/sesion.php"` y el código va en la cookie `PHPSESSID`.
+- **Simulador contra la VM**, desde la PC: `simulador.py <escenario> --ssh <usuario>@<vm> --mqtt-ca sistema --api https://<nombre_vm>.<tailnet>.ts.net/Intranet/public/api/spui --mqtt-host <nombre_vm>.<tailnet>.ts.net`. `sim.php`, la sesión de prueba y la medición de CPU y RAM corren en la VM por SSH, con clave. La sesión necesita una regla de sudoers, sólo en la VM:
+
+  ```bash
+  echo "<usuario> ALL=(www-data) NOPASSWD: /usr/bin/php /var/www/html/Intranet/apps/spui/tools/verificacion/sesion.php" | sudo tee /etc/sudoers.d/spui-sesion
+  sudo chmod 440 /etc/sudoers.d/spui-sesion && sudo visudo -c
+  ```
+
 ## 5. Cómo saber que funciona
 
 | # | Qué probar | Qué tiene que pasar |

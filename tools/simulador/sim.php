@@ -154,10 +154,14 @@ switch ($accion) {
         $valoresRaros = (int) $con->fetchOne("SELECT COUNT(*) FROM telemetria WHERE reproductor_id IN ($lista) AND registrado_en >= ? AND (uso_ram_porcentaje < 0 OR uso_ram_porcentaje > 100 OR espacio_disco_libre_mb < 0)", [$d]);
         $conDiagnostico = (int) $con->fetchOne("SELECT COUNT(*) FROM reproductor WHERE id IN ($lista) AND diagnostico IS NOT NULL AND diagnostico <> '[]'");
 
-        // Errores del CMS durante la corrida, en el log de la app.
-        $log = SPUI_RAIZ_MONOREPO . '/var/log/spui/dev.log';
+        // Errores del CMS durante la corrida, en el log de la app: dev.log en
+        // desarrollo, prod.log en un servidor (la VM corre en modo prod).
         $errores = [];
-        if (is_file($log)) {
+        foreach (['dev', 'prod'] as $entorno) {
+            $log = SPUI_RAIZ_MONOREPO . "/var/log/spui/$entorno.log";
+            if (!is_file($log)) {
+                continue;
+            }
             $fh = fopen($log, 'r');
             fseek($fh, max(0, filesize($log) - 20 * 1024 * 1024));
             while (($linea = fgets($fh)) !== false) {
