@@ -56,6 +56,24 @@ grep -E 'S3_ENDPOINT|S3_PORT' <carpeta_de_la_intranet>/.env.local.php
 curl -s -o /dev/null -w '%{http_code}\n' --max-time 10 https://<direccion>:<puerto>/
 ```
 
+**La hora (NTP).** Con HTTPS, una Pi con el reloj muy atrasado sólo se recupera por NTP (`06` §5, R1 del 04/12/2026). Hay que saber si en la red de la UNRaf se puede salir a NTP y si hay un servidor de hora interno. Se averigua desde la VM, sin `sudo` y sin cambiar nada:
+
+```bash
+# 1. Con qué servidor se sincroniza la VM y si lo logró
+timedatectl
+timedatectl timesync-status 2>/dev/null || chronyc sources 2>/dev/null
+
+# 2. Si sale a NTP público: una consulta de hora a pool.ntp.org (UDP 123), lo mismo que hace cualquier equipo al arrancar
+python3 -c "import socket,struct,time;s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.settimeout(5);s.sendto(b'\x1b'+47*b'\0',('pool.ntp.org',123));d=s.recv(48);print('NTP publico OK:',time.ctime(struct.unpack('!I',d[40:44])[0]-2208988800))"
+```
+
+Cómo se lee:
+- **Paso 1 con `System clock synchronized: yes` y un servidor interno** (una IP privada o un nombre de la UNRaf): ese es el servidor de hora que se le configura a la Pi. No hay que instalar nada.
+- **Paso 2 con `NTP publico OK`:** la red deja salir a NTP, y la Pi se corrige sola con su configuración de fábrica.
+- **Paso 2 con `timed out`:** no hay salida a NTP público. Queda el servidor interno del paso 1, o instalar `chrony` en la VM.
+
+La VM no está en la misma red que las Pi del campus. Si da bien, igual se confirma con la primera Pi del piloto: `timedatectl` tiene que decir `synchronized: yes`.
+
 ## 3. Pasos para la migración, cuando se defina la fecha
 
 **Antes de todo: el `composer.lock` del monorepo.** En `main` y `backupMain` de GitLab no es un JSON válido desde el 10/09/2026: un merge dejó bloques duplicados. Producción anda porque su `vendor/` ya estaba instalado, pero en ese repo no se puede correr `composer install` ni `composer require`, y SPUI necesita sumar `endroid/qr-code`, `php-mqtt/client` y `symfony/rate-limiter`. Lo tiene que reparar quien mantiene el monorepo, en GitLab y antes del día de la migración. La forma más segura es rearmarlo con las versiones que figuran en `vendor/composer/installed.json` de producción, así no cambia ninguna librería de las otras apps. Además, las piezas compartidas de SPUI (dependencias y autoload en `composer.json`, la conexión y el entity manager en `doctrine.yaml`, las reglas de `/api/spui` en `security.yaml`, `asset_mapper.yaml` e `importmap.php`) todavía no están en GitLab. Van en un merge request propio, sobre la rama que corre producción.
