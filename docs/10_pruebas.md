@@ -20,8 +20,8 @@ Las pruebas de carga (CP11, CP12) las corre el simulador de `tools/simulador/` y
 | CP08 | Desconexión abrupta visible en el panel | No | ✅ 6 de 6, versión final: 123–166 s (27/11/2026) |
 | CP09 | Solicitud o mensaje sin credenciales, rechazado | No | ✅ 7 vectores × 5 repeticiones, versión final (27/11/2026) |
 | CP10 | Encendido y apagado programado | **Sí** | ✅ Monitor Philips: apagado, encendido y brillo real al 30 % (28/10/2026); falta el Smart TV |
-| CP11 | Carga con 50 simulados: error < 1 %, API < 500 ms (p95) | No | ✅ Cumple (13/10/2026, entorno de desarrollo) |
-| CP12 | Alerta simultánea a 100 simulados, < 5 s | No | ✅ Cumple (13/10 y 15/10/2026, entorno de desarrollo) |
+| CP11 | Carga con 50 simulados: error < 1 %, API < 500 ms (p95) | No | ✅ Cumple en la VM que ensaya el servidor: 0 %, p95 84 ms (04/12/2026). Antes, en desarrollo (13/10) |
+| CP12 | Alerta simultánea a 100 simulados, < 5 s | No | ✅ Cumple en la VM que ensaya el servidor: el último a 0,05 s (04/12/2026). Antes, en desarrollo (13 y 15/10) |
 | CP13 | Usabilidad SUS ≥ 70 | — (participantes) | Sin ejecutar |
 
 ### 1.1. Lo que falta y de qué depende
@@ -32,7 +32,7 @@ Todo lo que se podía probar con una Pi, el monitor Philips y la PC ya está hec
 |---|---|---|---|
 | **CP02** — segmentación | Un **segundo reproductor real** (otra Pi con su pantalla), dado de alta en otra pantalla, y si se puede, en otra ubicación o edificio | Tres reglas de Programación con playlists distintas: una por pantalla, una por ubicación y una por edificio, más una global de menor prioridad. Cada Pi tiene que mostrar sólo lo suyo; se mira en el journal de cada una (`Sync OK … programacion=`) y en la pantalla. Detalle en §3, CP02 | Por cada regla: qué reproductor la recibió y cuál no. 1 vuelta por nivel de alcance |
 | **CP10 con Smart TV** — apagado por CEC y oscurecido por software | Un **TV con HDMI-CEC** (Anynet+, Bravia Sync, SimpLink…) activado en su menú | `cec-client -l` en la Pi tiene que listarlo. Misma regla energética que con el Philips (5 min, brillo 30 %): el TV tiene que apagarse en standby por CEC (no por corte de señal) y la imagen verse oscurecida por VLC, porque un TV no expone DDC/CI | Si apagó por CEC o cayó a corte de señal (lo dice el log), si volvió a la hora y cómo se vio el brillo |
-| **CP11 y CP12 en el servidor del piloto** | La **VM de la intranet**, cuando se defina la fecha (`08_pendientes_vm.md` §3) | `tools/simulador/simulador.py carga` y `alerta` contra la URL y el broker del servidor, con las mismas cantidades que el 13/10 (50 sostenidos, 100 en ráfaga) | El informe que deja el simulador en `pruebas/`, comparado con el de desarrollo |
+| **CP11 y CP12 en el servidor del piloto** | La **VM de la intranet**, cuando se instale SPUI ahí (`08_pendientes_vm.md` §3). Ya se corrieron el 04/12 en la VM local armada igual (§3, CP11 y CP12); en la real cambia que comparte la CPU con las otras apps | `tools/simulador/simulador.py carga` y `alerta` con `--ssh` y la URL y el broker del servidor, con las mismas cantidades | El informe que deja el simulador en `pruebas/`, comparado con el de la VM local |
 | **CP13** — usabilidad SUS | **Participantes**: operadores reales o personas que podrían serlo (5 alcanza para detectar los problemas principales, 8–12 para un puntaje representativo) | Tarea guiada del §3, CP13, sin ayuda, y después el cuestionario SUS de 10 ítems | Puntaje SUS de cada uno, promedio y los comentarios o trabas que aparecieron |
 
 Lo que no es una prueba está en `README.md` §6, ordenado según el Informe.
@@ -340,8 +340,11 @@ Los corre el simulador (`tools/simulador/simulador.py carga` y `alerta`), y cada
 | CP11, 13/10/2026, 50 simulados × 10 min | 0 % de error, p95 344 ms ✅ | `pruebas/2026-10-13_0947_carga.md` |
 | CP12, 13/10/2026, 100 × 10 rondas | Último reproductor a 3,27 s ✅ | `pruebas/2026-10-13_0959_alerta.md` |
 | CP12, 15/10/2026, 100 × 10 rondas, después de las mejoras | Último reproductor a 0,29 s ✅ | `pruebas/2026-10-15_1314_alerta.md` |
+| **CP11, 04/12/2026, VM local (2 núcleos, 3,8 GB, HTTPS, `prod`), 50 × 10 min** | 0 % de error, p95 84 ms ✅ | `pruebas/2026-12-04_1433_carga.md` |
+| **CP12, 04/12/2026, VM local, 100 × 10 rondas** | Último reproductor a 0,05 s, 1000 de 1000 ✅ | `pruebas/2026-12-04_1443_alerta.md` |
+| Ráfagas, 04/12/2026, VM local, 10 / 25 / 50 / 100 simultáneos | 0 errores; el último a 0,23 / 0,58 / 0,97 / 1,76 s | `pruebas/2026-12-04_14{46,48,51,53}_rafaga.md` |
 
-**Pendiente:** repetirlas en el servidor del piloto (`pruebas/2026-10-13_analisis.md` §5, recomendación 4).
+Análisis de las corridas en la VM, con la comparación con desarrollo: `pruebas/2026-12-04_analisis.md`. **Pendiente:** repetirlas en la VM real de la intranet cuando SPUI se instale ahí, porque comparte la CPU con las otras apps.
 
 ### CP13 — Usabilidad (SUS ≥ 70)
 

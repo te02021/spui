@@ -1,0 +1,1238 @@
+{
+ "escenario": "alerta",
+ "inicio": "2026-12-04T14:43:43.119195",
+ "fin": "2026-12-04T14:44:27.043053",
+ "commit": "2b85f5c",
+ "n": 100,
+ "parametros": {
+  "escenario": "alerta",
+  "n": 100,
+  "minutos": 10,
+  "intervalo_sync": 60,
+  "repeticiones": 10,
+  "timeout_alerta": 30,
+  "api": "https://spui-vm.taild5437b.ts.net/Intranet/public/api/spui",
+  "mqtt_host": "spui-vm.taild5437b.ts.net",
+  "mqtt_port": 8883,
+  "playlist": null,
+  "conservar": false,
+  "ssh": "mateo@spui-vm.mshome.net",
+  "raiz_remota": "/var/www/html/Intranet/apps/spui",
+  "mqtt_ca": "sistema"
+ },
+ "preparacion": {
+  "creados": 100,
+  "credenciales_mqtt_fallidas": 0,
+  "playlist": {
+   "id": 30,
+   "nombre": "Playlist temporal",
+   "items": 4
+  },
+  "estado": "/var/www/html/Intranet/apps/spui/tools/simulador/.sim/estado.json"
+ },
+ "resultado": {
+  "mqtt_conectados": 100,
+  "alerta_id": 2,
+  "rondas": [
+   {
+    "ronda": 1,
+    "http_estado": 200,
+    "cms_success": true,
+    "cms_mensaje": "Alerta \"[SIM] Alerta de prueba de carga\" ACTIVADA. Reproductores notificados vía MQTT.",
+    "respuesta_activar_s": 0.0303800106048584,
+    "recibieron": 100,
+    "no_recibieron": 0,
+    "primera_s": 0.024867773056030273,
+    "p50_s": 0.03159761428833008,
+    "p95_s": 0.03434479236602783,
+    "ultima_s": 0.0345461368560791
+   },
+   {
+    "ronda": 2,
+    "http_estado": 200,
+    "cms_success": true,
+    "cms_mensaje": "Alerta \"[SIM] Alerta de prueba de carga\" ACTIVADA. Reproductores notificados vía MQTT.",
+    "respuesta_activar_s": 0.042105913162231445,
+    "recibieron": 100,
+    "no_recibieron": 0,
+    "primera_s": 0.03435182571411133,
+    "p50_s": 0.044646501541137695,
+    "p95_s": 0.04766336679458618,
+    "ultima_s": 0.047875165939331055
+   },
+   {
+    "ronda": 3,
+    "http_estado": 200,
+    "cms_success": true,
+    "cms_mensaje": "Alerta \"[SIM] Alerta de prueba de carga\" ACTIVADA. Reproductores notificados vía MQTT.",
+    "respuesta_activar_s": 0.038155555725097656,
+    "recibieron": 100,
+    "no_recibieron": 0,
+    "primera_s": 0.033141136169433594,
+    "p50_s": 0.04068875312805176,
+    "p95_s": 0.04342981576919556,
+    "ultima_s": 0.04364514350891113
+   },
+   {
+    "ronda": 4,
+    "http_estado": 200,
+    "cms_success": true,
+    "cms_mensaje": "Alerta \"[SIM] Alerta de prueba de carga\" ACTIVADA. Reproductores notificados vía MQTT.",
+    "respuesta_activar_s": 0.035521507263183594,
+    "recibieron": 100,
+    "no_recibieron": 0,
+    "primera_s": 0.02769637107849121,
+    "p50_s": 0.034935712814331055,
+    "p95_s": 0.03970409631729126,
+    "ultima_s": 0.03999590873718262
+   },
+   {
+    "ronda": 5,
+    "http_estado": 200,
+    "cms_success": true,
+    "cms_mensaje": "Alerta \"[SIM] Alerta de prueba de carga\" ACTIVADA. Reproductores notificados vía MQTT.",
+    "respuesta_activar_s": 0.035663604736328125,
+    "recibieron": 100,
+    "no_recibieron": 0,
+    "primera_s": 0.0297544002532959,
+    "p50_s": 0.03748726844787598,
+    "p95_s": 0.039756488800048825,
+    "ultima_s": 0.04001474380493164
+   },
+   {
+    "ronda": 6,
+    "http_estado": 200,
+    "cms_success": true,
+    "cms_mensaje": "Alerta \"[SIM] Alerta de prueba de carga\" ACTIVADA. Reproductores notificados vía MQTT.",
+    "respuesta_activar_s": 0.04358243942260742,
+    "recibieron": 100,
+    "no_recibieron": 0,
+    "primera_s": 0.03519153594970703,
+    "p50_s": 0.041762351989746094,
+    "p95_s": 0.04515674114227295,
+    "ultima_s": 0.04545736312866211
+   },
+   {
+    "ronda": 7,
+    "http_estado": 200,
+    "cms_success": true,
+    "cms_mensaje": "Alerta \"[SIM] Alerta de prueba de carga\" ACTIVADA. Reproductores notificados vía MQTT.",
+    "respuesta_activar_s": 0.03535199165344238,
+    "recibieron": 100,
+    "no_recibieron": 0,
+    "primera_s": 0.030013322830200195,
+    "p50_s": 0.036896705627441406,
+    "p95_s": 0.03959834575653076,
+    "ultima_s": 0.03983497619628906
+   },
+   {
+    "ronda": 8,
+    "http_estado": 200,
+    "cms_success": true,
+    "cms_mensaje": "Alerta \"[SIM] Alerta de prueba de carga\" ACTIVADA. Reproductores notificados vía MQTT.",
+    "respuesta_activar_s": 0.034178972244262695,
+    "recibieron": 100,
+    "no_recibieron": 0,
+    "primera_s": 0.027386903762817383,
+    "p50_s": 0.03686106204986572,
+    "p95_s": 0.04023281335830688,
+    "ultima_s": 0.04058218002319336
+   },
+   {
+    "ronda": 9,
+    "http_estado": 200,
+    "cms_success": true,
+    "cms_mensaje": "Alerta \"[SIM] Alerta de prueba de carga\" ACTIVADA. Reproductores notificados vía MQTT.",
+    "respuesta_activar_s": 0.03661036491394043,
+    "recibieron": 100,
+    "no_recibieron": 0,
+    "primera_s": 0.03423929214477539,
+    "p50_s": 0.04178190231323242,
+    "p95_s": 0.04487975835800171,
+    "ultima_s": 0.04509854316711426
+   },
+   {
+    "ronda": 10,
+    "http_estado": 200,
+    "cms_success": true,
+    "cms_mensaje": "Alerta \"[SIM] Alerta de prueba de carga\" ACTIVADA. Reproductores notificados vía MQTT.",
+    "respuesta_activar_s": 0.04179835319519043,
+    "recibieron": 100,
+    "no_recibieron": 0,
+    "primera_s": 0.03227066993713379,
+    "p50_s": 0.039246559143066406,
+    "p95_s": 0.042022216320037845,
+    "ultima_s": 0.04228496551513672
+   }
+  ]
+ },
+ "http_por_endpoint": [
+  {
+   "endpoint": "/reproductores/heartbeat",
+   "pedidos": 100,
+   "errores": 0,
+   "error_pct": 0.0,
+   "http_429": 0,
+   "p50_ms": 30.967350001446903,
+   "p95_ms": 54.13668999026413,
+   "p99_ms": 57.33693100351957,
+   "max_ms": 57.73600000247825,
+   "bytes_resp_prom": 53,
+   "estados": {
+    "200": 100
+   }
+  }
+ ],
+ "servidor": {
+  "muestras": 7,
+  "cpu_total_prom": 6.7180376929484575,
+  "cpu_total_max": 20.703125,
+  "ram_total_max_pct": 27.33381497122147,
+  "procesos": {
+   "Apache": {
+    "cpu_prom": 0.7424585486945869,
+    "cpu_max": 2.598772580985324,
+    "ram_max_mb": 48.05859375
+   },
+   "Mosquitto": {
+    "cpu_prom": 0.6567939655760503,
+    "cpu_max": 3.1984893304434756,
+    "ram_max_mb": 13.59765625
+   },
+   "MySQL": {
+    "cpu_prom": 2.5413620560720145,
+    "cpu_max": 6.996695410345103,
+    "ram_max_mb": 460.9921875
+   },
+   "PHP": {
+    "cpu_prom": 4.026462050981721,
+    "cpu_max": 15.592635485911943,
+    "ram_max_mb": 292.2265625
+   }
+  }
+ },
+ "integridad": {
+  "reproductores": 100,
+  "telemetria_por_reproductor": [],
+  "reproductores_sin_sync_en_la_corrida": 100,
+  "reproductores_sin_heartbeat_en_la_corrida": 0,
+  "telemetria_huerfana_en_toda_la_base": 0,
+  "telemetria_con_valores_fuera_de_rango": 0,
+  "reproductores_con_diagnostico": 0,
+  "errores_del_cms_en_el_log": []
+ },
+ "veredictos": [
+  {
+   "criterio": "CP12 — alerta a 100 reproductores en < 5 s (el último, peor ronda)",
+   "medido": "0,05 s",
+   "cumple": true
+  },
+  {
+   "criterio": "CP12 — ningún reproductor sin recibirla",
+   "medido": "0 sin recibir",
+   "cumple": true
+  }
+ ],
+ "pedidos": [
+  {
+   "t": 1796406227.4884202,
+   "rep": 78,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 30.133199994452298,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406227.5186286,
+   "rep": 79,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 40.084000007482246,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406227.5587652,
+   "rep": 80,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 20.172000004095025,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406227.5789778,
+   "rep": 81,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 24.960299997474067,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406227.6039982,
+   "rep": 82,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 49.501000001328066,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406227.6535661,
+   "rep": 83,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 44.61969999829307,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406227.698227,
+   "rep": 84,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 43.909500003792346,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406227.7422106,
+   "rep": 85,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 27.419800011557527,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406227.7696707,
+   "rep": 86,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 25.79929999774322,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406227.7955108,
+   "rep": 87,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 21.909200004301965,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406227.817475,
+   "rep": 88,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 52.910099999280646,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406227.870444,
+   "rep": 89,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 48.0606000055559,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406227.918577,
+   "rep": 90,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 31.801500008441508,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406227.9504192,
+   "rep": 91,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 20.740500011015683,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406227.9712021,
+   "rep": 92,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 53.333200004999526,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406228.024573,
+   "rep": 93,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 52.02080000890419,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406228.0766494,
+   "rep": 94,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 38.710399996489286,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406228.1154146,
+   "rep": 95,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 51.654800001415424,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406228.167125,
+   "rep": 96,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 39.06989999813959,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406228.206238,
+   "rep": 97,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 26.70889999717474,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406228.2329862,
+   "rep": 98,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 24.9887999962084,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406228.2580535,
+   "rep": 99,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 27.329100004862994,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406228.2854223,
+   "rep": 100,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 47.998599999118596,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406228.3334622,
+   "rep": 101,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 44.50259999430273,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406228.3780062,
+   "rep": 102,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 49.462700000731274,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406228.4275107,
+   "rep": 103,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 27.014999999664724,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406228.4545653,
+   "rep": 104,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 28.35839999897871,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406228.4829636,
+   "rep": 105,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 52.0645000069635,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406228.5350688,
+   "rep": 106,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 22.495199998957105,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406228.5576046,
+   "rep": 107,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 24.926199999754317,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406228.582588,
+   "rep": 108,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 26.905000006081536,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406228.6095357,
+   "rep": 109,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 27.73140001227148,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406228.637308,
+   "rep": 110,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 25.294100007158704,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406228.6626415,
+   "rep": 111,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 40.19270000571851,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406228.7028732,
+   "rep": 112,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 48.29540000355337,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406228.751212,
+   "rep": 113,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 45.2242000028491,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406228.796473,
+   "rep": 114,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 44.812599997385405,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406228.8413253,
+   "rep": 115,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 44.875000006868504,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406228.8862412,
+   "rep": 116,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 24.469399999361485,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406228.9107597,
+   "rep": 117,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 28.370399988489226,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406228.93917,
+   "rep": 118,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 39.49809999903664,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406228.9787095,
+   "rep": 119,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 23.8826999993762,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406229.002634,
+   "rep": 120,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 43.372400003136136,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406229.0460668,
+   "rep": 121,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 23.283999995328486,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406229.069391,
+   "rep": 122,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 24.11759999813512,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406229.0935724,
+   "rep": 123,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 39.640199989662506,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406229.1332679,
+   "rep": 124,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 47.1323000092525,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406229.1804564,
+   "rep": 125,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 27.07320000627078,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406229.2076101,
+   "rep": 126,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 54.05529998824932,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406229.2617068,
+   "rep": 127,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 21.12679999845568,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406229.2828743,
+   "rep": 128,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 19.879699990269728,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406229.3027952,
+   "rep": 129,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 48.32889999670442,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406229.3511653,
+   "rep": 130,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 21.576099999947473,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406229.3728025,
+   "rep": 131,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 40.17710000334773,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406229.413022,
+   "rep": 132,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 24.81919999991078,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406229.4378984,
+   "rep": 133,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 23.126400003093295,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406229.4610674,
+   "rep": 134,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 20.329300008597784,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406229.4814384,
+   "rep": 135,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 20.93060000333935,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406229.5024107,
+   "rep": 136,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 49.245000001974404,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406229.5516927,
+   "rep": 137,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 53.47109999274835,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406229.6052363,
+   "rep": 138,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 42.1758000011323,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406229.6474524,
+   "rep": 139,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 21.410200002719648,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406229.6689117,
+   "rep": 140,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 21.115399998961948,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406229.6901045,
+   "rep": 141,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 48.60879998886958,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406229.7387598,
+   "rep": 142,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 23.65730000019539,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406229.7624679,
+   "rep": 143,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 54.12429998978041,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406229.8166397,
+   "rep": 144,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 22.96980000392068,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406229.8396618,
+   "rep": 145,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 22.25460000045132,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406229.8619838,
+   "rep": 146,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 21.483400007127784,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406229.883506,
+   "rep": 147,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 57.332900003530085,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406229.9408767,
+   "rep": 148,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 41.991499994765036,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406229.98291,
+   "rep": 149,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 43.60360000282526,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406230.0265534,
+   "rep": 150,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 51.71440000412986,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406230.0783057,
+   "rep": 151,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 23.42319999297615,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406230.101819,
+   "rep": 152,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 54.91750000510365,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406230.1567736,
+   "rep": 153,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 45.7349000062095,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406230.20256,
+   "rep": 154,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 23.382800005492754,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406230.2259898,
+   "rep": 155,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 49.25500000535976,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406230.2752857,
+   "rep": 156,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 21.174000008613802,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406230.2965019,
+   "rep": 157,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 41.15299999830313,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406230.3377109,
+   "rep": 158,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 40.627199996379204,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406230.378381,
+   "rep": 159,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 22.385200005373918,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406230.400823,
+   "rep": 160,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 47.171500002150424,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406230.4480572,
+   "rep": 161,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 23.604800007888116,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406230.4717276,
+   "rep": 162,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 51.401199991232716,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406230.5231698,
+   "rep": 163,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 23.53469999798108,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406230.5467591,
+   "rep": 164,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 20.39659999718424,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406230.5671954,
+   "rep": 165,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 21.252599995932542,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406230.588491,
+   "rep": 166,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 20.571500004734844,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406230.6091242,
+   "rep": 167,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 57.73600000247825,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406230.6669242,
+   "rep": 168,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 38.316100006341,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406230.7053154,
+   "rep": 169,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 23.538199995527975,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406230.7288938,
+   "rep": 170,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 42.73079999256879,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406230.7716694,
+   "rep": 171,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 20.99360000283923,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406230.7927053,
+   "rep": 172,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 33.22760001174174,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406230.8259814,
+   "rep": 173,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 54.372099999454804,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406230.880398,
+   "rep": 174,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 23.591899996972643,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406230.9040418,
+   "rep": 175,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 21.90409999457188,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406230.926016,
+   "rep": 176,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 22.08549999340903,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  },
+  {
+   "t": 1796406230.9481406,
+   "rep": 177,
+   "endpoint": "/reproductores/heartbeat",
+   "estado": 200,
+   "ms": 56.6666999948211,
+   "bytes_resp": 53,
+   "bytes_env": 19,
+   "error": null
+  }
+ ]
+}
