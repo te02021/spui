@@ -53,7 +53,11 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+import ssl
+
+import certifi
 import requests
+from requests.adapters import HTTPAdapter
 
 # Se importan módulos de pi-client/: sin esto Python dejaría .pyc ahí y
 # deploy.ps1 los copiaría a la Pi.
@@ -120,6 +124,29 @@ class SesionMedida(requests.Session):
         return r
 
 
+class AdaptadorTLS(HTTPAdapter):
+    """
+    HTTPS con las CA cargadas una sola vez para todo el proceso.
+
+    requests carga el paquete de CA en cada conexión nueva: ~210 ms en esta PC
+    (04/12/2026). Contra un servidor por HTTPS, con un pedido por minuto,
+    Apache ya cerró la conexión anterior y CADA pedido lo pagaba: el p95 medía
+    al cliente, no al CMS (213 ms un heartbeat que el servidor contesta en 20).
+    El certificado se sigue validando igual: CERT_REQUIRED y el nombre del host.
+    """
+    _contexto = None
+
+    def init_poolmanager(self, *args, **kwargs):
+        if AdaptadorTLS._contexto is None:
+            AdaptadorTLS._contexto = ssl.create_default_context(cafile=certifi.where())
+        kwargs['ssl_context'] = AdaptadorTLS._contexto
+        return super().init_poolmanager(*args, **kwargs)
+
+    def cert_verify(self, conn, url, verify, cert):
+        # No le pasa las CA a cada conexión: ya las tiene el contexto compartido.
+        pass
+
+
 def _endpoint(url: str) -> str:
     return re.sub(r'/\d+', '/{id}', url.split('/api/spui', 1)[-1].split('?')[0]) or url
 
@@ -143,6 +170,7 @@ class ReproductorSimulado:
         self._args = args
         self.cliente = SyncClient(args.api, datos['api_key'], carpeta_media)
         sesion = SesionMedida(medidor, self.id)
+        sesion.mount('https://', AdaptadorTLS())
         sesion.headers.update(self.cliente._session.headers)
         self.cliente._session = sesion
         self.mqtt = None
@@ -614,6 +642,9 @@ def escribir_informe(escenario, args, n, preparacion, resultado, http, servidor,
         L.append(f'- **Rondas:** {args.repeticiones}, todos los reproductores piden sync en el mismo instante; 35 s entre rondas (límite de syncs por minuto por reproductor).')
     else:
         L.append(f'- **Rondas:** {args.repeticiones}. La alerta se activa con el mismo POST del botón Activar del CMS (sesión, CSRF, chequeo de conectados), dirigida sólo a las pantallas [SIM]; timeout {args.timeout_alerta} s por ronda.')
+    if args.api.startswith('https://'):
+        L.append('- **HTTPS:** el simulador carga las CA una sola vez por proceso y valida el certificado en cada conexión. '
+                 'Sin eso, cada conexión nueva sumaba ~210 ms del lado del cliente, no del servidor.')
     L += [f'- **CMS:** `{args.api}` · broker `{args.mqtt_host}:{args.mqtt_port}` ({"TLS" if args.mqtt_port != 1883 else "sin TLS"}) · commit `{commit}`.',
           (f'- **Servidor:** {equipo["nombre"]}, {equipo["so"]}, {equipo["nucleos"]} núcleos, {equipo["ram_gb"]} GB de RAM '
            f'(consumo medido allá, por SSH). **Simulador:** {platform.node()}, otro equipo: no le quita CPU al servidor.'
