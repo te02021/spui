@@ -239,6 +239,7 @@ Decisiones de Mateo del 02/11/2026:
   - **Cómo se corrige.** El CMS manda su hora y su zona en cada sync y cada heartbeat (`servidor_ts`). El cliente guarda la diferencia y la usa para el cronograma, el tema automático y el horario energético.
   - **Sin tocar el sistema.** El reloj del sistema no se cambia (no hace falta root), así que el journal puede seguir con la hora vieja hasta que NTP la arregle.
   - **Mientras la hora sea dudosa** (el CMS todavía no la confirmó y `timedatectl` no dice `NTPSynchronized=yes`), el horario energético no apaga la pantalla.
+  - **El límite con HTTPS** (medido en R1, 04/12/2026, `10` §4). Si el reloj de la Pi quedó **antes de la fecha de emisión del certificado** del servidor, la Pi lo rechaza (`certificate is not yet valid`). Entonces no hay sync, ni heartbeat, ni MQTT, y el CMS no puede mandarle la hora: la corrección depende de NTP. La pantalla sigue con el caché, pero no recibe cambios ni alertas. Un atraso menor (horas) sí lo corrige el CMS.
 - **El TV apagado con el control** se respeta (`spui/cec.py`).
   - **Cómo se entera.** Si el TV responde a HDMI-CEC, queda corriendo un `cec-client` que escucha lo que avisa el TV. Nunca le pregunta nada.
   - **Qué hace.** Si el TV avisa que pasó a reposo en pleno horario, y no es el eco de una orden nuestra de apagar, queda apagado hasta el próximo encendido del horario o hasta que lo enciendan con el control. En el panel aparece en el diagnóstico del reproductor.

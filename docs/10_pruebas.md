@@ -290,6 +290,11 @@ El último vector manda un mensaje sin `retain` con una marca propia. Si la ACL 
 - **El CMS caído:** se bloquean sólo el CMS y el broker con `pruebas/red.sh`, igual que en CP05.
 - **El arranque:** se reinicia el servicio y no la Pi. Un reinicio de la Pi borraría el corte.
 
+**Con HTTPS hay dos variantes** (desde el 04/12/2026, con el CMS en la VM):
+
+- **Hasta un par de horas atrás** (`-2 hours`): prueba el mecanismo propio. El reloj queda después de la fecha desde la que vale el certificado, y el CMS corrige la hora.
+- **Días atrás** (`-2 days`): si el reloj queda antes de la fecha de emisión del certificado, la Pi lo rechaza (`certificate is not yet valid`). No hay sync ni MQTT, así que el CMS no puede corregirla, y recién se recupera con NTP. Es una limitación conocida (`06` §5), no un fallo de la prueba.
+
 **Antes:** que la playlist tenga un cronograma. Si se quiere probar también el horario energético, poné una regla para hoy que, con la hora atrasada, mande apagar.
 
 ```bash
@@ -329,7 +334,8 @@ timedatectl   # "System clock synchronized: yes"
 
 | Fecha | Sin red: pantalla encendida y caché | Al volver: hora del CMS y día correcto | Observaciones |
 |---|---|---|---|
-| | | | |
+| 04/12/2026, **−2 días**, CMS en la VM con HTTPS | ✅ Pantalla encendida, cronograma del caché con fecha miércoles 2 | ❌ Esperado: `certificate is not yet valid` durante 5 min, la hora no se corrigió. Con NTP, `Sync OK` y `Hora confirmada` en menos de 1 min | La hora vieja sola ya corta el sync, aun con la red andando. Ver §4 |
+| 04/12/2026, **−2 horas**, ídem | ✅ `Usando caché de sync`, `ENCENDER pantalla`, sin errores de certificado | ✅ A los 0,3 s de volver la red: `El reloj de la Pi difiere 2 h 0 min de la hora del CMS: se usa la del CMS.` y `Sync OK` | El reloj del sistema siguió en 17:XX hasta NTP, como está previsto |
 
 ### CP11 y CP12 — Carga y alerta simultánea
 
@@ -355,6 +361,36 @@ Cuestionario SUS estándar (10 ítems, escala 1–5) a operadores del CMS despu�
 ## 4. Registro de corridas
 
 Las planillas completas de cada corrida se agregan debajo, con la fecha. La más reciente va primero.
+
+### 04/12/2026 — R1 con el CMS en la VM con HTTPS, mirando la pantalla
+
+**Condiciones.**
+- La Pi tiene la versión `2714363` del cliente, la final, conectada a la VM local por Tailscale.
+- HTTPS y MQTT con TLS, con un certificado de Let's Encrypt emitido el 04/12 a las 11:23.
+- El monitor Philips estaba a la vista y el SSH entraba por la red local.
+- El corte fue `cortar reject 600`, de `pruebas/red.sh`.
+
+**Variante −2 días.**
+
+| Paso | Hora del log | Qué pasó |
+|---|---|---|
+| Atrasar la hora | 18:44:53 | El primer heartbeat ya falla con `certificate is not yet valid`, **antes de cortar la red** |
+| Reiniciar sin CMS | 18:46:19 | `Estado de red inicial: OFFLINE`, `Usando caché de sync`, `ENCENDER pantalla` y el cronograma con fecha miércoles 2 en la cabecera ✅ |
+| Volver el CMS (`restaurar`) | 18:48:12 – 18:52:27 | `Red RESTAURADA`, pero cada sync y heartbeat falla con `not yet valid`. La fecha no cambia |
+| Volver NTP | 18:53:56 | `Hora confirmada con el CMS (diferencia -0.1 s)`, `Sync OK` y MQTT conectado por 8883, en menos de 1 min |
+
+**Variante −2 horas.**
+
+| Paso | Hora del log (la de la Pi) | Qué pasó |
+|---|---|---|
+| Reiniciar sin CMS | 16:59:41 | `OFFLINE`, `Usando caché de sync`, `ENCENDER pantalla`, cronograma ✅. Sin errores de certificado |
+| Volver el CMS | 17:00:16,8 → 17:00:17,1 | `Red RESTAURADA` y, 0,3 s después, `El reloj de la Pi difiere 2 h 0 min de la hora del CMS: se usa la del CMS.` y `Sync OK` ✅ |
+| Volver NTP | 19:05:18 | `Sync OK`, sin cortes ✅ |
+
+**Conclusión.**
+- **R1 cumple** en lo que el mecanismo puede hacer: la pantalla no se apaga con la hora dudosa y el CMS corrige la hora en cuanto vuelve.
+- **Con HTTPS aparece un límite nuevo:** si el reloj de la Pi quedó antes de la fecha de emisión del certificado, la Pi no puede hablar con el CMS hasta que NTP la corrija. Esto lo puede causar una Pi que estuvo apagada mientras se renovaba el certificado (cada ~60 días) y arrancó sin NTP. Mientras dura, la pantalla sigue con el caché, pero no le llegan cambios ni alertas.
+- **Detalle cosmético:** el `anterior … hace 2 h 1 min` del `Sync OK` usa la hora del sistema, no la corregida.
 
 ### 27/11/2026 — CP07 B, CP09 y CP08 sobre la versión final, por log
 
