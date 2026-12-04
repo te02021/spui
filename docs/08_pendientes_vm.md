@@ -58,6 +58,8 @@ curl -s -o /dev/null -w '%{http_code}\n' --max-time 10 https://<direccion>:<puer
 
 ## 3. Pasos para la migración, cuando se defina la fecha
 
+**Antes de todo: el `composer.lock` del monorepo.** En `main` y `backupMain` de GitLab no es un JSON válido desde el 10/09/2026: un merge dejó bloques duplicados. Producción anda porque su `vendor/` ya estaba instalado, pero en ese repo no se puede correr `composer install` ni `composer require`, y SPUI necesita sumar `endroid/qr-code`, `php-mqtt/client` y `symfony/rate-limiter`. Lo tiene que reparar quien mantiene el monorepo, en GitLab y antes del día de la migración. La forma más segura es rearmarlo con las versiones que figuran en `vendor/composer/installed.json` de producción, así no cambia ninguna librería de las otras apps. Además, las piezas compartidas de SPUI (dependencias y autoload en `composer.json`, la conexión y el entity manager en `doctrine.yaml`, las reglas de `/api/spui` en `security.yaml`, `asset_mapper.yaml` e `importmap.php`) todavía no están en GitLab. Van en un merge request propio, sobre la rama que corre producción.
+
 1. **PHP:** `sudo apt install php8.4-intl php8.4-mbstring`; subir `upload_max_filesize` a 200M y `post_max_size` por encima de eso en `/etc/php/8.4/fpm/php.ini`; reiniciar con `sudo systemctl restart php8.4-fpm`. Afecta a todas las apps de la VM: acordarlo antes.
 2. **Base:** crear el schema `spui` y correr `php bin/console doctrine:migrations:migrate --id=spui`.
 3. **Mosquitto:** instalarlo y adaptar `config/mosquitto/mosquitto.conf`, que hoy tiene rutas de Windows (certificados y plugin). Generar certificados con el nombre del servidor.
