@@ -8,35 +8,46 @@ La instalación de la Raspberry Pi está en `09_instalacion_raspberry.md`; la ca
 
 ## 1. La VM de la intranet frente a lo que pide SPUI
 
-SPUI va a la VM donde ya corren las apps de la intranet. **La fecha todavía no está definida:** esta sección compara, no instala nada. Relevado el 04/11/2026 por línea de comando. Es Debian 12, y Apache atiende PHP por **PHP-FPM**: los valores de abajo son los de `/etc/php/8.4/fpm/`, no los de consola.
+SPUI va a la VM donde ya corren las apps de la intranet. **La fecha todavía no está definida:** esta sección compara, no instala nada. Relevado el 04/11/2026 y de nuevo el 04/12/2026, por línea de comando y sólo con consultas. Es Debian 12.15 sobre VMware, y Apache atiende PHP por **PHP-FPM**: los valores de abajo son los de `/etc/php/8.4/fpm/`, no los de consola.
 
 | Requisito | En la VM | Estado |
 |---|---|---|
-| PHP 8.2 o superior (Symfony 7.4) | 8.4.27 | ✅ |
+| PHP 8.2 o superior (Symfony 7.4) | 8.4.27, del repositorio `packages.sury.org` | ✅ |
 | `pdo_mysql`, `gd`, `curl`, `fileinfo`, `sockets`, `zip` | Están | ✅ |
 | **`intl`** | No está | ❌ **Rompe la vista previa del TV:** `PantallaTvService::fechaLegible()` usa `IntlDateFormatter('es_AR', …)`, y sin la extensión el polyfill de Symfony sólo acepta `en` y lanza una excepción. **Decisión de Mateo (04/11/2026): el código sigue usando `intl`; se instala en la VM** |
 | `mbstring` | No está | 🟡 El polyfill de Symfony la reemplaza; conviene instalarla |
 | Subida de archivos: hasta 200 MB (`MediaStorageService::TAMANIO_MAXIMO`) | `upload_max_filesize` 20M, `post_max_size` 20M | ❌ El CMS toma el menor: **menos de 20 MB por archivo**. Un video institucional no entra. `post_max_size` tiene que ser mayor que `upload_max_filesize` |
 | Memoria por pedido | `memory_limit` 128M | 🟡 Los videos ya se entregan de a partes, sin cargarlos en memoria (04/11/2026). Queda `ImagenNormalizerService`, que necesita unos 5 bytes por píxel: una foto de 50 megapíxeles no entra. Conviene subir el límite a 256M |
-| CPU y memoria | 2 núcleos; 3,8 GB, 2,0 GB disponibles y swap en uso | 🟡 Compartidos con las otras apps. Las pruebas de carga se midieron en una PC de 8 núcleos y 15,7 GB: **no se pueden trasladar**, hay que repetirlas acá |
-| Disco | 61 GB, 5,4 GB libres (91 %) | 🟡 Los medios van a S3, así que SPUI ocupa poco, pero el margen es chico para toda la VM |
-| Zona horaria | `date.timezone` UTC | ✅ La compensa `TimezoneSubscriber` |
+| CPU y memoria | 2 núcleos; 3,8 GB, 2,2 GB disponibles (04/12) | 🟡 Compartidos con las otras apps. Las pruebas de carga se midieron en una PC de 8 núcleos y 15,7 GB: **no se pueden trasladar**, hay que repetirlas acá |
+| Disco | 61 GB, 26 GB libres (56 %) el 04/12; el 04/11 eran 5,4 GB | ✅ Los medios van a S3, así que SPUI ocupa poco |
+| Zona horaria | Sistema y `date.timezone` de FPM en `America/Argentina/Buenos_Aires`, con NTP (04/12) | ✅ `TimezoneSubscriber` la fija igual |
 | MySQL | 8.0.21, la misma versión que declara `doctrine.yaml` | ✅ Falta crear el schema `spui` |
 | Configuración de MySQL | `World-writable config file … is ignored` en `conf.d/mysql.cnf` y `mysql.conf.d/mysqld.cnf` | ⚠️ **No es de SPUI y afecta a toda la intranet:** MySQL ignora esos dos archivos porque cualquier usuario puede escribirlos. Corregir los permisos (644) hace que empiecen a aplicarse en el próximo reinicio, así que hay que revisarlos antes |
-| Apache con HTTPS | Activo, 80 y 443 escuchando | ✅ |
+| Apache con HTTPS | 2.4.68; certificado de Let's Encrypt para el dominio de la intranet; el 80 redirige al 443 | ✅ |
+| Módulos de Apache para el WebSocket del navegador | Hay `proxy`, `proxy_fcgi`, `rewrite`, `headers` y `ssl`; **faltan `proxy_http` y `proxy_wstunnel`** | ❌ Hacen falta para la ruta `/spui-mqtt` (§3, paso 4) |
+| Procesos de PHP-FPM | `pm = dynamic`, `pm.max_children = 32`, 1–3 de reserva | ⚠️ En la ráfaga de 100 de `docs/pruebas/`, PHP llegó a 5,7 GB entre todos sus procesos. Con 32 procesos y 3,8 GB compartidos, una ráfaga de muchas Pi puede llevar la VM a swap. Medirlo en la VM local antes de decidir el valor |
+| Cortafuegos (ufw) | Abiertos 22, 80 y 443 a todos; 3306 sólo al equipo de respaldo | ❌ Falta abrir el 8883 a las Pi |
 | Mosquitto 2.x con Dynamic Security | Inactivo o sin instalar; sin 1883, 8883 ni 9001 | ❌ Hay que instalarlo |
 | Daemon `spui:mqtt:subscribe` como servicio | No está | ❌ `config/servicios/instalar-servicio.sh` |
+
+### 1.1. Cómo está montada la intranet en la VM (04/12/2026)
+
+- **No es como en desarrollo.** El `DocumentRoot` es `/var/www/html`, no el `public/` del monorepo. Ahí conviven varias apps Symfony sueltas, cada una con su `bin/console`, y el monorepo es la carpeta `Intranet/`, que tiene `.git`. Por eso la intranet se sirve bajo **`/Intranet/`**: el CMS de SPUI quedaría en `https://<dominio>/Intranet/spui/...` y la API en `.../Intranet/api/spui`.
+- **SPUI todavía no está en el monorepo de producción.** `Intranet/apps/` tiene contratos, frontend, portallaburo, sgp, sistemasat, TestApp y viaticos.
+- **`/var/www/html/spui` es otro proyecto**, un Symfony suelto de 2023–2025 con dueño `root`, que no es este SPUI. Ocupa la URL `/spui/`, pero no choca con `/Intranet/spui/`. No se toca sin saber de quién es.
+- **Las tareas de la intranet** se programan en el cron del sistema con `APP_ID=<app> php bin/console …`, como el aviso semanal de viáticos.
+- **Configuración propia de la UNRaf** en Apache:
+  - `unraf-headers.conf`: `nosniff`, `X-Frame-Options SAMEORIGIN`, HSTS de un día y sin `X-Powered-By`.
+  - `unraf-deny-sensibles.conf`: niega `.git`, carpetas `config`, `.env`, `.yml` y `composer.*`.
+  - `unraf-seguridad.conf`.
+  - No hay CSP, así que Bootstrap y SortableJS por CDN no se bloquean.
+- **En PHP** está `99-unraf.ini` (`expose_php = Off`).
+- **El vhost del 80** manda los `.php` a `php7.4-fpm.sock`, que ya no existe. Sólo importa si se entra por HTTP sin el dominio, por ejemplo por IP. Las Pi tienen que usar **`https://` con el dominio**.
+- **También corren** fail2ban y el agente de Wazuh. Un `rsync` semanal copia `/var/www/html` a otro equipo.
 
 ## 2. Lo que falta relevar
 
 **Descargas:** cada descarga ocupa un proceso de PHP mientras dura, y el tráfico pasa por la VM. Con pocos procesos, un video nuevo que muchas pantallas bajen a la vez puede demorar al resto de las apps: por eso importa `pm.max_children`. Si hiciera falta, la mejora es que la Pi baje directo de S3, y eso exige cambiar el cliente y el cortafuegos del §9.9 del Informe.
-
-Los módulos de Apache no se pudieron ver: `apache2ctl -M` no mostró ninguno, ni siquiera `ssl`, aunque el 443 escucha. Seguramente hace falta `sudo`. Son sólo consultas:
-
-```bash
-sudo apache2ctl -M 2>/dev/null | grep -E 'proxy_wstunnel|proxy_http|proxy_fcgi|proxy_module|ssl|rewrite'
-grep -E '^pm(\.max_children)? ' /etc/php/8.4/fpm/pool.d/www.conf
-```
 
 También hace falta saber si la VM tiene salida hacia el bucket S3 y si las Pi del piloto llegan al 443 y al 8883. Para el S3, el primer comando muestra sólo la dirección y el puerto, sin las claves; el segundo imprime un código: cualquiera, incluso 403, significa que llega, y `000` que no llega o que ese S3 no usa HTTPS (probar con `http://`):
 
