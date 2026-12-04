@@ -25,7 +25,7 @@ SPUI va a la VM donde ya corren las apps de la intranet. **La fecha todavía no 
 | Configuración de MySQL | `World-writable config file … is ignored` en `conf.d/mysql.cnf` y `mysql.conf.d/mysqld.cnf` | ⚠️ **No es de SPUI y afecta a toda la intranet:** MySQL ignora esos dos archivos porque cualquier usuario puede escribirlos. Corregir los permisos (644) hace que empiecen a aplicarse en el próximo reinicio, así que hay que revisarlos antes |
 | Apache con HTTPS | 2.4.68; certificado de Let's Encrypt para el dominio de la intranet; el 80 redirige al 443 | ✅ |
 | Módulos de Apache para el WebSocket del navegador | Hay `proxy`, `proxy_fcgi`, `rewrite`, `headers` y `ssl`; **faltan `proxy_http` y `proxy_wstunnel`** | ❌ Hacen falta para la ruta `/spui-mqtt` (§3, paso 4) |
-| Procesos de PHP-FPM | `pm = dynamic`, `pm.max_children = 32`, 1–3 de reserva | ⚠️ En la ráfaga de 100 de `docs/pruebas/`, PHP llegó a 5,7 GB entre todos sus procesos. Con 32 procesos y 3,8 GB compartidos, una ráfaga de muchas Pi puede llevar la VM a swap. Medirlo en la VM local antes de decidir el valor |
+| Procesos de PHP-FPM | `pm = dynamic`, `pm.max_children = 32`, 1–3 de reserva | ✅ Medido en la VM local con el mismo valor (04/12, `docs/pruebas/2026-12-04_analisis.md`): en la ráfaga de 100, PHP no pasó de 346 MB y la VM de 27,7 % de RAM. Los 5,7 GB de antes eran de la PC en modo `dev`. 32 alcanza y no hay que tocarlo |
 | Cortafuegos (ufw) | Abiertos 22, 80 y 443 a todos; 3306 sólo al equipo de respaldo | ❌ Falta abrir el 8883 a las Pi |
 | Mosquitto 2.x con Dynamic Security | Inactivo o sin instalar; sin 1883, 8883 ni 9001 | ❌ Hay que instalarlo |
 | Daemon `spui:mqtt:subscribe` como servicio | No está | ❌ `config/servicios/instalar-servicio.sh` |
