@@ -34,7 +34,7 @@ SPUI va a la VM donde ya corren las apps de la intranet. **La fecha todavía no 
 
 - **No es como en desarrollo.** El `DocumentRoot` es `/var/www/html`, no el `public/` del monorepo. Ahí conviven varias apps Symfony sueltas, cada una con su `bin/console`, y el monorepo es la carpeta `Intranet/`, que tiene `.git`. Por eso la intranet se sirve bajo **`/Intranet/`**: el CMS de SPUI quedaría en `https://<dominio>/Intranet/spui/...` y la API en `.../Intranet/api/spui`.
 - **SPUI todavía no está en el monorepo de producción.** `Intranet/apps/` tiene contratos, frontend, portallaburo, sgp, sistemasat, TestApp y viaticos.
-- **`/var/www/html/spui` es otro proyecto**, un Symfony suelto de 2023–2025 con dueño `root`, que no es este SPUI. Ocupa la URL `/spui/`, pero no choca con `/Intranet/spui/`. No se toca sin saber de quién es.
+- **`/var/www/html/spui` es otro proyecto**, un SPUI anterior y obsoleto (Symfony suelto de 2023–2025, dueño `root`), reemplazado por este. Ocupa la URL `/spui/` y no choca con `/Intranet/spui/`. No se tiene en cuenta (Mateo, 04/12/2026).
 - **Las tareas de la intranet** se programan en el cron del sistema con `APP_ID=<app> php bin/console …`, como el aviso semanal de viáticos.
 - **Configuración propia de la UNRaf** en Apache:
   - `unraf-headers.conf`: `nosniff`, `X-Frame-Options SAMEORIGIN`, HSTS de un día y sin `X-Powered-By`.
