@@ -886,6 +886,10 @@ HDMI en pleno funcionamiento — el patrón de un hotplug intermitente, no un ar
 | `/etc/hosts` | Sólo desarrollo: `intranet` y `spui-broker.unraf.local` → IP del CMS (la de Tailscale, si se usa §16) |
 | `/etc/spui/ca.crt` | Sólo desarrollo: certificado de la CA propia del broker. En el caso servidor no se usa |
 | `/etc/modules-load.d/spui-i2c.conf` | Carga `i2c-dev` al arrancar, para el brillo por DDC/CI (lo crea `install.sh`) |
+| `/opt/spui/hardening/endurecer.sh` | Endurecimiento del reproductor (§18) |
+| `/var/lib/spui-endurecer/` | Qué pasos de §18 se aplicaron, sus respaldos y la vuelta atrás pendiente |
+| `/etc/spui/cortafuegos.nft`, `/usr/local/sbin/spui-endurecer` | El cortafuegos de §18 y la copia del script que lo mantiene al arrancar |
+| `/var/log/spui-actualizaciones.log` | Cada revisión de actualizaciones de §18.3 |
 | `/opt/spui/pruebas/` | Scripts de las pruebas de `10_pruebas.md` (CP05 a CP09, R1); necesitan `nftables` |
 | `/opt/spui/remoto/espejo.sh` | Espejo remoto de la pantalla, sólo desarrollo (§16.3) |
 
@@ -1005,6 +1009,7 @@ sudo cp -p /etc/spui/spui.env.vm /etc/spui/spui.env && sudo systemctl restart sp
 
 - **El reproductor tiene que existir en los dos CMS con la misma API key.** En la VM de ensayo es así porque su base se copió de la de desarrollo. En un servidor con la base vacía, se lo da de alta ahí (§9) y se usa su API key nueva.
 - **Su usuario del broker también.** En un broker nuevo se crea a mano una vez: `08_pendientes_vm.md` §3, paso 3.
+- **Con el cortafuegos de §18**, la Pi sólo puede salir hacia el servidor que dice `spui.env`. El cambio lo toma sola en hasta 5 minutos; para que sea al instante: `sudo bash /opt/spui/hardening/endurecer.sh cortafuegos-refrescar`.
 - **Verificar** con `journalctl -u spui -n 30 --no-pager | grep -E 'Sync OK|MQTT listener conectado'`.
 
 ---
@@ -1029,3 +1034,80 @@ Lo que tiene aplicado la Pi de pruebas, además de lo que deja `install.sh`. Es 
 | Puertos que escuchan | SSH (22), mDNS de `avahi-daemon` (5353/udp) y Tailscale | Hardening |
 | Servicios de fábrica que SPUI no usa | `bluetooth`, `hciuart`, `avahi-daemon`, `ModemManager`, `triggerhappy` | Hardening |
 | Actualizaciones automáticas | No (`unattended-upgrades` no instalado) | Hardening |
+
+---
+
+## 18. Endurecimiento del reproductor (hardening)
+
+**Para qué.** La Pi queda en un pasillo, conectada a la red de la universidad, con la API key de su pantalla. Endurecerla es cerrarle lo que no usa y achicar el daño si alguien llega a entrar. Lo que se ve en la pantalla no cambia. Son las medidas que el Informe promete para el piloto (§9.9, citando a Scarfone et al., 2008).
+
+| Medida | Qué hace | Paso |
+|---|---|---|
+| Usuario de servicio sin `sudo` | El reproductor corre con el usuario `spui`: sin contraseña, sin `sudo` y sin SSH. Es el único que lee `spui.env`. El administrador sigue siendo `<tu_usuario>` | `usuario` |
+| `sudo` con contraseña | Se quita el `sudo` sin contraseña que trae Raspberry Pi OS | `sudo-clave` |
+| Cortafuegos | **Entra** sólo el SSH de gestión, desde la red local (y Tailscale, si está). **Sale** sólo hacia el servidor del CMS (443 y 8883), más DNS, DHCP y NTP | `cortafuegos` |
+| SSH sólo con llave pública | La contraseña deja de servir para entrar por SSH | `ssh-llave` |
+| Servicios que no se usan, apagados | Bluetooth, `avahi` (anuncia la Pi en la red), `ModemManager`, `triggerhappy` | `servicios` |
+| Actualizaciones de seguridad | **A mano**, con una rutina mensual (§18.3): no se aplican solas, para no dejar una pantalla sin servicio sin que nadie lo note | `actualizaciones` |
+
+Todo lo hace `pi-client/hardening/endurecer.sh`, que `install.sh` deja en `/opt/spui/hardening/`. Se corre **desde tu usuario, con sudo**, un paso por vez:
+
+```bash
+sudo bash /opt/spui/hardening/endurecer.sh <paso>
+sudo bash /opt/spui/hardening/endurecer.sh estado      # cómo está cada medida
+```
+
+### 18.1. La vuelta atrás automática
+
+La Pi no tiene teclado: un error en el SSH o en el cortafuegos la dejaría inaccesible. Por eso los pasos `usuario`, `sudo-clave`, `cortafuegos` y `ssh-llave` **programan su propia reversión a los 10 minutos** antes de cambiar nada:
+
+1. El paso se aplica y dice a qué hora se revierte.
+2. Abrís una **sesión SSH nueva** (sin cerrar la anterior) y comprobás lo que el paso pide: la pantalla, `sudo`, un `Sync OK`, la llave.
+3. Si anda: `sudo bash /opt/spui/hardening/endurecer.sh confirmar`.
+4. Si no anda, o te quedaste afuera: no hagas nada. A los 10 minutos todo vuelve a como estaba.
+
+No se puede empezar otro paso mientras uno espera confirmación. Un paso ya confirmado se deshace con `<paso>-deshacer`.
+
+### 18.2. El orden
+
+Con la Pi en la red local y el monitor a la vista. Cada paso, con su comprobación, antes de seguir:
+
+| # | Paso | Antes | Comprobar |
+|---|---|---|---|
+| 1 | `llaves` | Desde **cada PC** de la que vayas a entrar, y una llave de **respaldo** guardada aparte (pendrive): `type $env:USERPROFILE\.ssh\id_ed25519.pub \| ssh <tu_usuario>@<ip_de_la_pi> "mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys"` (sin llave en la PC: `ssh-keygen -t ed25519`) | `ssh <tu_usuario>@<ip_de_la_pi>` entra **sin pedir contraseña** |
+| 2 | `servicios` | — | `estado` dice "apagados" |
+| 3 | `usuario` | — | La pantalla se apaga unos segundos y vuelve con el contenido. `journalctl -u spui -f` sin errores |
+| 4 | `sudo-clave` | Saber la contraseña de `<tu_usuario>` (el paso la pide) | En la sesión nueva, `sudo -k; sudo true` pide la contraseña |
+| 5 | `cortafuegos` | `nftables` instalado | El paso muestra la API en **401** y otro sitio **bloqueado**. Un `Sync OK` nuevo en el log |
+| 6 | `ssh-llave` | El paso 1 comprobado | Con la llave entra; `ssh -o PubkeyAuthentication=no <tu_usuario>@<ip_de_la_pi>` da `Permission denied (publickey)` |
+
+**Qué cambia para el administrador:**
+- Entrás con tu usuario y tu llave, como siempre. Nadie entra como `spui`.
+- `sudo` pide tu contraseña.
+- `deploy.ps1` abre la terminal para que la escribas.
+- Los logs se ven igual: `journalctl -u spui -f`.
+- `install.sh` detecta el usuario `spui` y le deja el servicio a él.
+- `espejo.sh instalar` también lo detecta.
+
+**Si se pierden todas las llaves** después del paso 6, no se puede entrar por SSH. Queda conectar un teclado a la Pi y entrar por la consola, o reinstalar la Pi con esta guía. Por eso existe la llave de respaldo.
+
+### 18.3. Rutina de actualizaciones
+
+Una vez por mes, fuera del horario de uso:
+
+```bash
+sudo bash /opt/spui/hardening/endurecer.sh actualizaciones
+```
+
+**Qué hace, en orden:**
+1. Abre la salida a los repositorios. Con el cortafuegos la Pi no puede salir a internet; esa salida se cierra sola a los 30 minutos y al terminar.
+2. Muestra qué hay para actualizar y cuántas son de seguridad.
+3. Si confirmás, las aplica y reinicia el reproductor.
+4. Avisa si hace falta reiniciar la Pi.
+5. Deja cada revisión anotada en `/var/log/spui-actualizaciones.log`.
+
+Después, el checklist de §13. **Con varias Pi, actualizar primero una**, mirarla un día, y después el resto.
+
+### 18.4. En una Pi nueva
+
+Después de §13, con todo andando, se aplican los mismos seis pasos de §18.2. Si después se reinstala el cliente (`install.sh` o `deploy.ps1`), el endurecimiento se conserva.

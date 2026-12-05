@@ -64,7 +64,9 @@ if ($Limpio) {
     $remoto = "sudo rm -rf /opt/spui && $remoto"
 }
 
-ssh $destino $remoto
+# -t: en una Pi endurecida (docs/09 §18) sudo pide la contraseña, y sin una
+# terminal no puede preguntarla.
+ssh -t $destino $remoto
 if ($LASTEXITCODE -ne 0) {
     throw "Fallo install.sh en la Pi"
 }
@@ -104,7 +106,7 @@ $script = @(
 ) -join "`n"
 $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($script))
 
-ssh $destino "echo $b64 | base64 -d | bash"
+ssh -t $destino "echo $b64 | base64 -d | bash"
 switch ($LASTEXITCODE) {
     0  { }
     10 { throw "No se pudo reiniciar el servicio. El codigo nuevo quedo copiado, pero sigue corriendo el anterior." }
