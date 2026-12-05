@@ -387,7 +387,7 @@ cortafuegos_refrescar() {
     local h ips4="" ips6="" ip
     for h in $(hosts_servidor); do
         for ip in $(getent ahostsv4 "$h" | awk '{print $1}' | sort -u); do ips4="$ips4${ips4:+, }$ip"; done
-        for ip in $(getent ahostsv6 "$h" | awk '$1 ~ /:/ {print $1}' | sort -u); do ips6="$ips6${ips6:+, }$ip"; done
+        for ip in $(getent ahostsv6 "$h" | awk '$1 ~ /:/ && $1 !~ /^::ffff:/ {print $1}' | sort -u); do ips6="$ips6${ips6:+, }$ip"; done
     done
     # Sin resolver nada (sin red, DNS caído) se conservan las de antes: vaciar
     # el conjunto dejaría al reproductor sin servidor justo cuando vuelve la red.
