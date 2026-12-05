@@ -12,12 +12,14 @@
 
 <section class="spui-ver-seccion" aria-labelledby="spui-form-mensaje">
     <h5 class="spui-ver-titulo" id="spui-form-mensaje">Mensaje</h5>
-    <div class="spui-ver-bloque">
-        <div class="spui-form-fila spui-form-fila-principal">
+    {# La fila se acomoda al ancho del bloque, no al de la pantalla (style.css, .spui-form-fila-alerta):
+       cada campo tiene un mínimo en el que entra completo, y si no entran los tres, el título pasa arriba. #}
+    <div class="spui-ver-bloque spui-form-medido">
+        <div class="spui-form-fila-alerta">
             <div>{{ f.campo(form.titulo) }}</div>
             <div>
                 {{ f.campo(form.prioridad) }}
-                <small class="spui-form-ayuda">A mayor número, más prioridad.</small>
+                <small class="spui-form-ayuda">Más alto, más prioridad.</small>
             </div>
             <div class="spui-fecha-field">{{ f.campo(form.expiraEn) }}</div>
         </div>
@@ -59,7 +61,9 @@
 
 <section class="spui-ver-seccion" aria-labelledby="spui-form-adjuntos">
     <h5 class="spui-ver-titulo" id="spui-form-adjuntos">Adjuntos</h5>
-    <div class="spui-ver-bloque spui-form-fila spui-form-fila-2">
+    {# Una sola fila: el contenido, el sonido cargado (si hay) y el botón, en ese orden. #}
+    <div class="spui-ver-bloque spui-form-medido">
+    <div class="spui-form-adjuntos">
         <div>
             {{ f.campo(form.contenido) }}
             <small class="spui-form-ayuda">Se muestra junto al mensaje.</small>
@@ -70,24 +74,28 @@
         {% set tieneSonido = alerta is defined and alerta.sonidoArchivo %}
         <div class="spui-sonido-field" data-spui-sonido-field data-spui-campo>
             <span class="unraf-form-label d-block">Sonido (opcional)</span>
-            <label class="unraf-btn spui-btn-back spui-file-trigger spui-form-archivo-btn" title="Elegir archivo de sonido">
-                <img src="{{ asset('unraf-ui/icons/upload-simple.svg') }}" class="spui-action-icon" alt="">
-                Elegir sonido
-                <input type="file" name="sonido_archivo" accept="audio/mpeg,audio/wav,.mp3,.wav" data-spui-sonido-input
-                       data-spui-formatos="mp3,wav" data-spui-formatos-texto="MP3 o WAV"
-                       {% if max_bytes_sonido is defined %}data-spui-max-bytes="{{ max_bytes_sonido }}"{% endif %}>
-            </label>
-            <div class="spui-sonido-row" data-spui-sonido-row {{ tieneSonido ? '' : 'hidden' }}>
-                <audio controls preload="none" {% if tieneSonido %}src="{{ path('spui_cms_alertas_sonido_preview', {id: alerta.id}) }}"{% endif %}></audio>
-                <span class="spui-sonido-nombre">{{ tieneSonido ? (alerta.sonidoNombreOriginal ?? 'sonido personalizado') : '' }}</span>
-                <button type="button" class="unraf-btn spui-btn-eliminar unraf-btn-icon" data-spui-sonido-quitar title="Quitar sonido">
-                    <img src="{{ asset('unraf-ui/icons/trash.svg') }}" class="spui-action-icon" alt="Quitar">
-                </button>
+            <div class="spui-sonido-linea">
+                <div class="spui-sonido-row" data-spui-sonido-row {{ tieneSonido ? '' : 'hidden' }}>
+                    <audio controls preload="none" {% if tieneSonido %}src="{{ path('spui_cms_alertas_sonido_preview', {id: alerta.id}) }}"{% endif %}></audio>
+                    <span class="spui-sonido-nombre">{{ tieneSonido ? (alerta.sonidoNombreOriginal ?? 'sonido personalizado') : '' }}</span>
+                    <button type="button" class="unraf-btn spui-btn-eliminar unraf-btn-icon" data-spui-sonido-quitar title="Quitar sonido">
+                        <img src="{{ asset('unraf-ui/icons/trash.svg') }}" class="spui-action-icon" alt="Quitar">
+                    </button>
+                </div>
+                <label class="spui-file-trigger spui-sonido-btn">
+                    <img src="{{ asset('unraf-ui/icons/music-notes.svg') }}" alt="">
+                    {# El texto lo cambia alerta-sonido-field.js: "Cambiar" mientras haya un sonido. #}
+                    <span data-spui-sonido-btn-texto>{{ tieneSonido ? 'Cambiar' : 'Elegir sonido' }}</span>
+                    <input type="file" name="sonido_archivo" accept="audio/mpeg,audio/wav,.mp3,.wav" data-spui-sonido-input
+                           data-spui-formatos="mp3,wav" data-spui-formatos-texto="MP3 o WAV"
+                           {% if max_bytes_sonido is defined %}data-spui-max-bytes="{{ max_bytes_sonido }}"{% endif %}>
+                </label>
             </div>
             <input type="hidden" name="sonido_quitar" value="0" data-spui-sonido-quitar-flag>
             <small class="spui-form-ayuda">MP3 o WAV, hasta 5 MB. Sin archivo, suena un tono de alerta.</small>
             {% if error_sonido is defined and error_sonido %}<p class="spui-campo-error">{{ error_sonido }}</p>{% endif %}
         </div>
+    </div>
     </div>
 </section>
 

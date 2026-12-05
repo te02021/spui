@@ -52,11 +52,16 @@
     }
 
     /** Los errores que se muestran hoy para este campo (del servidor o en vivo). */
+    /** Después de qué va el error: el campo, o lo que lo envuelve (unidad al costado, botones − y + de numero.js). */
+    function anclaDe(campo) {
+        return campo.closest('.spui-input-with-addon') || campo.closest('.spui-numero') || campo;
+    }
+
     function erroresDe(campo) {
         var cont = contenedor(campo);
         if (cont) return Array.from(cont.querySelectorAll('.spui-campo-error'));
 
-        var ancla = campo.closest('.spui-input-with-addon') || campo;
+        var ancla = anclaDe(campo);
         var out = [];
         for (var el = ancla.nextElementSibling; el && el.classList.contains('spui-campo-error'); el = el.nextElementSibling) {
             out.push(el);
@@ -80,8 +85,7 @@
         if (cont) {
             cont.appendChild(p);
         } else {
-            var ancla = campo.closest('.spui-input-with-addon') || campo;
-            ancla.insertAdjacentElement('afterend', p);
+            anclaDe(campo).insertAdjacentElement('afterend', p);
         }
         campo.classList.add('is-invalid');
     }

@@ -40,6 +40,12 @@
         if (esObjectUrl) audio.dataset.objectUrl = src;
         if (nombreEl) nombreEl.textContent = nombre || '';
         fila.hidden = false;
+        textoBoton(campo, 'Cambiar');
+    }
+
+    function textoBoton(campo, texto) {
+        var el = porCampo(campo, '[data-spui-sonido-btn-texto]');
+        if (el) el.textContent = texto;
     }
 
     function ocultarFila(campo) {
@@ -54,6 +60,7 @@
         audio.removeAttribute('src');
         audio.load();
         fila.hidden = true;
+        textoBoton(campo, 'Elegir sonido');
     }
 
     function quitarSonido(campo) {

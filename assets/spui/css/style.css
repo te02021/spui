@@ -3225,3 +3225,83 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
     .spui-ver-enlaces { grid-template-columns: minmax(0, 1fr); }
     .spui-ver-icono-btn { width: 2.375rem; height: 2.375rem; }
 }
+
+/* ---- Formulario de alertas y campos numéricos (04/12/2026) ---- */
+
+/* Números con botones − y + (core/numero.js), en vez de las flechitas del navegador.
+   Los botones van dentro del campo: el borde, el foco y el rojo de error siguen siendo los del input. */
+.spui-numero { position: relative; min-width: 0; }
+.spui-input-with-addon > .spui-numero { flex: 1 1 auto; }
+.spui-form .spui-numero > input { padding-inline: 2.85rem; text-align: center; font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; }
+.spui-form .spui-numero > input.is-invalid { padding-right: 2.85rem; background-image: none; }
+.spui-numero > input::-webkit-outer-spin-button,
+.spui-numero > input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.spui-numero-btn {
+    position: absolute; top: .3rem; bottom: .3rem; display: grid; place-items: center; width: 2.25rem; padding: 0;
+    color: #2b3a4a; background: #eef2f6; border: 0; border-radius: .3rem; cursor: pointer;
+    touch-action: manipulation; transition: background-color .15s ease, color .15s ease;
+}
+.spui-numero-menos { left: .3rem; }
+.spui-numero-mas { right: .3rem; }
+.spui-numero-btn svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.spui-numero-btn:hover:not(:disabled) { color: var(--unraf-azul, #446687); background: #dde5ee; }
+.spui-numero-btn:active:not(:disabled) { background: #cfd9e4; }
+.spui-numero-btn:disabled { opacity: .35; cursor: default; }
+
+/* Las filas que se acomodan al ancho de su bloque, no al de la pantalla. */
+.spui-form-medido { container-type: inline-size; }
+
+/* Título, prioridad y vencimiento. Cada campo tiene un mínimo en el que entra completo
+   (fecha con hora y su etiqueta en una línea). Si los tres no entran, el título va arriba
+   y los otros dos abajo; si tampoco entran esos dos, uno debajo del otro. */
+.spui-form-fila-alerta { display: grid; grid-template-columns: minmax(15rem, 1fr) 10rem 13rem; gap: .85rem 1.25rem; align-items: start; }
+.spui-form-fila-alerta > div { min-width: 0; }
+@container (max-width: 40.5rem) {
+    .spui-form-fila-alerta { grid-template-columns: 10rem minmax(0, 1fr); }
+    .spui-form-fila-alerta > :first-child { grid-column: 1 / -1; }
+}
+@container (max-width: 24.5rem) {
+    .spui-form-fila-alerta { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Adjuntos: el contenido, el sonido cargado (si hay) y el botón, en una fila. */
+.spui-form-adjuntos { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .85rem 1.25rem; align-items: start; }
+.spui-form-adjuntos > div { min-width: 0; }
+.spui-form-adjuntos:has([data-spui-sonido-row]:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); }
+/* Sin sonido, el botón ocupa el ancho de su columna (la del texto de ayuda). */
+.spui-form-adjuntos:not(:has([data-spui-sonido-row]:not([hidden]))) .spui-sonido-btn { flex: 1 1 auto; }
+/* Uno debajo del otro cuando no entran: antes si hay un sonido cargado, porque ocupa más. */
+@container (max-width: 36rem) {
+    .spui-form-adjuntos { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 46rem) {
+    .spui-form-adjuntos:has([data-spui-sonido-row]:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
+}
+.spui-sonido-linea { display: flex; align-items: stretch; gap: .6rem; }
+.spui-form .spui-sonido-linea .spui-sonido-row { flex: 1 1 auto; min-width: 0; min-height: var(--spui-campo-alto); margin: 0; padding: .2rem .35rem .2rem .5rem; background: #fff; border-color: #cfd8e1; }
+.spui-sonido-linea .spui-sonido-row[hidden] { display: none; }
+.spui-sonido-linea .spui-sonido-row audio { height: 2rem; min-width: 7rem; }
+.spui-sonido-linea .spui-sonido-row .spui-sonido-nombre { flex: 0 1 auto; max-width: 40%; }
+
+/* El botón de elegir sonido: del alto de los campos y con fondo suave, como la zona
+   para elegir imágenes y videos de Contenidos. */
+.spui-sonido-btn {
+    display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: .5rem; margin: 0;
+    min-height: var(--spui-campo-alto); padding: 0 1.1rem; font-size: .95rem; font-weight: 600; white-space: nowrap;
+    color: var(--unraf-azul, #446687); background: #eef4fa; border: 1px solid #b8c7d6; border-radius: .375rem;
+    cursor: pointer; user-select: none; transition: background-color .15s ease, border-color .15s ease;
+}
+.spui-sonido-btn:hover { background: #e1ebf5; border-color: var(--unraf-azul, #446687); }
+.spui-sonido-btn:focus-within { outline: 3px solid rgba(51, 135, 239, .45); outline-offset: 1px; }
+.spui-sonido-btn img { width: 1.15rem; height: 1.15rem; opacity: .8; }
+
+@media (min-width: 576px) {
+    /* A qué pantallas llega: las dos opciones del mismo ancho, centradas, y lo que explica la elegida también. */
+    .spui-form-alcance-apilado > .spui-opciones { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; align-self: center; }
+    .spui-form-alcance-apilado > .spui-opciones .spui-opcion { padding: .5rem 1.5rem; text-align: center; }
+    .spui-form-alcance-apilado > .spui-ver-texto { text-align: center; }
+}
+@media (max-width: 575.98px) {
+    /* En celular, el botón arriba y el sonido cargado debajo, cada uno a lo ancho. */
+    .spui-sonido-linea { flex-direction: column-reverse; }
+}
