@@ -79,7 +79,35 @@ La VM no está en la misma red que las Pi del campus. Si da bien, igual se confi
 
 ## 3. Pasos para la migración, cuando se defina la fecha
 
-**Antes de todo: el `composer.lock` del monorepo.** En `main` y `backupMain` de GitLab no es un JSON válido desde el 10/09/2026: un merge dejó bloques duplicados. Producción anda porque su `vendor/` ya estaba instalado, pero en ese repo no se puede correr `composer install` ni `composer require`, y SPUI necesita sumar `endroid/qr-code`, `php-mqtt/client` y `symfony/rate-limiter`. Lo tiene que reparar quien mantiene el monorepo, en GitLab y antes del día de la migración. La forma más segura es rearmarlo con las versiones que figuran en `vendor/composer/installed.json` de producción, así no cambia ninguna librería de las otras apps. Además, las piezas compartidas de SPUI (dependencias y autoload en `composer.json`, la conexión y el entity manager en `doctrine.yaml`, las reglas de `/api/spui` en `security.yaml`, `asset_mapper.yaml` e `importmap.php`) todavía no están en GitLab. Van en un merge request propio, sobre la rama que corre producción.
+**Antes de todo: el `composer.lock` del monorepo.** Desde el 10/09/2026, el de `main` y `backupMain` en GitLab no es un JSON válido: un merge dejó bloques duplicados. El de `backupMain` lo regeneró el mantenedor del monorepo (`dca6308fc`). El de `main` sigue roto, pero `main` va a cambiar mucho por motivos ajenos a SPUI: no se apura. SPUI se integra sobre la rama que corre producción.
+
+### 3.0. Lo que una app nueva necesita en el monorepo (lo que hizo `spui-integracion`)
+
+El ensayo del 03–04/12 lo armó en la rama local `spui-integracion` (commit `975505008`, sobre `backupMain` `dca6308fc`), que **no se sube**: sirve de referencia para comprobar que producción tenga lo mismo cuando se despliegue. Son dos partes: lo que va en archivos del monorepo y lo que se hace en el servidor.
+
+**En archivos del monorepo (versionados):**
+
+| Archivo | Qué se agrega | Para qué | Si falta |
+|---|---|---|---|
+| `composer.json` | `endroid/qr-code ^6.1`, `php-mqtt/client ^2.3`, `symfony/rate-limiter 7.4.*`; `"SPUI\\": "apps/spui/src"` en `autoload` **y** en `autoload-dev` | Las librerías de SPUI y que Composer encuentre su código | La app no arranca: clases inexistentes |
+| `composer.lock` | Sólo esos paquetes nuevos (`composer require`, sin actualizar los demás) | Que `composer install` instale exactamente eso | Ídem |
+| `config/packages/doctrine.yaml` | La conexión `spui` (`'%env(resolve:DATABASE_BASE_URL)%/spui'`, la misma forma que `sat` y `sgp`) y el entity manager `SPUI` (entidades en `apps/spui/src/Entity`) | La base propia de SPUI | Error de Doctrine al arrancar |
+| `config/packages/security.yaml` | Las reglas de `^/api/spui` **antes** del catch-all `^/spui`: públicas `reproductores/(sync\|heartbeat\|telemetria)`, `media/` y `qr/{id}/(r\|imagen)`; el resto con `ROLE_SPUI` o `ROLE_SUPERADMIN` | Las Pi entran con su API key, no con sesión; el resto de la API es administración | **`^/spui` no cubre `/api/spui`: sin estas reglas la API queda abierta, o las Pi reciben el login de Google** |
+| `config/packages/asset_mapper.yaml` | `apps/spui/assets/` en `paths` | Los JS y CSS del panel | El panel sin estilos |
+| `importmap.php` | La entrada `spuiMap` (`apps/spui/assets/spuiMap.js`, `entrypoint: true`) | Ídem | `asset-map:compile` falla |
+| `.env` | `spui` en `APP_NAMES` y los defaults vacíos de `MQTT_*` y `SPUI_MQTT_SALT` | Checkout limpio y documentación de las variables | — (en producción manda `.env.local.php`) |
+
+**En el servidor (no versionado):**
+
+| Qué | Detalle |
+|---|---|
+| El código de la app | Clonar el repositorio de SPUI en `apps/spui` (en GitLab, la versión final apta para despliegue) |
+| `vendor/` | `composer install` en la raíz, con el `composer.lock` de arriba |
+| `.env.local.php` | **`spui` en `APP_NAMES`, primero en la lista:** producción elige la app por el primer nombre que aparece en la URL, y una URL de SPUI (un archivo, una búsqueda) puede contener el nombre de otra app. Además `MQTT_HOST/PORT/USER/PASS`, `MQTT_ADMIN_USER/PASS`, `SPUI_MQTT_SALT`, `SPUI_CORS_ORIGINS` con el dominio, y si cambian, `SPUI_STORAGE_DRIVER` y `SPUI_TIMEZONE`. `DATABASE_BASE_URL` y las de S3 ya existen |
+| La base | Schema `spui` con la convención de la intranet, sin migraciones desde cero (paso 2) |
+| Caché y assets | `php bin/console cache:clear --id=spui` y `php bin/console asset-map:compile --id=spui` |
+| Permisos de usuario | Asignarle `ROLE_SPUI` a quien opere el panel, desde la administración de roles de la intranet |
+| Broker y servicio | Pasos 3 a 5 |
 
 1. **PHP:** `sudo apt install php8.4-intl php8.4-mbstring`; subir `upload_max_filesize` a 200M y `post_max_size` por encima de eso en `/etc/php/8.4/fpm/php.ini`; reiniciar con `sudo systemctl restart php8.4-fpm`. Afecta a todas las apps de la VM: acordarlo antes.
 2. **Base:** crear el schema `spui`, vacío. **No correr las migraciones desde cero:** las de julio de 2026 se escribieron sobre la base de desarrollo tal como estaba y no se pueden encadenar en una base nueva. `Version20260702140456` vuelve a crear `FK_8C0CB1A5E7089003`, que ya creó `Version20260702133532`, y falla con el error 1826 (pasó en la VM local el 04/12/2026). En una base nueva se crea el esquema desde las entidades y se marcan todas las migraciones como hechas:
