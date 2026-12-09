@@ -75,6 +75,19 @@ Cómo se lee:
 
 La VM no está en la misma red que las Pi del campus. Si da bien, igual se confirma con la primera Pi del piloto: `timedatectl` tiene que decir `synchronized: yes`.
 
+**Las redes del campus, relevadas el 09/12/2026 con una notebook:**
+
+| Red | Clave fija, sin portal | Llega a `intranet.unraf.edu.ar:443` | NTP |
+|---|---|---|---|
+| UNRaf | ✅ | ✅ | ✅ |
+| UNRaf_Libre | ✅ | ✅ | ✅ |
+| UNRaf_Reservado | ✅ | ✅ | ✅ (un servidor del pool no respondió; otros tres sí) |
+| UNRaf_Docentes | Sin datos | — | — |
+
+- **Desde adentro, el nombre de la intranet resuelve a su IP pública:** las Pi van a salir y volver a entrar por el equipo de borde. Para el 8883 hay que abrirlo ahí (reenvío a la VM) además de en ufw, y la VM probablemente vea la IP del equipo de borde y no la de cada Pi. Alternativa a consultar: que las Pi resuelvan el nombre a la IP interna de la VM (una línea en su `/etc/hosts`), y el certificado sirve igual.
+- **Cable:** es lo preferido (guía 09 §1). Consultar si hay un punto de red cerca de cada pantalla.
+- **Las IP de las Pi** las da el DHCP y pueden cambiar. A SPUI no le afecta (busca al servidor por nombre), pero para entrar por SSH hace falta saberlas: pedir una reserva por MAC, o que la Pi informe su IP en la telemetría (cambio chico, sin hacer).
+
 **Relevado el 09/12/2026:** la VM se sincroniza con un servidor público (`2.debian.pool.ntp.org`), con `systemd-timesyncd`: `System clock synchronized: yes`, 2,4 ms de demora. **La red de la UNRaf deja salir a NTP:** las Pi usan su configuración de fábrica, sin servidor interno. Falta sólo confirmarlo con la primera Pi en la red de las pantallas.
 
 ## 3. Pasos para la migración, cuando se defina la fecha
