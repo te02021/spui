@@ -220,6 +220,8 @@ Sin este proceso la telemetría no llega a la base, y tampoco corren el mantenim
 
 Una VM de Hyper-V en la PC de desarrollo, `spui-vm`, armada igual que la de la intranet (Debian 12, 2 núcleos, 4 GB, `/var/www/html/Intranet`, SPUI bajo `/Intranet/public/`). Se usa para ensayar la migración y para medir CP11 y CP12 con recursos parecidos a los reales.
 
+- **Actualizar su código:** `11_mantenimiento.md` §1.1, con un `git bundle` porque la VM no tiene remoto.
+
 - **Nombre y certificado:** entra a la tailnet como `<nombre_vm>.<tailnet>.ts.net`, con certificado de Let's Encrypt (`tailscale cert`, vence a los 90 días). Lo usan Apache y Mosquitto (8883), y la Pi valida los dos con las CA del sistema (`MQTT_CA_CERT` vacío).
 - **Entrar al panel:** `ssh <usuario>@<vm> "sudo -u www-data php /var/www/html/Intranet/apps/spui/tools/verificacion/sesion.php"` y el código va en la cookie `PHPSESSID`.
 - **Simulador contra la VM**, desde la PC: `simulador.py <escenario> --ssh <usuario>@<vm> --mqtt-ca sistema --api https://<nombre_vm>.<tailnet>.ts.net/Intranet/public/api/spui --mqtt-host <nombre_vm>.<tailnet>.ts.net`. `sim.php`, la sesión de prueba y la medición de CPU y RAM corren en la VM por SSH, con clave. La sesión necesita una regla de sudoers, sólo en la VM:

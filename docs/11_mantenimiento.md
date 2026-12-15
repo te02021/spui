@@ -48,6 +48,40 @@ sudo systemctl restart spui-telemetria
 
 **Vuelta atrás:** `git checkout <commit_anotado>` en `apps/spui` y repetir los pasos. Si la versión nueva traía una migración, antes de volver el código hay que deshacerla: `sudo -u www-data php bin/console doctrine:migrations:migrate prev --id=spui`. Si no hay forma, se restaura el respaldo de la base del §8.
 
+### 1.1. VM de ensayo (`spui-vm`): con un `git bundle`, sin remoto
+
+La VM de ensayo (`08_pendientes_vm.md` §4.1) no tiene de dónde hacer `git pull`: los commits de la rama de trabajo están sólo en la PC de desarrollo, sin subir a GitHub. Se llevan en un **`git bundle`**, un archivo con los commits que el repo de la VM lee como si fuera un remoto. Lo demás es igual que en §1.
+
+**En la PC de desarrollo** (PowerShell):
+
+```powershell
+cd C:\wamp64\www\intranet\apps\spui
+git log -1 --oneline                                        # la versión que se lleva
+git bundle create D:\VMs\spui-app.bundle fix/contenidos-duracion-video
+scp D:\VMs\spui-app.bundle <usuario>@<vm>:/tmp/
+```
+
+**En la VM** (`ssh <usuario>@<vm>`):
+
+```bash
+cd /var/www/html/Intranet/apps/spui
+git log -1 --oneline                                        # anotarla: es la vuelta atrás
+git status --short                                          # tiene que salir vacío
+git fetch /tmp/spui-app.bundle fix/contenidos-duracion-video
+git merge --ff-only FETCH_HEAD && git log -1 --oneline      # tiene que dar la misma que en la PC
+cd /var/www/html/Intranet
+sudo -u www-data php bin/console doctrine:migrations:migrate --id=spui -n
+sudo -u www-data php bin/console cache:clear --id=spui
+sudo -u www-data php bin/console asset-map:compile --id=spui
+sudo systemctl restart spui-telemetria
+```
+
+- **Si `git status` no sale vacío,** alguien tocó archivos en la VM: mirar qué es antes de seguir y no pisarlo.
+- **Si `merge --ff-only` se niega,** la VM tiene commits que la PC no tiene. No forzar: revisar con `git log --oneline -5` en los dos lados.
+- **Comprobar:** igual que en §1, con `https://<nombre_vm>.<tailnet>.ts.net/Intranet/public/...` en lugar del dominio de la intranet. Entrar al panel con Ctrl+F5, para que el navegador no use el JS y el CSS viejos.
+
+**Vuelta atrás:** `git checkout <commit_anotado>` en `apps/spui` y repetir los pasos de la VM.
+
 ## 2. El certificado del broker (8883)
 
 Se renueva solo cada ~60 días con el *deploy hook* de `08` §3, paso 3. **Revisar una vez por mes**, junto con §4:
