@@ -192,6 +192,7 @@ Una fila por intervención, la más nueva arriba. Si algo falló, se anota igual
 
 | Fecha | Dónde | Qué se hizo | Quién | Resultado |
 |---|---|---|---|---|
+| 15/12/2026 | VM de ensayo (`spui-vm`) | Código a `8b8fa59` (§1.1): Energía con «Apagada todo el día» e íconos. Horario del piloto cargado: lunes a viernes de 8 a 15, sábado y domingo apagada todo el día | Mateo | ✅ Versión y assets verificados; `spui-telemetria` activo |
 | 15/12/2026 | Pi del banco (`spui-pi-01`), por la red local | Actualizaciones del sistema (§4): 107, 82 de seguridad; reinicio por kernel (6.12.96 → 6.12.119), firmware y programa de arranque | Mateo | ✅ Arrancó con el kernel nuevo, endurecimiento intacto, `Sync OK` y MQTT `online`, cronograma en pantalla. `estado` seguía diciendo «falta reiniciar» después del reinicio: corregido en `endurecer.sh`, llega a la Pi con el próximo `deploy.ps1` |
 | 15/12/2026 | Pi del banco (`spui-pi-01`), por la red local | `deploy.ps1` (§3), versión `f5eb594`, para llevar el `endurecer.sh` nuevo antes de las actualizaciones (§4) | Mateo | ✅ Endurecimiento intacto, corre como `spui`, permisos de `spui.env` y `/opt/spui` correctos, `Sync OK` y MQTT `online` contra la VM de ensayo |
 | 15/12/2026 | VM de ensayo (`spui-vm`) | Código de `df0835d` a `55caa63` (§1.1): alertas con confirmación en un modal y pantallas en fichas | Mateo | ✅ Sin errores de permisos. Compilado, con los cambios en el JS y el CSS servidos; `spui-telemetria` reiniciado a las 17:14 |
