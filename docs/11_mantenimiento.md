@@ -4,7 +4,7 @@
 
 Qué hacer con SPUI **después de instalado**, en producción y en las Pi. La instalación del servidor está en `08_pendientes_vm.md` §3; la de la Pi, en `09_instalacion_raspberry.md`. Acá van los procedimientos que se repiten y, al final, la **bitácora**: cada intervención se anota ahí, con fecha y resultado.
 
-**Regla:** si se hace algo nuevo de operación (un arreglo, un cambio de configuración, un paso que no estaba), se escribe acá en el momento, como procedimiento si se va a repetir y siempre en la bitácora. Placeholders según `README.md` §4; `<dominio>` es el de la intranet y `<intranet>` la carpeta del monorepo en la VM.
+**Regla:** si se hace algo nuevo de operación (un arreglo, un cambio de configuración, un paso que no estaba), se escribe acá en el momento, como procedimiento si se va a repetir y siempre en la bitácora. Placeholders según `README.md` §4; `<intranet>` es la carpeta del monorepo en la VM (`/var/www/html/Intranet`).
 
 ---
 
@@ -41,7 +41,7 @@ sudo systemctl restart spui-telemetria
 
 | Qué | Cómo | Esperado |
 |---|---|---|
-| La API responde | `curl -s -o /dev/null -w '%{http_code}\n' -X POST https://<dominio>/Intranet/public/api/spui/reproductores/sync` | `401` (sin clave) |
+| La API responde | `curl -s -o /dev/null -w '%{http_code}\n' -X POST https://intranet.unraf.edu.ar/Intranet/public/api/spui/reproductores/sync` | `401` (sin clave) |
 | El servicio arrancó | `systemctl status spui-telemetria` y `journalctl -u spui-telemetria -n 30` | `active (running)`, sin excepciones |
 | Las Pi siguen | Dashboard del panel | Todas **Conectado** en uno o dos minutos |
 | El panel | Entrar a Contenidos y a Alertas | Sin errores, con estilos |
@@ -54,8 +54,8 @@ Se renueva solo cada ~60 días con el *deploy hook* de `08` §3, paso 3. **Revis
 
 ```bash
 # Las dos fechas tienen que coincidir. Si la del 8883 es más vieja, el hook no corrió
-openssl s_client -connect <dominio>:443  -servername <dominio> </dev/null 2>/dev/null | openssl x509 -noout -enddate
-openssl s_client -connect <dominio>:8883 -servername <dominio> </dev/null 2>/dev/null | openssl x509 -noout -enddate
+openssl s_client -connect intranet.unraf.edu.ar:443  -servername intranet.unraf.edu.ar </dev/null 2>/dev/null | openssl x509 -noout -enddate
+openssl s_client -connect intranet.unraf.edu.ar:8883 -servername intranet.unraf.edu.ar </dev/null 2>/dev/null | openssl x509 -noout -enddate
 ```
 
 Si no coinciden: `sudo /etc/letsencrypt/renewal-hooks/deploy/spui-mosquitto.sh` y repetir la comprobación. Después, averiguar por qué no corrió solo (`journalctl -u certbot`).

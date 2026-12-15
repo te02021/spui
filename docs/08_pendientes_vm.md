@@ -24,17 +24,17 @@ SPUI va a la VM donde ya corren las apps de la intranet. **La fecha todavía no 
 | MySQL | 8.0.21, la misma versión que declara `doctrine.yaml` | ✅ Falta crear el schema `spui` |
 | Configuración de MySQL | `World-writable config file … is ignored` en `conf.d/mysql.cnf` y `mysql.conf.d/mysqld.cnf` | ⚠️ **No es de SPUI y afecta a toda la intranet:** MySQL ignora esos dos archivos porque cualquier usuario puede escribirlos. Corregir los permisos (644) hace que empiecen a aplicarse en el próximo reinicio, así que hay que revisarlos antes |
 | Apache con HTTPS | 2.4.68; certificado de Let's Encrypt para el dominio de la intranet; el 80 redirige al 443 | ✅ |
-| Certificado para Mosquitto (8883) | El de Apache sirve, pero falta saber **cómo se renueva** (certbot u otro) y dónde quedan los archivos | 🟡 Relevar con las consultas de abajo de la tabla. Sin eso no se puede dejar armada la renovación del broker (§3, paso 3) |
+| Certificado para Mosquitto (8883) | El de Apache sirve. Se renueva con **certbot** (`certbot.timer` activo) y `renewal-hooks/deploy/` está vacía (15/12/2026) | ✅ El *deploy hook* del §3, paso 3, sirve tal cual y no pisa nada existente |
 | Módulos de Apache para el WebSocket del navegador | Hay `proxy`, `proxy_fcgi`, `rewrite`, `headers` y `ssl`; **faltan `proxy_http` y `proxy_wstunnel`** | ❌ Hacen falta para la ruta `/spui-mqtt` (§3, paso 4) |
 | Procesos de PHP-FPM | `pm = dynamic`, `pm.max_children = 32`, 1–3 de reserva | ✅ Medido en la VM local con el mismo valor (04/12, `docs/pruebas/2026-12-04_analisis.md`): en la ráfaga de 100, PHP no pasó de 346 MB y la VM de 27,7 % de RAM. Los 5,7 GB de antes eran de la PC en modo `dev`. 32 alcanza y no hay que tocarlo |
 | Cortafuegos (ufw) | Abiertos 22, 80 y 443 a todos; 3306 sólo al equipo de respaldo | ❌ Falta abrir el 8883 a las Pi |
 | Mosquitto 2.x con Dynamic Security | Inactivo o sin instalar; sin 1883, 8883 ni 9001 | ❌ Hay que instalarlo |
 | Daemon `spui:mqtt:subscribe` como servicio | No está | ❌ `config/servicios/instalar-servicio.sh` |
 
-**El certificado, sin `sudo` y sin cambiar nada.** La primera consulta muestra quién lo emitió y cuándo vence; la segunda, si certbot tiene su renovación programada; la tercera, si ya hay acciones que corren después de cada renovación:
+**El certificado, sin `sudo` y sin cambiar nada** (relevado el 15/12/2026; se repite si cambia la VM). La primera consulta muestra quién lo emitió y cuándo vence; la segunda, si certbot tiene su renovación programada; la tercera, si ya hay acciones que corren después de cada renovación:
 
 ```bash
-openssl s_client -connect <dominio>:443 -servername <dominio> </dev/null 2>/dev/null | openssl x509 -noout -issuer -dates
+openssl s_client -connect intranet.unraf.edu.ar:443 -servername intranet.unraf.edu.ar </dev/null 2>/dev/null | openssl x509 -noout -issuer -dates
 systemctl list-timers 2>/dev/null | grep -i -E 'certbot|acme'
 ls /etc/letsencrypt/renewal-hooks/deploy/ 2>&1
 ```
@@ -45,7 +45,7 @@ ls /etc/letsencrypt/renewal-hooks/deploy/ 2>&1
 
 ### 1.1. Cómo está montada la intranet en la VM (04/12/2026)
 
-- **No es como en desarrollo.** El `DocumentRoot` es `/var/www/html`, no el `public/` del monorepo. Ahí conviven varias apps Symfony sueltas, cada una con su `bin/console`, y el monorepo es la carpeta `Intranet/`, que tiene `.git`. La intranet se sirve bajo **`/Intranet/public/`**: `Intranet/index.php` redirige ahí y el `.htaccess` de `public/` pasa todo al front controller. El CMS de SPUI queda en `https://<dominio>/Intranet/public/spui` y la API en `.../Intranet/public/api/spui`, que es el `SPUI_API_URL` de las Pi.
+- **No es como en desarrollo.** El `DocumentRoot` es `/var/www/html`, no el `public/` del monorepo. Ahí conviven varias apps Symfony sueltas, cada una con su `bin/console`, y el monorepo es la carpeta `Intranet/`, que tiene `.git`. La intranet se sirve bajo **`/Intranet/public/`**: `Intranet/index.php` redirige ahí y el `.htaccess` de `public/` pasa todo al front controller. El CMS de SPUI queda en `https://intranet.unraf.edu.ar/Intranet/public/spui` y la API en `.../Intranet/public/api/spui`, que es el `SPUI_API_URL` de las Pi.
 - **SPUI todavía no está en el monorepo de producción.** `Intranet/apps/` tiene contratos, frontend, portallaburo, sgp, sistemasat, TestApp y viaticos.
 - **`/var/www/html/spui` es otro proyecto**, un SPUI anterior y obsoleto (Symfony suelto de 2023–2025, dueño `root`), reemplazado por este. Ocupa la URL `/spui/` y no choca con `/Intranet/public/spui`. No se tiene en cuenta (Mateo, 04/12/2026).
 - **Las tareas de la intranet** se programan en el cron del sistema con `APP_ID=<app> php bin/console …`, como el aviso semanal de viáticos.
@@ -68,6 +68,8 @@ También hace falta saber si la VM tiene salida hacia el bucket S3 y si las Pi d
 grep -E 'S3_ENDPOINT|S3_PORT' <carpeta_de_la_intranet>/.env.local.php
 curl -s -o /dev/null -w '%{http_code}\n' --max-time 10 https://<direccion>:<puerto>/
 ```
+
+**Relevado el 15/12/2026:** la VM llega al S3 (`200` contra el servicio de ARSAT por HTTPS). Los medios de SPUI pueden ir al mismo bucket que viáticos.
 
 **La hora (NTP).** Con HTTPS, una Pi con el reloj muy atrasado sólo se recupera por NTP (`06` §5, R1 del 04/12/2026). Hay que saber si en la red de la UNRaf se puede salir a NTP y si hay un servidor de hora interno. Se averigua desde la VM, sin `sudo` y sin cambiar nada:
 
@@ -150,7 +152,7 @@ El ensayo del 03–04/12 lo armó en la rama local `spui-integracion` (commit `9
      #!/bin/sh
      # SPUI: copia el certificado renovado para Mosquitto y lo reinicia.
      set -e
-     DOMINIO=<dominio>
+     DOMINIO=intranet.unraf.edu.ar
      # certbot avisa qué dominios renovó; a mano (sin la variable) copia siempre
      if [ -n "$RENEWED_DOMAINS" ]; then
        case " $RENEWED_DOMAINS " in *" $DOMINIO "*) ;; *) exit 0 ;; esac
@@ -164,12 +166,12 @@ El ensayo del 03–04/12 lo armó en la rama local `spui-integracion` (commit `9
      sudo /etc/letsencrypt/renewal-hooks/deploy/spui-mosquitto.sh   # la primera copia, a mano
      ```
 
-     Se comprueba con `openssl s_client -connect <dominio>:8883 -servername <dominio> </dev/null 2>/dev/null | openssl x509 -noout -enddate`, que tiene que dar la misma fecha que el 443. Cómo revisarlo después: `11_mantenimiento.md` §2.
+     Se comprueba con `openssl s_client -connect intranet.unraf.edu.ar:8883 -servername intranet.unraf.edu.ar </dev/null 2>/dev/null | openssl x509 -noout -enddate`, que tiene que dar la misma fecha que el 443. Cómo revisarlo después: `11_mantenimiento.md` §2.
    - **Los reproductores que ya existían no se recrean solos en un broker nuevo:** el CMS les rehace el rol en cada sync, pero no el usuario, porque sólo guarda el hash de la API key. Hay dos formas: regenerar la clave desde la ficha del reproductor y actualizar el `spui.env` de cada Pi, o crear el usuario `spui-repro-{id}` con la contraseña que la Pi ya usa, `sha256(api_key + SPUI_MQTT_SALT)`. La segunda es la que se usó en la VM local, y no obliga a tocar la clave. En Mosquitto 2.0.11 (Debian 12), el listener WebSocket ignora la dirección `127.0.0.1` y escucha en todas las interfaces. No queda expuesto porque ufw no abre el 9001. Comprobarlo con `ss -tlnp`.
 4. **Puertos:** 1883 sólo en `127.0.0.1`; 8883 abierto únicamente a las Pi; 9001 sólo en `127.0.0.1`, sin abrirlo al firewall.
    - **El 8883 se abre en el servidor, no en la Pi** (la Pi endurecida ya deja salir hacia el servidor por 80, 443 y 8883, `09` §18). Dentro del campus el dominio resuelve a la IP pública (§2), así que hay dos caminos, a elegir con Infraestructura:
      - **Reenvío en el equipo de borde:** el 8883 de la IP pública hacia la VM, más la regla en ufw. La VM va a ver llegar las conexiones desde el equipo de borde, así que la regla de ufw no puede filtrar por la IP de cada Pi.
-     - **Resolver el nombre a la IP interna en cada Pi:** una línea `<ip_interna_de_la_vm> <dominio>` en su `/etc/hosts` (`09` §11.1). No se toca el equipo de borde, ufw abre el 8883 sólo a la red de las Pi y el certificado sirve igual porque el nombre es el mismo. Si la IP interna de la VM cambia, hay que corregir cada Pi.
+     - **Resolver el nombre a la IP interna en cada Pi:** una línea `<ip_interna_de_la_vm> intranet.unraf.edu.ar` en su `/etc/hosts` (`09` §11.1). No se toca el equipo de borde, ufw abre el 8883 sólo a la red de las Pi y el certificado sirve igual porque el nombre es el mismo. Si la IP interna de la VM cambia, hay que corregir cada Pi.
    - Sin el 8883 las Pi siguen mostrando contenido por HTTPS, pero sin alertas instantáneas ni telemetría, y el panel las ve conectadas sólo por el heartbeat.
    - **El WebSocket del navegador:** por HTTPS, el navegador entra con `wss://` por el puerto del sitio (ruta `/Intranet/public/spui-mqtt`: el prefijo de la intranet más `MqttSecurityService::RUTA_WEBSOCKET`), así que Apache necesita `proxy_wstunnel` y una regla de esa ruta hacia `ws://127.0.0.1:9001` (`config/mosquitto/README.md`).
 5. **Servicio:** `config/servicios/instalar-servicio.sh`. Un solo servicio cubre telemetría, mantenimiento y rollup.

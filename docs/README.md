@@ -163,13 +163,12 @@ Lo que falta para cerrar el Proyecto Final, con la sección del Informe que comp
 | ~~Repetir las pruebas sobre la versión final del reproductor~~ **Hecho** (27/11 y R1 el 04/12, `10_pruebas.md`) | §9.11 | — |
 | Simulador con 10, 25, 50 y 100: **hecho en la VM local** el 04/12 (`pruebas/2026-12-04_analisis.md`); falta repetirlo en la VM real | §9.11 (a, b) | Migración |
 | Revisar los cambios marcados del Informe v9: aceptar o rechazar cada uno en Word | Todo el Informe | Mateo |
-| ~~Consultas a la VM de la intranet~~ **Hecho** (04/12 y 09/12: requisitos, NTP y redes del campus, `08_pendientes_vm.md` §1 y §2). Falta el chequeo de S3 (§2) | §9.3 | — |
+| ~~Consultas a la VM de la intranet~~ **Hecho** (04/12 y 09/12: requisitos, NTP y redes del campus, `08_pendientes_vm.md` §1 y §2). S3 y certbot relevados el 15/12 | §9.3 | — |
 | Subidas con archivos reales: foto de celular, video con saltos en la barra, un video que no cumpla y su llegada a la Pi | §9.11 | Mateo |
 | CP02, segmentación | Tabla 7 | Segundo reproductor real |
 | CP10 con la pantalla del piloto | §9.5, Tabla 7 | Alguien mirando la pantalla |
 | ~~Hardening de la Pi~~ **Hecho** el 04/12 (`09` §18). Falta corregir en el §9.9 que las actualizaciones son manuales | §9.9 | — |
 | Probar `deploy.ps1` e `install.sh` sobre una Pi endurecida (`11_mantenimiento.md` §3) | §9.9 | — |
-| Relevar cómo se renueva el certificado de la VM, para el broker (`08` §1) | §9.9 | Estar en la red del trabajo |
 | Migración a la VM con HTTPS, y CP11 y CP12 ahí (`08_pendientes_vm.md` §3) | §9.3, §9.9, §9.11 | Fecha que define Mateo en el trabajo |
 | Piloto: espacios, instalación, período de operación y disponibilidad ≥ 99 %. La disponibilidad todavía no se calcula: sale de `telemetria_hora.lecturas` frente a las horas en que la pantalla debía estar encendida | §8.3, §9.11 (c), Anexo C | Migración |
 | CP13, cuestionario SUS | §9.11 (d), Anexo D | Piloto y participantes |
