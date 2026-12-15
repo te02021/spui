@@ -168,7 +168,6 @@ Lo que falta para cerrar el Proyecto Final, con la sección del Informe que comp
 | CP02, segmentación | Tabla 7 | Segundo reproductor real |
 | CP10 con la pantalla del piloto | §9.5, Tabla 7 | Alguien mirando la pantalla |
 | ~~Hardening de la Pi~~ **Hecho** el 04/12 (`09` §18). Falta corregir en el §9.9 que las actualizaciones son manuales | §9.9 | — |
-| Probar `deploy.ps1` e `install.sh` sobre una Pi endurecida (`11_mantenimiento.md` §3) | §9.9 | — |
 | Migración a la VM con HTTPS, y CP11 y CP12 ahí (`08_pendientes_vm.md` §3) | §9.3, §9.9, §9.11 | Fecha que define Mateo en el trabajo |
 | Piloto: espacios, instalación, período de operación y disponibilidad ≥ 99 %. La disponibilidad todavía no se calcula: sale de `telemetria_hora.lecturas` frente a las horas en que la pantalla debía estar encendida | §8.3, §9.11 (c), Anexo C | Migración |
 | CP13, cuestionario SUS | §9.11 (d), Anexo D | Piloto y participantes |

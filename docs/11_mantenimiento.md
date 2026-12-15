@@ -73,11 +73,24 @@ cd c:\wamp64\www\intranet\apps\spui\pi-client
 .\deploy.ps1 -PiHost <ip_de_la_pi> -PiUser <tu_usuario>
 ```
 
-En una Pi endurecida, `sudo` pide la contraseña del usuario de administración (`09` §18): el script la pide en los pasos de instalación y reinicio. El reproductor sigue corriendo como `spui` y el endurecimiento se conserva.
+En una Pi endurecida, `sudo` pide la contraseña del usuario de administración (`09` §18), una vez o dos. El reproductor sigue corriendo como `spui` y el endurecimiento se conserva. El paso `[1/5]` muestra varios `W: Failed to fetch`: es el cortafuegos, que no deja salir a los repositorios. **No es un error:** los paquetes ya están instalados y la instalación sigue.
 
-**Comprobar:** `journalctl -u spui -n 50` con `Sync OK` y `MQTT: estado online publicado`, y que la pantalla muestre lo que corresponde. **Con varias Pi, primero una**, mirarla un día, y después el resto.
+**Comprobar**, desde la PC:
 
-> ⚠️ **Pendiente de probar** (15/12/2026): `deploy.ps1` e `install.sh` se adaptaron al endurecimiento pero todavía no se corrieron sobre una Pi endurecida. Hasta que se pruebe, no darlo por bueno.
+```powershell
+ssh -t <tu_usuario>@<ip_de_la_pi> "sudo spui-endurecer estado; systemctl show spui -p User --value; stat -c '%U:%G %a' /etc/spui/spui.env /opt/spui; cat /opt/spui/VERSION; sudo journalctl -u spui -n 30 --no-pager"
+```
+
+Lo esperado:
+- el estado, con todo en ✔;
+- `spui`;
+- `root:spui 640` y `spui:spui 755`;
+- el commit que se subió;
+- en el journal, `SPUI Client iniciado` con esa versión, `Sync OK` y `MQTT: estado online publicado`.
+
+Además, mirar que la pantalla muestre lo que corresponde. **Con varias Pi, primero una**, mirarla un día, y después el resto.
+
+Probado sobre la Pi endurecida del banco el 15/12/2026 (bitácora).
 
 ## 4. Parches del sistema de cada Pi
 
@@ -134,4 +147,6 @@ Una fila por intervención, la más nueva arriba. Si algo falló, se anota igual
 
 | Fecha | Dónde | Qué se hizo | Quién | Resultado |
 |---|---|---|---|---|
+| 15/12/2026 | Pi del banco (`spui-pi-01`), por Tailscale | Primer `deploy.ps1` sobre la Pi endurecida (§3), versión `7eb06de` | Mateo | ✅ Instaló como `spui`, `apt` sin salida pero sin cortar, PID nuevo, endurecimiento intacto, `Sync OK` y MQTT contra la VM de ensayo. Quedan 49 actualizaciones del sistema sin aplicar |
+| 15/12/2026 | VM de producción | Relevado sin cambios: certbot con su timer, carpeta de acciones post-renovación vacía, S3 responde `200` | Mateo | ✅ `08` §1 y §2 |
 | 15/12/2026 | Documentación | Se crea esta guía | Mateo | — |
