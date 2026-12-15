@@ -695,6 +695,28 @@ actualizaciones_aplicar() {
 
 # ─── Estado ─────────────────────────────────────────────────────────────────
 
+# La última anotación de "actualizaciones". Si decía "falta reiniciar" y la Pi
+# arrancó después de anotarla, ya se reinició: se dice eso en vez del aviso
+# viejo (15/12/2026: tras el reinicio seguía diciendo "falta reiniciar").
+estado_actualizaciones() {
+    local linea arranque anotada
+    if [ ! -f "$REGISTRO_ACT" ]; then echo "nunca revisadas con esta rutina"; return; fi
+    linea=$(tail -1 "$REGISTRO_ACT")
+    case "$linea" in
+        *"falta reiniciar"*)
+            # Sin poder leer el arranque, se deja el aviso como estaba.
+            local seg
+            if read -r seg _ < /proc/uptime 2>/dev/null; then
+                arranque=$(( $(date +%s) - ${seg%%.*} ))
+                anotada=$(stat -c %Y "$REGISTRO_ACT" 2>/dev/null || echo 0)
+                if [ "$arranque" -gt "$anotada" ]; then
+                    linea="${linea%%; falta reiniciar*}; reiniciada el $(date -d "@$arranque" '+%d/%m/%Y %H:%M') ✔"
+                fi
+            fi ;;
+    esac
+    echo "$linea"
+}
+
 estado() {
     requiere_root estado
     local a casa
@@ -709,7 +731,7 @@ estado() {
     printf '%-18s %s\n' "sudo-clave" "$( [ -f "$NOPASSWD" ] && echo "sudo sin contraseña ($NOPASSWD)" || echo "sudo pide contraseña ✔")"
     printf '%-18s %s\n' "cortafuegos" "$(nft list table inet "$FW_TABLA" > /dev/null 2>&1 && echo "activo ✔, servidor: $(nft list set inet "$FW_TABLA" servidor4 2>/dev/null | grep -oE '[0-9.]+(, [0-9.]+)*' | tail -1)" || echo "no")"
     printf '%-18s %s\n' "ssh-llave" "$(sshd -T 2>/dev/null | awk '/^passwordauthentication/{print ($2=="no") ? "sólo llave ✔" : "acepta contraseña"}')"
-    printf '%-18s %s\n' "actualizaciones" "$( [ -f "$REGISTRO_ACT" ] && tail -1 "$REGISTRO_ACT" || echo "nunca revisadas con esta rutina")"
+    printf '%-18s %s\n' "actualizaciones" "$(estado_actualizaciones)"
     local k
     k=$(kernel_nuevo)
     [ -z "$k" ] || printf '%-18s %s\n' "reinicio" "PENDIENTE: corre el kernel $(uname -r) y está instalado $k (sudo reboot)"
