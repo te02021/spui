@@ -100,6 +100,12 @@
                     if (fresh) {
                         tableEl.innerHTML = fresh.innerHTML;
                         bindTableButtons();
+                        // El mismo aviso que el refresco automático: sin él, las
+                        // tarjetas nuevas no se acomodaban (lista-acciones.js centra
+                        // los botones que bajan de renglón) hasta el próximo
+                        // refresco, unos 20 s después, y en celular se veían
+                        // saltar de la izquierda al centro (15/12/2026).
+                        document.dispatchEvent(new CustomEvent('spui:refrescado'));
                     }
                 })
                 .catch(function () { /* silent */ })
@@ -281,35 +287,92 @@
         }
 
         /**
+         * A quién llega lo que se va a activar, para el texto de la confirmación:
+         * "todas las pantallas", "la pantalla X" o "3 pantallas: A, B y C". Lo lee
+         * del selector de alcance ([data-spui-alcance]) del mismo form.
+         */
+        function resumenDestino(form) {
+            var esc = window.spui.escHtml;
+            var alcance = form.querySelector('[data-spui-alcance] input[type="radio"]:checked');
+            if (alcance && alcance.value === 'todas') return '<strong>todas las pantallas</strong>';
+            var nombres = Array.prototype.map.call(
+                form.querySelectorAll('[data-spui-si-alcance="elegir"] input[type="checkbox"]:checked'),
+                function (c) {
+                    var l = form.querySelector('label[for="' + c.id + '"]');
+                    var n = l && (l.querySelector('[data-spui-nombre]') || l);
+                    return n ? n.textContent.trim() : '';
+                });
+            if (!nombres.length) return 'las pantallas elegidas';
+            var marcadas = nombres.map(function (n) { return '<strong>' + esc(n) + '</strong>'; });
+            if (marcadas.length === 1) return 'la pantalla ' + marcadas[0];
+            if (marcadas.length <= 3) return 'las pantallas ' + marcadas.slice(0, -1).join(', ') + ' y ' + marcadas[marcadas.length - 1];
+            return '<strong>' + marcadas.length + ' pantallas</strong>: ' + marcadas.slice(0, 3).join(', ') + ' y ' + (marcadas.length - 3) + ' más';
+        }
+
+        /**
          * Un botón de envío con data-spui-confirmar pide confirmación antes de
-         * mandar el form, en una franja dentro del mismo modal (no puede abrir
-         * otro encima). Al aceptar se vuelve a enviar con ese mismo botón.
+         * mandar el form, en un modal propio con el fondo desenfocado, encima del
+         * formulario (15/12/2026; antes era una franja en el pie). Llega acá sólo
+         * con el form válido: validacion-vivo.js frena el envío antes, en fase de
+         * captura, así que los errores aparecen bajo cada campo y no después de
+         * confirmar. Al aceptar se vuelve a enviar con ese mismo botón.
+         *
+         *   data-spui-confirmar="…{destino}…"   el texto; {destino} = resumenDestino()
+         *   data-spui-confirm-titulo="…"        el título
+         *   data-spui-confirm-label="…"         el botón que confirma
+         *   data-spui-variant="activar"         su color (spui-btn-<variante>)
+         *
          * Hoy lo usa "Guardar y activar" del alta de una alerta.
          */
         function pedirConfirmacion(form, boton) {
-            // Dentro del pie, que queda fijo abajo: antes del pie la tapaba al hacer scroll.
-            var pie = boton.closest('.spui-form-pie') || boton.parentElement;
-            var host = pie.querySelector('[data-spui-confirm-host]');
-            if (!host) {
-                host = document.createElement('div');
-                host.setAttribute('data-spui-confirm-host', '');
-                pie.insertBefore(host, pie.firstChild);
-            }
+            var esc = window.spui.escHtml;
+            var anterior = document.querySelector('.spui-confirmar-overlay');
+            if (anterior) anterior.remove();
+
+            var texto = esc(boton.dataset.spuiConfirmar || '¿Confirmás?')
+                .replace('{destino}', resumenDestino(form));
+            var icono = boton.querySelector('img');
             var btnCls = boton.dataset.spuiVariant ? 'spui-btn-' + boton.dataset.spuiVariant : 'spui-btn-crear';
-            host.innerHTML =
-                '<div class="spui-confirm-inline" role="alertdialog" aria-live="assertive">' +
-                '<p class="mb-2">' + window.spui.escHtml(boton.dataset.spuiConfirmar) + '</p>' +
-                '<div class="d-flex justify-content-end gap-2">' +
-                '<button type="button" class="unraf-btn spui-btn-back unraf-btn-sm" data-confirm-no>Cancelar</button>' +
-                '<button type="button" class="unraf-btn ' + btnCls + ' unraf-btn-sm" data-confirm-si>' +
-                window.spui.escHtml(boton.dataset.spuiConfirmLabel || 'Confirmar') + '</button>' +
+
+            var capa = document.createElement('div');
+            capa.className = 'spui-confirmar-overlay';
+            capa.innerHTML =
+                '<div class="spui-confirmar-caja" role="alertdialog" aria-modal="true" aria-labelledby="spuiConfirmarTitulo" aria-describedby="spuiConfirmarTexto">' +
+                (icono ? '<span class="spui-confirmar-icono spui-confirmar-icono-' + esc(boton.dataset.spuiVariant || 'crear') + '"><img src="' + esc(icono.getAttribute('src')) + '" alt=""></span>' : '') +
+                '<h4 class="spui-confirmar-titulo" id="spuiConfirmarTitulo">' + esc(boton.dataset.spuiConfirmTitulo || 'Confirmar') + '</h4>' +
+                '<p class="spui-confirmar-texto" id="spuiConfirmarTexto">' + texto + '</p>' +
+                '<div class="spui-confirmar-botones">' +
+                '<button type="button" class="unraf-btn spui-btn-back" data-confirm-no>Cancelar</button>' +
+                '<button type="button" class="unraf-btn ' + btnCls + '" data-confirm-si>' +
+                (icono ? '<img src="' + esc(icono.getAttribute('src')) + '" class="spui-action-icon" alt=""> ' : '') +
+                esc(boton.dataset.spuiConfirmLabel || 'Confirmar') + '</button>' +
                 '</div></div>';
-            host.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-            host.querySelector('[data-confirm-no]').addEventListener('click', function () { host.innerHTML = ''; });
-            var si = host.querySelector('[data-confirm-si]');
+            document.body.appendChild(capa);
+            requestAnimationFrame(function () { capa.classList.add('is-open'); });
+
+            function cerrar(volverFoco) {
+                document.removeEventListener('keydown', porTeclado, true);
+                capa.classList.remove('is-open');
+                setTimeout(function () { capa.remove(); }, 200);
+                if (volverFoco) boton.focus();
+            }
+            // Esc cancela; Tab no sale de la caja (es modal).
+            function porTeclado(e) {
+                if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cerrar(true); }
+                else if (e.key === 'Tab') {
+                    var bs = capa.querySelectorAll('button');
+                    var primero = bs[0], ultimo = bs[bs.length - 1];
+                    if (e.shiftKey && document.activeElement === primero) { e.preventDefault(); ultimo.focus(); }
+                    else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primero.focus(); }
+                }
+            }
+            document.addEventListener('keydown', porTeclado, true);
+            capa.addEventListener('mousedown', function (e) { if (e.target === capa) cerrar(true); });
+            capa.querySelector('[data-confirm-no]').addEventListener('click', function () { cerrar(true); });
+            var si = capa.querySelector('[data-confirm-si]');
             si.focus();
             si.addEventListener('click', function () {
-                host.innerHTML = '';
+                cerrar(false);
                 form._spuiConfirmado = true;
                 if (form.requestSubmit) { form.requestSubmit(boton); }
                 else { boton.click(); }

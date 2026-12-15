@@ -33,7 +33,8 @@
 //                                                 por debajo de min
 //
 //   data-spui-requiere-alguno="..."               en el CONTENEDOR de un grupo de
-//                                                 casillas (ej. días de la semana):
+//                                                 casillas u opciones de radio
+//                                                 (ej. días de la semana):
 //                                                 al menos una tiene que quedar
 //                                                 marcada. Se avisa al desmarcar la
 //                                                 última y al guardar
@@ -177,7 +178,9 @@
     // El error va donde van todos (al final del [data-spui-campo] del grupo) y
     // se marca el contenedor del grupo, no una casilla suelta.
     function validarGrupo(grupo) {
-        var cajas = grupo.querySelectorAll('input[type="checkbox"]');
+        // Casillas (los días, las pantallas) u opciones de radio (a qué pantallas
+        // llega una alerta: sin ninguna elegida, que lo diga antes de confirmar).
+        var cajas = grupo.querySelectorAll('input[type="checkbox"], input[type="radio"]');
         if (!cajas.length || !grupo.getClientRects().length) return true;
         var cont = contenedor(grupo);
         if (cont) cont.querySelectorAll('.spui-campo-error').forEach(function (e) { e.remove(); });
@@ -268,7 +271,7 @@
     function alCambiar(e) {
         var t = e.target;
         if (!(t instanceof Element) || !t.matches('input, select, textarea')) return;
-        var grupo = t.type === 'checkbox' && t.closest('[data-spui-requiere-alguno]');
+        var grupo = (t.type === 'checkbox' || t.type === 'radio') && t.closest('[data-spui-requiere-alguno]');
         if (grupo) { validarGrupo(grupo); return; }
         // Un select o un archivo "se completa" al elegir: cuenta como salir.
         revisar(t, e.type === 'change' && (t.tagName === 'SELECT' || t.type === 'file'), e.spuiRestaurado === true);
@@ -347,7 +350,7 @@
             // Un grupo oculto no se pide (los días de un evento especial, que
             // usa una fecha): mismo criterio que con los campos sueltos.
             if (g.closest('[hidden]')) return;
-            if (!validarGrupo(g)) malos.push(g.querySelector('input[type="checkbox"]'));
+            if (!validarGrupo(g)) malos.push(g.querySelector('input[type="checkbox"], input[type="radio"]'));
         });
         if (malos.length) {
             e.preventDefault();

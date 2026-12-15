@@ -3307,13 +3307,9 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
 }
 
 /* ---- Alta de alerta: Cancelar, Solo guardar y Guardar y activar (15/12/2026) ----
-   La confirmación de "Guardar y activar" aparece en una franja justo arriba del pie
-   (modal.js, pedirConfirmacion). En celular, "Guardar y activar" va en su propia fila,
-   arriba: los tres juntos no entran. */
+   La confirmación de "Guardar y activar" es un modal propio (abajo, .spui-confirmar-*).
+   En celular, "Guardar y activar" va en su propia fila, arriba: los tres juntos no entran. */
 .spui-form-pie-alerta { flex-wrap: wrap; }
-.spui-form-pie [data-spui-confirm-host] { flex: 1 1 100%; order: -2; }
-.spui-form-pie [data-spui-confirm-host]:empty { display: none; }
-.spui-form-pie .spui-confirm-inline { margin: 0; }
 @media (max-width: 575.98px) {
     .spui-form-pie-alerta .spui-btn-activar { flex: 1 1 100%; order: -1; }
 }
@@ -3362,3 +3358,97 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
     pointer-events: none;
 }
 .spui-tel-sin-lecturas[hidden] { display: none; }
+
+/* ---- A qué pantallas llega una alerta: fichas (15/12/2026, pedido de Mateo) ----
+   El alcance en dos fichas; con "Elegir pantallas", una ficha de ancho fijo por
+   pantalla, una al lado de la otra, con desplazamiento horizontal cuando no entran.
+   El input real (radio o casilla) va oculto (.spui-opcion-input) y la ficha es su
+   <label>. Reemplaza la lista estirada a todo el ancho. */
+.spui-alerta-alcance { display: flex; flex-direction: column; gap: .85rem; }
+.spui-alerta-alcance > [hidden] { display: none; }
+.spui-chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+.spui-chip {
+    display: inline-flex; align-items: center; gap: .45rem; margin: 0; padding: .5rem 1.05rem;
+    font-size: .9rem; font-weight: 600; color: #2b3a4a; background: #fff;
+    border: 1px solid #cfd8e1; border-radius: 999px; cursor: pointer; user-select: none;
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+.spui-chip img { width: 1.05rem; height: 1.05rem; opacity: .7; }
+.spui-chip:hover { background: #f4f8fc; border-color: var(--unraf-azul, #446687); }
+.spui-opcion-input:checked + .spui-chip { color: #fff; background: var(--unraf-azul, #446687); border-color: var(--unraf-azul, #446687); }
+.spui-opcion-input:checked + .spui-chip img { filter: brightness(0) invert(1); opacity: 1; }
+.spui-opcion-input:focus-visible + .spui-chip,
+.spui-opcion-input:focus-visible + .spui-chip-pantalla { outline: 3px solid rgba(51, 135, 239, .45); outline-offset: 2px; }
+.spui-chips.is-invalid .spui-chip { border-color: var(--unraf-error, #FF223D); }
+
+.spui-alerta-alcance .spui-alerta-destinos {
+    display: flex; flex-direction: row; flex-wrap: nowrap; align-items: stretch; gap: .5rem; max-height: none; margin: 0;
+    padding: .2rem .15rem .65rem; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity; scrollbar-width: thin; background: transparent; border: 0; border-radius: 0;
+}
+.spui-chip-pantalla {
+    position: relative; flex: 0 0 13rem; width: 13rem; min-width: 0; margin: 0;
+    display: flex; flex-direction: column; justify-content: center; gap: .1rem;
+    padding: .55rem .8rem .55rem 2.35rem; background: #fff;
+    border: 1px solid #cfd8e1; border-radius: .6rem; cursor: pointer; user-select: none; scroll-snap-align: start;
+    transition: background-color .15s ease, border-color .15s ease;
+}
+.spui-chip-pantalla:hover { border-color: var(--unraf-azul, #446687); }
+.spui-chip-pantalla-nombre, .spui-chip-pantalla-lugar { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spui-chip-pantalla-nombre { font-size: .9rem; font-weight: 600; color: #2b3a4a; }
+.spui-chip-pantalla-lugar { font-size: .78rem; color: #5f6b76; }
+/* La casilla dibujada: un cuadrado a la izquierda, con la tilde al marcarla. */
+.spui-chip-pantalla::before {
+    content: ''; position: absolute; left: .8rem; top: 50%; width: 1.05rem; height: 1.05rem; transform: translateY(-50%);
+    border: 1.5px solid #9aa8b6; border-radius: .3rem; background: #fff; transition: background-color .15s ease, border-color .15s ease;
+}
+.spui-chip-pantalla::after {
+    content: ''; position: absolute; left: 1.15rem; top: 50%; width: .32rem; height: .6rem; margin-top: -.38rem;
+    border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); opacity: 0;
+}
+.spui-opcion-input:checked + .spui-chip-pantalla { background: #eef4fa; border-color: var(--unraf-azul, #446687); }
+.spui-opcion-input:checked + .spui-chip-pantalla::before { background: var(--unraf-azul, #446687); border-color: var(--unraf-azul, #446687); }
+.spui-opcion-input:checked + .spui-chip-pantalla::after { opacity: 1; }
+.spui-alerta-destinos.is-invalid .spui-chip-pantalla { border-color: var(--unraf-error, #FF223D); }
+@media (max-width: 575.98px) {
+    .spui-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .spui-chip { justify-content: center; gap: .35rem; padding-inline: .45rem; font-size: .85rem; }
+    .spui-chip img { width: .95rem; height: .95rem; }
+    .spui-chip-pantalla { flex-basis: 11rem; width: 11rem; }
+}
+
+/* ---- Confirmación en un modal propio (modal.js, pedirConfirmacion; 15/12/2026) ----
+   Encima del formulario, con el fondo desenfocado. La usa "Guardar y activar". */
+.spui-confirmar-overlay {
+    position: fixed; inset: 0; z-index: 10015; display: flex; align-items: center; justify-content: center;
+    padding: 1rem; background: rgba(15, 23, 42, .38);
+    backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
+    opacity: 0; transition: opacity .2s ease;
+}
+.spui-confirmar-overlay.is-open { opacity: 1; }
+.spui-confirmar-caja {
+    width: min(27rem, 100%); padding: 1.6rem 1.5rem 1.3rem; text-align: center; background: #fff; border-radius: .875rem;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, .24), 0 8px 24px rgba(0, 0, 0, .12), 0 0 0 1px rgba(0, 0, 0, .05);
+    transform: translateY(-12px) scale(.97); transition: transform .22s cubic-bezier(.34, 1.56, .64, 1);
+}
+.spui-confirmar-overlay.is-open .spui-confirmar-caja { transform: none; }
+.spui-confirmar-icono {
+    display: inline-flex; align-items: center; justify-content: center; width: 3rem; height: 3rem; margin-bottom: .7rem;
+    border-radius: 50%; background: #eef4fa;
+}
+.spui-confirmar-icono img { width: 1.5rem; height: 1.5rem; }
+.spui-confirmar-icono-activar { background: #f0e9fb; }
+.spui-confirmar-icono-activar img { filter: invert(27%) sepia(52%) saturate(2300%) hue-rotate(252deg) brightness(85%); }
+.spui-confirmar-titulo { margin: 0 0 .45rem; font-size: 1.15rem; font-weight: 700; color: #2b3a4a; }
+.spui-confirmar-texto { margin: 0 0 1.25rem; font-size: .95rem; line-height: 1.5; color: #495057; }
+.spui-confirmar-botones { display: flex; justify-content: center; gap: .5rem; }
+.spui-confirmar-botones .spui-action-icon { filter: brightness(0) invert(1); }
+@media (max-width: 575.98px) {
+    .spui-confirmar-botones { flex-direction: column-reverse; }
+    .spui-confirmar-botones .unraf-btn { width: 100%; justify-content: center; }
+}
+/* El grupo con error no lleva el recuadro de los campos (.is-invalid genérico):
+   alcanza con el borde rojo de cada ficha y el mensaje debajo. !important porque
+   la regla genérica de arriba (.is-invalid) también lo lleva. */
+.spui-form .spui-chips.is-invalid,
+.spui-form .spui-alerta-destinos.is-invalid { border-color: transparent !important; box-shadow: none !important; }

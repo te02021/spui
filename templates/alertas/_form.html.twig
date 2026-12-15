@@ -29,31 +29,50 @@
 
 <section class="spui-ver-seccion" aria-labelledby="spui-form-destino">
     <h5 class="spui-ver-titulo" id="spui-form-destino">¿A qué pantallas llega?</h5>
-    <div class="spui-ver-bloque spui-form-alcance-apilado" data-spui-alcance>
-        <div class="spui-opciones" role="radiogroup" aria-labelledby="spui-form-destino">
-            {% for op in form.alcance %}
-                <input type="radio" class="spui-opcion-input" name="{{ op.vars.full_name }}" id="{{ op.vars.id }}"
-                       value="{{ op.vars.value }}" {{ op.vars.checked ? 'checked' }}>
-                <label class="spui-opcion" for="{{ op.vars.id }}">{{ op.vars.label }}</label>
-            {% endfor %}
-            {% do form.alcance.setRendered() %}
+    {# Fichas (15/12/2026, pedido de Mateo): el alcance en dos fichas y, con "Elegir
+       pantallas", una ficha de ancho fijo por pantalla, una al lado de la otra, con
+       desplazamiento horizontal cuando no entran. Antes era una lista estirada a todo
+       el ancho. Las casillas y los radios son los reales del form (los que viajan),
+       ocultos; la ficha es su <label>. validacion-vivo.js pide una opción de cada
+       grupo antes de enviar (data-spui-requiere-alguno), con los textos del servidor
+       (AlertaType). #}
+    <div class="spui-ver-bloque spui-alerta-alcance" data-spui-alcance>
+        <div data-spui-campo>
+            <div class="spui-chips" role="radiogroup" aria-labelledby="spui-form-destino"
+                 data-spui-requiere-alguno="Elegí a qué pantallas llega la alerta.">
+                {% for op in form.alcance %}
+                    <input type="radio" class="spui-opcion-input" name="{{ op.vars.full_name }}" id="{{ op.vars.id }}"
+                           value="{{ op.vars.value }}" {{ op.vars.checked ? 'checked' }}>
+                    <label class="spui-chip" for="{{ op.vars.id }}">
+                        <img src="{{ asset(op.vars.value == 'todas' ? 'unraf-ui/icons/broadcast.svg' : 'unraf-ui/icons/monitor.svg') }}" alt="">
+                        {{ op.vars.label }}
+                    </label>
+                {% endfor %}
+                {% do form.alcance.setRendered() %}
+            </div>
+            {% for e in form.alcance.vars.errors %}<p class="spui-campo-error">{{ e.message }}</p>{% endfor %}
         </div>
-        {% for e in form.alcance.vars.errors %}<p class="spui-campo-error">{{ e.message }}</p>{% endfor %}
         <p class="spui-ver-texto" data-spui-si-alcance="todas" hidden>La alerta interrumpe <strong>todas las pantallas</strong> del sistema.</p>
-        <div data-spui-si-alcance="elegir" hidden>
+        <div data-spui-si-alcance="elegir" data-spui-campo hidden>
             {% if form.pantallas|length > 0 %}
-                {# form_label y form_widget por separado: form_row sacaba el nombre dos veces. #}
-                <div class="spui-alerta-destinos">
+                <div class="spui-alerta-destinos" role="group" aria-label="Pantallas que reciben la alerta"
+                     data-spui-requiere-alguno="Elegí al menos una pantalla.">
                     {% for pantalla in form.pantallas %}
-                        <div class="spui-alerta-destino form-check">
-                            {{ form_widget(pantalla) }}
-                            {{ form_label(pantalla) }}
-                        </div>
+                        {# El label del form es "Pantalla — Edificio": se separa en dos renglones. #}
+                        {% set partes = pantalla.vars.label|split(' — ', 2) %}
+                        <input type="checkbox" class="spui-opcion-input" name="{{ pantalla.vars.full_name }}" id="{{ pantalla.vars.id }}"
+                               value="{{ pantalla.vars.value }}" {{ pantalla.vars.checked ? 'checked' }}>
+                        <label class="spui-chip-pantalla" for="{{ pantalla.vars.id }}" title="{{ pantalla.vars.label }}">
+                            <span class="spui-chip-pantalla-nombre" data-spui-nombre>{{ partes[0] }}</span>
+                            {% if partes[1] is defined %}<small class="spui-chip-pantalla-lugar">{{ partes[1] }}</small>{% endif %}
+                        </label>
+                        {% do pantalla.setRendered() %}
                     {% endfor %}
                 </div>
             {% else %}
                 <p class="spui-ver-texto">No hay pantallas cargadas todavía.</p>
             {% endif %}
+            {% do form.pantallas.setRendered() %}
             {% for e in form.pantallas.vars.errors %}<p class="spui-campo-error">{{ e.message }}</p>{% endfor %}
         </div>
     </div>
@@ -104,13 +123,14 @@
 {% else %}
     {# Alta: "Solo guardar" deja la alerta inactiva; "Guardar y activar" la guarda y la
        activa igual que el botón Activar del listado, con la misma confirmación (modal.js,
-       data-spui-confirmar). "Solo guardar" va primero: es el que usa Enter, que nunca
+       data-spui-confirmar, en un modal propio). "Solo guardar" va primero: es el que usa Enter, que nunca
        tiene que activar una alerta por accidente. Evaluación heurística H1, 15/12/2026. #}
     <div class="spui-form-pie d-flex spui-form-pie-alerta">
         <button type="button" class="unraf-btn spui-btn-back" data-spui-close>Cancelar</button>
         <button type="submit" name="accion" value="guardar" class="unraf-btn spui-btn-crear">Solo guardar</button>
         <button type="submit" name="accion" value="activar" class="unraf-btn spui-btn-activar"
-                data-spui-confirmar="¿Guardar y activar la alerta? Va a interrumpir de inmediato lo que muestran las pantallas elegidas."
+                data-spui-confirm-titulo="¿Guardar y activar la alerta?"
+                data-spui-confirmar="Va a interrumpir de inmediato lo que muestran {destino}."
                 data-spui-confirm-label="Guardar y activar"
                 data-spui-variant="activar">
             <img src="{{ asset('unraf-ui/icons/lightning.svg') }}" class="spui-action-icon" alt=""> Guardar y activar
