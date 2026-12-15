@@ -85,7 +85,7 @@
                                         <div class="spui-dash-aviso-detalle">
                                             {{- r.pantallas|length ? r.pantallas|map(p => p.nombre)|join(', ') : 'Sin pantallas asignadas' -}}
                                         </div>
-                                        <div class="spui-dash-aviso-ayuda">Revisá la clave y la dirección del CMS en su <code>spui.env</code>, y que el servicio <code>spui</code> esté corriendo.</div>
+                                        <div class="spui-dash-aviso-ayuda">Revisá que la Raspberry Pi esté encendida y con red, y que tenga cargadas su clave y la dirección del servidor (guía de instalación, «Configurar la conexión al CMS»).</div>
                                     </div>
                                 </li>
                             {% endfor %}
@@ -133,11 +133,11 @@
                                 <li class="spui-dash-aviso">
                                     <span class="spui-dash-aviso-icono" aria-hidden="true">!</span>
                                     <div class="min-w-0">
-                                        <div class="spui-dash-aviso-titulo"><strong>{{ texto.plural(intentos_fallidos|length, 'intento', 'intentos') }}</strong> con API key inválida en la última hora</div>
+                                        <div class="spui-dash-aviso-titulo"><strong>{{ texto.plural(intentos_fallidos|length, 'intento', 'intentos') }}</strong> con una clave que no es válida, en la última hora</div>
                                         {% for hostname in hostnames_clave_vieja %}
-                                            <div class="spui-dash-aviso-detalle"><strong>{{ hostname }}</strong> usa la clave anterior: copiá la nueva a su <code>spui.env</code> y reiniciá el servicio.</div>
+                                            <div class="spui-dash-aviso-detalle"><strong>{{ hostname }}</strong> usa la clave anterior: cargale la nueva en la Raspberry Pi y reiniciá el reproductor.</div>
                                         {% endfor %}
-                                        <div class="spui-dash-aviso-ayuda">Últimos orígenes: {{ intentos_fallidos|slice(-5)|map(i => i.ip)|join(', ') }}</div>
+                                        <div class="spui-dash-aviso-ayuda">Desde las direcciones: {{ intentos_fallidos|slice(-5)|map(i => i.ip)|join(', ') }}</div>
                                     </div>
                                 </li>
                             {% endif %}

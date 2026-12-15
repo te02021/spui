@@ -112,6 +112,16 @@ class Programacion
     public function setHoraInicio(?DateTimeImmutable $horaInicio): static { $this->horaInicio = $horaInicio; return $this; }
 
     public function getHoraFin(): ?DateTimeImmutable { return $this->horaFin; }
+
+    /**
+     * "Todo el día" se guarda como 00:00 a 00:00: un fin a las 00:00 es la
+     * medianoche del final del día (SyncController::resolverProgramacionActiva).
+     * Con 00:00 a 23:59 quedaba afuera el último minuto. Evaluación heurística H8, 15/12/2026.
+     */
+    public function esTodoElDia(): bool
+    {
+        return $this->horaInicio?->format('H:i') === '00:00' && $this->horaFin?->format('H:i') === '00:00';
+    }
     public function setHoraFin(?DateTimeImmutable $horaFin): static { $this->horaFin = $horaFin; return $this; }
 
     public function getDiasSemana(): int { return $this->diasSemana; }

@@ -65,8 +65,33 @@
 <section class="spui-ver-seccion" aria-labelledby="spui-form-cuando">
     <h5 class="spui-ver-titulo" id="spui-form-cuando">¿Cuándo?</h5>
     <div class="spui-ver-bloque">
-        <div class="spui-form-fila spui-form-fila-4">
-            {% for campo in [form.horaInicio, form.horaFin, form.fechaInicio, form.fechaFin] %}
+        {# Horario: "Todo el día" o "Un horario", con el mismo selector que el alcance
+           (alcance-campo.js). Las horas se ven sólo con "Un horario"; todo el día se guarda
+           como 00:00 a 00:00 (ProgramacionType, PRE_SUBMIT). Evaluación heurística H8, 15/12/2026. #}
+        <div class="spui-form-fila spui-form-fila-cuando" data-spui-alcance>
+            <div>
+                <span class="unraf-form-label d-block" id="spui-form-horario-lbl">{{ form.horario.vars.label }}</span>
+                <div class="spui-opciones" role="radiogroup" aria-labelledby="spui-form-horario-lbl">
+                    {% for op in form.horario %}
+                        <input type="radio" class="spui-opcion-input" name="{{ op.vars.full_name }}" id="{{ op.vars.id }}"
+                               value="{{ op.vars.value }}" {{ op.vars.checked ? 'checked' }}>
+                        <label class="spui-opcion" for="{{ op.vars.id }}">{{ op.vars.label }}</label>
+                    {% endfor %}
+                    {% do form.horario.setRendered() %}
+                </div>
+            </div>
+            {% for campo in [form.horaInicio, form.horaFin] %}
+                <div class="spui-fecha-field" data-spui-si-alcance="franja">
+                    {{ form_label(campo) }}
+                    {{ form_widget(campo) }}
+                    {% for e in campo.vars.errors %}<p class="spui-campo-error">{{ e.message }}</p>{% endfor %}
+                </div>
+            {% endfor %}
+            <p class="spui-ver-texto spui-form-todo-el-dia" data-spui-si-alcance="todo" hidden>Se muestra las 24 horas de cada día elegido.</p>
+        </div>
+
+        <div class="spui-form-fila spui-form-fila-cuando spui-form-fila-fechas">
+            {% for campo in [form.fechaInicio, form.fechaFin] %}
                 <div class="spui-fecha-field">
                     {{ form_label(campo) }}
                     {{ form_widget(campo) }}

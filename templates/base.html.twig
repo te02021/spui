@@ -193,6 +193,11 @@
 <div class="spui-abm-overlay" id="spuiAbmOverlay" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="spuiAbmTitle">
     <div class="spui-abm-modal" id="spuiAbmModal">
         <div class="spui-abm-modal-header">
+            {# "Volver": sólo cuando esta vista reemplazó a otra con data-spui-volver (ej. los ítems
+               de un cronograma abiertos desde su modal Ver). modal.js lo muestra y lo oculta. #}
+            <button type="button" class="spui-abm-modal-volver" id="spuiAbmVolver" hidden>
+                <img src="{{ asset('unraf-ui/icons/arrow-left.svg') }}" alt=""> Volver
+            </button>
             <h4 class="spui-abm-modal-title" id="spuiAbmTitle"></h4>
             <button type="button" class="spui-abm-modal-close" id="spuiAbmClose" aria-label="Cerrar">&times;</button>
         </div>

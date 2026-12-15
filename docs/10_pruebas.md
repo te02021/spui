@@ -22,7 +22,7 @@ Las pruebas de carga (CP11, CP12) las corre el simulador de `tools/simulador/` y
 | CP10 | Encendido y apagado programado | **Sí** | ✅ Monitor Philips: apagado, encendido y brillo real al 30 % (28/10/2026); falta el Smart TV |
 | CP11 | Carga con 50 simulados: error < 1 %, API < 500 ms (p95) | No | ✅ Cumple en la VM que ensaya el servidor: 0 %, p95 84 ms (04/12/2026). Antes, en desarrollo (13/10) |
 | CP12 | Alerta simultánea a 100 simulados, < 5 s | No | ✅ Cumple en la VM que ensaya el servidor: el último a 0,05 s (04/12/2026). Antes, en desarrollo (13 y 15/10) |
-| CP13 | Usabilidad: evaluación heurística sin problemas de severidad 3 o 4 sin resolver | — (inspección, sin usuarios) | 🟡 Hecha el 15/12/2026: 1 de severidad 3 (H1), pendiente de corregir. `pruebas/2026-12-15_evaluacion_heuristica.md` |
+| CP13 | Usabilidad: evaluación heurística sin problemas de severidad 3 o 4 sin resolver | — (inspección, sin usuarios) | ✅ 15/12/2026: el único de severidad 3 (H1) se corrigió, y la segunda pasada no encontró ninguno de severidad 3 o 4. `pruebas/2026-12-15_evaluacion_heuristica.md` |
 
 ### 1.1. Lo que falta y de qué depende
 
@@ -33,7 +33,6 @@ Todo lo que se podía probar con una Pi, el monitor Philips y la PC ya está hec
 | **CP02** — segmentación | Un **segundo reproductor real** (otra Pi con su pantalla), dado de alta en otra pantalla, y si se puede, en otra ubicación o edificio | Tres reglas de Programación con playlists distintas: una por pantalla, una por ubicación y una por edificio, más una global de menor prioridad. Cada Pi tiene que mostrar sólo lo suyo; se mira en el journal de cada una (`Sync OK … programacion=`) y en la pantalla. Detalle en §3, CP02 | Por cada regla: qué reproductor la recibió y cuál no. 1 vuelta por nivel de alcance |
 | **CP10 con Smart TV** — apagado por CEC y oscurecido por software | Un **TV con HDMI-CEC** (Anynet+, Bravia Sync, SimpLink…) activado en su menú | `cec-client -l` en la Pi tiene que listarlo. Misma regla energética que con el Philips (5 min, brillo 30 %): el TV tiene que apagarse en standby por CEC (no por corte de señal) y la imagen verse oscurecida por VLC, porque un TV no expone DDC/CI | Si apagó por CEC o cayó a corte de señal (lo dice el log), si volvió a la hora y cómo se vio el brillo |
 | **Complementaria QR** (RF10) | Un celular que llegue al servidor del código | Pasos de "Complementaria QR" (§3): 3 escaneos con contador en vivo, cambio de destino sin rehacer el código, vencido | Contador, destino abierto en cada paso y si el vencido redirige o no |
-| **CP13** — corregir H1 | El OK de Mateo para la corrección propuesta | Corregir H1 (y, si se aprueban, H2 a H10) y volver a mirar las capturas de Alertas | La fila de H1 como resuelta en el informe de la evaluación |
 
 Lo que no es una prueba está en `README.md` §6, ordenado según el Informe.
 
@@ -390,6 +389,14 @@ Análisis de las corridas en la VM, con la comparación con desarrollo: `pruebas
 **Cambio del 15/12/2026:** el cuestionario SUS se reemplaza por una evaluación heurística (Nielsen, 1994). Con 1 o 2 operadores reales, un puntaje SUS no es representativo, y depende de que respondan una encuesta. Un evaluador recorre el panel contra los 10 principios de Nielsen y anota cada problema con su severidad, de 0 a 4. **Criterio:** ningún problema de severidad 3 o 4 sin resolver.
 
 **Resultado** (15/12/2026, sobre la VM de ensayo): 10 problemas, 1 de severidad 3 (H1: la alerta se crea inactiva y el aviso no lo dice), 2 de severidad 2 y 7 de severidad 1. Detalle, evidencia por principio y correcciones propuestas: `pruebas/2026-12-15_evaluacion_heuristica.md`.
+
+**Segunda pasada** (15/12/2026, después de las correcciones, sobre el panel local con la suite en verde):
+- H1, H2 y H4 a H9 están resueltos.
+- H10 era un error del evaluador.
+- H3 se resuelve fuera del panel.
+- Hay 4 problemas nuevos: 1 de severidad 2, ya corregido (N4: volver del listado de ítems al detalle), otro de severidad 2 abierto (N1: Programación no valida que el fin sea posterior al inicio) y 2 de severidad 1.
+
+**Ninguno de severidad 3 o 4: el criterio se cumple.**
 
 ---
 

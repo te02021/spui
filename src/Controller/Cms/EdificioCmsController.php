@@ -85,9 +85,9 @@ class EdificioCmsController extends AbstractController
             $this->em()->persist($edificio);
             $this->em()->flush();
             if ($request->isXmlHttpRequest()) {
-                return $this->json(['success' => true, 'message' => 'Edificio "' . $edificio->getNombre() . '" creado correctamente.']);
+                return $this->json(['success' => true, 'message' => 'Edificio «' . $edificio->getNombre() . '» creado correctamente.']);
             }
-            $this->addFlash('success', 'Edificio "' . $edificio->getNombre() . '" creado correctamente.');
+            $this->addFlash('success', 'Edificio «' . $edificio->getNombre() . '» creado correctamente.');
             return $this->redirectToRoute('spui_cms_edificios_index');
         }
 
@@ -118,9 +118,9 @@ class EdificioCmsController extends AbstractController
         if ($form->isSubmitted() && $form->isValid()) {
             $this->em()->flush();
             if ($request->isXmlHttpRequest()) {
-                return $this->json(['success' => true, 'message' => 'Edificio "' . $edificio->getNombre() . '" actualizado.']);
+                return $this->json(['success' => true, 'message' => 'Edificio «' . $edificio->getNombre() . '» actualizado.']);
             }
-            $this->addFlash('success', 'Edificio "' . $edificio->getNombre() . '" actualizado.');
+            $this->addFlash('success', 'Edificio «' . $edificio->getNombre() . '» actualizado.');
             return $this->redirectToRoute('spui_cms_edificios_index');
         }
 
@@ -186,7 +186,7 @@ class EdificioCmsController extends AbstractController
         $nombre = $edificio->getNombre();
         $this->em()->remove($edificio);
         $this->em()->flush();
-        $msg = 'Edificio "' . $nombre . '" eliminado.';
+        $msg = 'Edificio «' . $nombre . '» eliminado.';
         if ($request->isXmlHttpRequest()) {
             return $this->json(['success' => true, 'message' => $msg]);
         }

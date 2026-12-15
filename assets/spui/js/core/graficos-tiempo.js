@@ -176,6 +176,9 @@
             legend: o.leyenda ? { top: 0, left: 0, icon: 'circle', itemWidth: 10, itemHeight: 10, textStyle: { color: '#495057' } } : { show: false },
             xAxis: {
                 type: 'time', min: o.min, max: o.max,
+                // En celular, menos marcas: con las de escritorio las horas se encimaban
+                // ("20:0015 dic04:00") aun con hideOverlap. Evaluación heurística H9, 15/12/2026.
+                splitNumber: window.matchMedia && window.matchMedia('(max-width: 575.98px)').matches ? 3 : 6,
                 axisLine: { lineStyle: { color: '#ced4da' } }, axisTick: { lineStyle: { color: '#ced4da' } },
                 splitLine: { show: false },
                 axisLabel: { color: GRIS, hideOverlap: true, formatter: {

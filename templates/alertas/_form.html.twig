@@ -99,6 +99,23 @@
     </div>
 </section>
 
-{{ f.pie(modo|default('alta') == 'edicion' ? 'spui-btn-editar' : 'spui-btn-crear') }}
+{% if modo|default('alta') == 'edicion' %}
+    {{ f.pie('spui-btn-editar') }}
+{% else %}
+    {# Alta: "Solo guardar" deja la alerta inactiva; "Guardar y activar" la guarda y la
+       activa igual que el botón Activar del listado, con la misma confirmación (modal.js,
+       data-spui-confirmar). "Solo guardar" va primero: es el que usa Enter, que nunca
+       tiene que activar una alerta por accidente. Evaluación heurística H1, 15/12/2026. #}
+    <div class="spui-form-pie d-flex spui-form-pie-alerta">
+        <button type="button" class="unraf-btn spui-btn-back" data-spui-close>Cancelar</button>
+        <button type="submit" name="accion" value="guardar" class="unraf-btn spui-btn-crear">Solo guardar</button>
+        <button type="submit" name="accion" value="activar" class="unraf-btn spui-btn-activar"
+                data-spui-confirmar="¿Guardar y activar la alerta? Va a interrumpir de inmediato lo que muestran las pantallas elegidas."
+                data-spui-confirm-label="Guardar y activar"
+                data-spui-variant="activar">
+            <img src="{{ asset('unraf-ui/icons/lightning.svg') }}" class="spui-action-icon" alt=""> Guardar y activar
+        </button>
+    </div>
+{% endif %}
 
 {{ form_end(form) }}

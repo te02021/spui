@@ -94,6 +94,8 @@ class ProgramacionCmsController extends AbstractController
     public function nueva(Request $request): Response
     {
         $prog = new Programacion();
+        // Por defecto rige desde hoy: es lo habitual y evita un campo vacío obligatorio (H8, 15/12/2026).
+        $prog->setFechaInicio(new \DateTimeImmutable('today'));
         $form = $this->createForm(ProgramacionType::class, $prog, [
             'action' => $this->generateUrl('spui_cms_programacion_nueva_form'),
         ]);

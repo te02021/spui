@@ -90,6 +90,18 @@ class ProgramacionType extends AbstractType
                 'required'     => false,
                 'attr'         => ['class' => 'unraf-form-select'],
             ])
+            // "Todo el día" o "Un horario" (evaluación heurística H8, 15/12/2026): con 00:00 y
+            // 23:59 a la vista no parecía todo el día. No se guarda aparte: todo el día
+            // son las horas 00:00 a 00:00 (Programacion::esTodoElDia), puestas en PRE_SUBMIT.
+            ->add('horario', ChoiceType::class, [
+                'label'    => 'Horario',
+                'mapped'   => false,
+                'expanded' => true,
+                'placeholder' => false,
+                'choices'  => ['Todo el día' => 'todo', 'Un horario' => 'franja'],
+                // Sin 'data': con esa opción Symfony bloquea el valor y el setData del
+                // POST_SET_DATA (que marca "Todo el día" al editar) se ignoraba.
+            ])
             ->add('horaInicio', TimeType::class, [
                 'label'      => 'Hora de inicio',
                 'label_attr' => ['class' => 'unraf-form-label'],
@@ -154,9 +166,21 @@ class ProgramacionType extends AbstractType
                 'required' => false,
             ]);
 
+        // Todo el día: las horas no se ven en el formulario, así que llegan vacías y se
+        // completan acá, antes de validar (las dos son obligatorias).
+        $builder->addEventListener(FormEvents::PRE_SUBMIT, function (FormEvent $e): void {
+            $datos = $e->getData();
+            if (is_array($datos) && ($datos['horario'] ?? '') === 'todo') {
+                $datos['horaInicio'] = '00:00';
+                $datos['horaFin']    = '00:00';
+                $e->setData($datos);
+            }
+        });
+
         // Al abrir, el alcance sale del destino que tiene la regla.
         $builder->addEventListener(FormEvents::POST_SET_DATA, function (FormEvent $e): void {
             $prog = $e->getData();
+            $e->getForm()->get('horario')->setData($prog instanceof Programacion && $prog->esTodoElDia() ? 'todo' : 'franja');
             $alcance = 'todas';
             if ($prog instanceof Programacion) {
                 $alcance = $prog->getPantalla() ? 'pantalla' : ($prog->getUbicacion() ? 'ubicacion' : ($prog->getEdificio() ? 'edificio' : 'todas'));

@@ -3305,3 +3305,46 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
     /* En celular, el botón arriba y el sonido cargado debajo, cada uno a lo ancho. */
     .spui-sonido-linea { flex-direction: column-reverse; }
 }
+
+/* ---- Alta de alerta: Cancelar, Solo guardar y Guardar y activar (15/12/2026) ----
+   La confirmación de "Guardar y activar" aparece en una franja justo arriba del pie
+   (modal.js, pedirConfirmacion). En celular, "Guardar y activar" va en su propia fila,
+   arriba: los tres juntos no entran. */
+.spui-form-pie-alerta { flex-wrap: wrap; }
+.spui-form-pie [data-spui-confirm-host] { flex: 1 1 100%; order: -2; }
+.spui-form-pie [data-spui-confirm-host]:empty { display: none; }
+.spui-form-pie .spui-confirm-inline { margin: 0; }
+@media (max-width: 575.98px) {
+    .spui-form-pie-alerta .spui-btn-activar { flex: 1 1 100%; order: -1; }
+}
+
+/* ---- Programación, "¿Cuándo?" (15/12/2026) ----
+   Primera fila: Horario ("Todo el día" / "Un horario") y, con un horario, las dos horas.
+   Segunda fila: las fechas, en las mismas columnas. Con "Todo el día", el texto ocupa
+   el lugar de las horas. En celular, de a dos, con el selector a lo ancho. */
+.spui-form-fila-cuando { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.spui-form-fila-fechas { margin-top: .85rem; }
+.spui-form-todo-el-dia { grid-column: span 2; align-self: end; margin: 0 0 .7rem; }
+@media (max-width: 575.98px) {
+    .spui-form-fila-cuando { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .spui-form-fila-cuando:not(.spui-form-fila-fechas) > :first-child { grid-column: 1 / -1; }
+    .spui-form-todo-el-dia { grid-column: 1 / -1; margin: 0; }
+    .spui-form-fila-cuando input[type="date"] { padding-inline: .6rem; }
+    .spui-form-fila-cuando input::-webkit-datetime-edit { justify-content: flex-start; }
+    .spui-form-fila-cuando input::-webkit-calendar-picker-indicator { right: .5rem; }
+}
+
+/* ---- "Volver" en el encabezado del modal (15/12/2026) ----
+   Sólo aparece cuando la vista reemplazó a otra con data-spui-volver (modal.js). El título
+   ocupa el resto, así la X queda siempre a la derecha, haya o no Volver. */
+.spui-abm-modal-title { flex: 1 1 auto; min-width: 0; }
+.spui-abm-modal-volver {
+    display: inline-flex; align-items: center; gap: .35rem; flex-shrink: 0; margin-right: .75rem;
+    padding: .3rem .65rem; border: 1px solid #cfd8e1; border-radius: .5rem; background: #fff;
+    color: var(--unraf-azul, #446687); font-size: .85rem; font-weight: 600; cursor: pointer;
+    transition: background .15s, border-color .15s;
+}
+.spui-abm-modal-volver:hover { background: #f1f5f9; border-color: #b6c3d1; }
+.spui-abm-modal-volver:focus-visible { outline: 3px solid rgba(51, 135, 239, .45); outline-offset: 1px; }
+.spui-abm-modal-volver[hidden] { display: none; }
+.spui-abm-modal-volver img { width: 1rem; height: 1rem; }

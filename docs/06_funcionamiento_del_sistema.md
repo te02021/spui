@@ -102,6 +102,7 @@ Cuando una Pi pregunta, el CMS resuelve así, **en este orden**:
    Se buscan las reglas activas donde:
      · hoy está entre fecha_inicio y fecha_fin
      · la hora actual está entre hora_inicio y hora_fin
+       (fin excluido; «Todo el día» se guarda 00:00–00:00 y vale las 24 h)
      · el día de la semana está en la máscara de días
      · el alcance aplica: esta pantalla, su ubicación, su edificio, o global
    De las que aplican, gana la de MAYOR prioridad.

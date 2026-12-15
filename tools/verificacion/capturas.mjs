@@ -72,7 +72,13 @@ async function resolverRuta(page, ruta) {
     if (!ruta.startsWith('@')) return ruta;
     await page.goto(BASE + '/spui/reproductores', { waitUntil: 'load' });
     const href = await page.locator(ruta.slice(1)).first().getAttribute('href').catch(() => null);
-    return href ? new URL(href, BASE).pathname + new URL(href, BASE).search : null;
+    if (!href) return null;
+    // Relativa a BASE: con la intranet bajo un prefijo (/Intranet/public en producción),
+    // el href ya lo trae y BASE + ruta lo duplicaba.
+    const url = new URL(href, BASE);
+    const prefijo = new URL(BASE).pathname.replace(/\/$/, '');
+    const ruta2 = prefijo && url.pathname.startsWith(prefijo + '/') ? url.pathname.slice(prefijo.length) : url.pathname;
+    return ruta2 + url.search;
 }
 const VISTAS = [
     { nombre: 'escritorio', viewport: { width: 1366, height: 768 } },

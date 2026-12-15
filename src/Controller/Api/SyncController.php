@@ -241,6 +241,11 @@ class SyncController extends AbstractController
 
             $inicio = (int) $prog->getHoraInicio()->format('H') * 60 + (int) $prog->getHoraInicio()->format('i');
             $fin    = (int) $prog->getHoraFin()->format('H') * 60 + (int) $prog->getHoraFin()->format('i');
+            // Fin a las 00:00 = hasta la medianoche: así se guarda "Todo el día"
+            // (00:00 a 00:00, Programacion::esTodoElDia) y también vale "de 20:00 a 00:00".
+            if ($fin === 0) {
+                $fin = 24 * 60;
+            }
 
             if ($minutos >= $inicio && $minutos < $fin) {
                 return $prog;

@@ -27,7 +27,7 @@
         </div>
     </section>
 
-    {# "Ver ítems" abre el nivel 2 sin cerrar este formulario: lo que se confirme ahí queda
+    {# "Editar ítems" abre el nivel 2 sin cerrar este formulario: lo que se confirme ahí queda
        como inputs hidden acá (items.js) y se guarda con el Guardar de abajo. Un PlaylistItem
        necesita una playlist ya existente, por eso en el alta tampoco se graba antes. #}
     {{ include('@SPUI/playlists/_items_confirmados.html.twig') }}
@@ -37,9 +37,11 @@
             <p class="spui-ver-texto">Ítems de la playlist <span data-spui-items-resumen>· {{ cantidad }}</span></p>
             <button type="button" class="unraf-btn spui-btn-items unraf-btn-sm"
                     data-spui-form2="{{ editando ? path('spui_cms_playlists_items', {id: playlist.id}) : path('spui_cms_playlists_items_nueva') }}"
-                    data-spui-title="{{ editando ? 'Ítems de ' ~ playlist.nombre : 'Ítems de la playlist' }}"
+                    data-spui-title="{{ editando ? 'Editar ítems de ' ~ playlist.nombre : 'Editar ítems de la playlist' }}"
                     data-spui-size="modal-lg">
-                <img src="{{ asset('unraf-ui/icons/playlist.svg') }}" class="spui-action-icon" alt=""> Ver ítems
+                {# El texto dice lo que se hace en la ventana: acá se editan; desde Ver, sólo se ven
+                   (evaluación heurística H7, 15/12/2026). #}
+                <img src="{{ asset('unraf-ui/icons/playlist.svg') }}" class="spui-action-icon" alt=""> Editar ítems
             </button>
         </div>
     </section>

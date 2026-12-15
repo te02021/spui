@@ -84,7 +84,7 @@ class UbicacionCmsController extends AbstractController
         if ($form->isSubmitted() && $form->isValid()) {
             $this->em()->persist($ubicacion);
             $this->em()->flush();
-            $msg = 'Ubicación "' . $ubicacion->getEdificio()->getNombre() . '" creada correctamente.';
+            $msg = 'Ubicación «' . $ubicacion->getEdificio()->getNombre() . '» creada correctamente.';
             if ($request->isXmlHttpRequest()) {
                 return $this->json(['success' => true, 'message' => $msg]);
             }
@@ -187,7 +187,7 @@ class UbicacionCmsController extends AbstractController
         $nombre = $ubicacion->getEdificio()->getNombre() . ($ubicacion->getSector() ? ' — ' . $ubicacion->getSector() : '');
         $this->em()->remove($ubicacion);
         $this->em()->flush();
-        $msg = 'Ubicación "' . $nombre . '" eliminada.';
+        $msg = 'Ubicación «' . $nombre . '» eliminada.';
         if ($request->isXmlHttpRequest()) {
             return $this->json(['success' => true, 'message' => $msg]);
         }

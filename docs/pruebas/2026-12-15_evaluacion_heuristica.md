@@ -72,9 +72,56 @@ Cada una necesita el OK de Mateo, como siempre.
 | H3 | Un enlace «Ayuda» en el menú del usuario, que abra el manual de uso. Habría que publicarlo dentro del panel, porque hoy sólo está en el repositorio | Mediano |
 | H4–H10 | Ajustes de texto y uno de estilo (H9) | Chicos |
 
+## Segunda pasada, después de las correcciones (15/12/2026)
+
+**Decisiones de Mateo:**
+- se corrigen H1, H2 y H4 a H9;
+- H3 queda pendiente: el manual le llega al usuario funcional por otra vía;
+- H10 se revisa.
+
+**Cómo se verificó:**
+- la suite completa en verde, con 66 capturas y 0 fallas, ahora con Telemetría incluida;
+- recorridos automatizados en el navegador contra el panel local, sin errores de JavaScript. Los datos de prueba se borraron después.
+
+### Estado de cada problema
+
+| # | Estado | Evidencia |
+|---|---|---|
+| H1 | **Resuelto** | El alta tiene tres botones: «Guardar y activar», «Solo guardar» y «Cancelar». «Guardar y activar» pide la misma confirmación que Activar, y la alerta queda igual que una activada desde el listado: «EN CURSO», con «Desactivar». Cada camino dice qué pasó: «Alerta «…» guardada y activada: ya se muestra en todas las pantallas», «guardada, pero no se activó. *motivo*» si un reproductor está desconectado, y «Todavía no se muestra en ninguna pantalla: activala desde el listado cuando corresponda» con «Solo guardar». La edición mantiene «Guardar» y «Cancelar» |
+| H2 | **Resuelto** | «Activar» y «Desactivar» quedan junto a «Ver», fuera de «Más». Una alerta en curso no muestra «Más»: no se puede editar ni borrar mientras está en las pantallas |
+| H3 | Pendiente, fuera del panel | El manual de uso se entrega al usuario funcional por otra vía |
+| H4 | **Resuelto** | Los avisos de alertas ya no nombran MQTT |
+| H5 | **Resuelto** | Los avisos de Reproductores y del Dashboard ya no nombran «broker», Mosquitto, `SPUI_API_KEY` ni `spui.env`. El detalle técnico va al registro del servidor. El aviso de formulario vencido también se reescribió: «La página estuvo abierta mucho tiempo y, por seguridad, no se hizo el cambio. Recargá la página e intentá de nuevo.» |
+| H6 | **Resuelto** | «Elegí un tipo de contenido.», en el navegador y en el servidor |
+| H7 | **Resuelto** | El texto sigue a la acción: «Editar ítems» donde se edita (listado y formulario) y «Ver ítems» donde sólo se mira (modal Ver de una playlist). Lo mismo en los títulos de las ventanas |
+| H8 | **Resuelto** | «Vigente desde» trae la fecha de hoy. «Horario» se elige entre «Todo el día» y «Un horario». Con «Todo el día» se ocultan las horas y la regla se aplica las 24 horas. El listado, el modal Ver y la edición lo muestran como «Todo el día» |
+| H9 | **Resuelto** | En celular, el eje del gráfico muestra 3 o 4 marcas sin superponerse («18:00 · 15 dic · 06:00 · 12:00») |
+| H10 | **No era un problema (error del evaluador)** | Al revisar el código para corregirlo, el alta ya usaba `addFlash('success', …)`. Ningún aviso de éxito del panel usa el estilo de error. Severidad 0 |
+
+### Problemas nuevos
+
+| # | Dónde | Problema | Principio | Sev. |
+|---|---|---|---|---|
+| N1 | Programación, regla | **No valida que el fin sea posterior al inicio**, ni en horas ni en fechas. Una regla de 15:00 a 08:00 se guarda y no se aplica nunca, sin ningún aviso. Energía y los ítems del cronograma sí lo validan | 5. Prevención de errores / 4. Consistencia | 2 |
+| N2 | Todos los formularios | Si un formulario queda abierto hasta que vence su protección, el error de Symfony dice «El token CSRF no es válido…», un término técnico. Pasa poco: hace falta dejar la página abierta mucho tiempo | 2. Lenguaje del usuario / 9. Mensajes de error | 1 |
+| N3 | Telemetría, histórico | Si el período elegido no tiene lecturas, los gráficos salen vacíos sin decir «sin datos en este período». La parte en vivo sí lo explica | 1. Visibilidad del estado | 1 |
+| N4 | Contenidos, ítems del cronograma | Abiertos desde el modal Ver, los ítems reemplazaban al Ver y no había forma de volver a él (lo encontró Mateo al probar) | 3. Control y libertad | 2 |
+
+**N4 ya está resuelto.** Abiertos desde el Ver, los ítems muestran «← Volver», que regresa al Ver. Abiertos desde el listado, no aparece. La X cierra todo, como en cualquier modal.
+
+**Resultado de la segunda pasada:**
+- ningún problema de severidad 3 o 4;
+- abiertos: N1 (severidad 2), N2 y N3 (severidad 1), y H3 (severidad 2, fuera del panel).
+
+**El indicador se cumple.**
+
 ## Para el Informe
 
-- **CP13 (Tabla 7):** «Evaluación heurística del panel (Nielsen, 1994)», con el criterio «sin problemas de severidad 3 o 4 sin resolver». Resultado: el de este informe, actualizado cuando se corrija H1.
+- **CP13 (Tabla 7):** «Evaluación heurística del panel (Nielsen, 1994)», con el criterio «sin problemas de severidad 3 o 4 sin resolver».
+  - **Resultado:** cumplido.
+  - **Primera pasada:** 1 problema de severidad 3, corregido.
+  - **Segunda pasada, después de las correcciones:** ninguno de severidad 3 o 4.
+- **H3 no se menciona en el Informe** (decisión de Mateo, 15/12/2026): ni en la tabla de problemas ni en los resultados.
 - **Bibliografía:** Nielsen, J. (1994). Heuristic evaluation. En J. Nielsen y R. L. Mack (Eds.), *Usability inspection methods* (pp. 25–62). John Wiley & Sons.
 - **Limitaciones:** un solo evaluador, que además es el desarrollo; no se midió la satisfacción de los operadores.
 - **El Anexo D** pasa de ser el cuestionario SUS a ser la tabla de los 10 principios con la escala de severidad.

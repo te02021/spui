@@ -101,12 +101,12 @@ class PlaylistCmsController extends AbstractController
             if ($request->isXmlHttpRequest()) {
                 return $this->json([
                     'success'  => true,
-                    'message'  => 'Playlist "' . $nombre . '" creada.',
+                    'message'  => 'Playlist «' . $nombre . '» creada.',
                     'redirect' => $this->generateUrl('spui_cms_playlists_index'),
                 ]);
             }
 
-            $this->addFlash('success', 'Playlist "' . $nombre . '" creada.');
+            $this->addFlash('success', 'Playlist «' . $nombre . '» creada.');
             return $this->redirectToRoute('spui_cms_playlists_index');
         }
 
@@ -276,7 +276,7 @@ class PlaylistCmsController extends AbstractController
         ]);
 
         if ($request->isXmlHttpRequest()) {
-            return $this->json(['title' => 'Ítems de la playlist', 'html' => $html]);
+            return $this->json(['title' => 'Editar ítems de la playlist', 'html' => $html]);
         }
 
         return $this->redirectToRoute('spui_cms_playlists_index');
@@ -306,7 +306,7 @@ class PlaylistCmsController extends AbstractController
         ]);
 
         if ($request->isXmlHttpRequest()) {
-            return $this->json(['title' => 'Ítems de "' . $playlist->getNombre() . '"', 'html' => $html]);
+            return $this->json(['title' => ($request->query->getBoolean('ro') ? 'Ítems de «' : 'Editar ítems de «') . $playlist->getNombre() . '»', 'html' => $html]);
         }
 
         return $this->redirectToRoute('spui_cms_playlists_index');

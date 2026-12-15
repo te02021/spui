@@ -13,7 +13,7 @@
                 {% for prog in programaciones %}
                     <li>
                         <span>{{ prog.playlist ? prog.playlist.nombre : 'Sin playlist' }}</span>
-                        <small>{{ prog.horaInicio ? prog.horaInicio|date('H:i') : '—' }} a {{ prog.horaFin ? prog.horaFin|date('H:i') : '—' }} · {{ prog.activo ? 'Activa' : 'Inactiva' }}</small>
+                        <small>{% if prog.esTodoElDia %}Todo el día{% else %}{{ prog.horaInicio ? prog.horaInicio|date('H:i') : '—' }} a {{ prog.horaFin ? prog.horaFin|date('H:i') : '—' }}{% endif %} · {{ prog.activo ? 'Activa' : 'Inactiva' }}</small>
                     </li>
                 {% endfor %}
             </ul>

@@ -159,11 +159,11 @@
                     <button type="button"
                             class="unraf-btn spui-btn-clave unraf-btn-sm {{ bloqueo.clase(motivo) }}"
                             data-spui-action="{{ path('spui_cms_reproductores_regenerar_clave', {id: r.id}) }}"
-                            data-spui-title="Regenerar clave API"
-                            data-spui-message="¿Regenerar la API key de «{{ r.hostname }}»? La clave anterior quedará inválida de inmediato."
+                            data-spui-title="Regenerar clave"
+                            data-spui-message="¿Regenerar la clave de «{{ r.hostname }}»? La anterior deja de servir de inmediato, y hasta que cargues la nueva en la Raspberry Pi no va a recibir cambios."
                             data-spui-variant="clave"
                             data-spui-confirm-label="Regenerar"
-                            {% if motivo %}{{ bloqueo.attrs(motivo) }}{% else %}title="Regenerar API key"{% endif %}>
+                            {% if motivo %}{{ bloqueo.attrs(motivo) }}{% else %}title="Regenerar clave"{% endif %}>
                         <img src="{{ asset('unraf-ui/icons/key.svg') }}" class="spui-action-icon" alt=""> Clave
                     </button>
                     {# Sin bloqueo por conectividad a propósito: dar de baja un

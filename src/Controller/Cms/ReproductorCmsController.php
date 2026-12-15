@@ -10,6 +10,7 @@ use DateTimeImmutable;
 use Dompdf\Dompdf;
 use Dompdf\Options;
 use Doctrine\Persistence\ManagerRegistry;
+use Psr\Log\LoggerInterface;
 use SPUI\Entity\Pantalla;
 use SPUI\Entity\Reproductor;
 use SPUI\Form\ReproductorType;
@@ -52,6 +53,7 @@ class ReproductorCmsController extends AbstractController
         private readonly MqttSecurityService $mqttSecurity,
         private readonly ComandoPublisherService $comandos,
         private readonly ManagerRegistry $doctrine,
+        private readonly LoggerInterface $logger,
         #[Autowire('%env(float:default:spui_temp_alerta_default:SPUI_TEMP_ALERTA_CELSIUS)%')]
         private readonly float $tempAlertaCelsius = 80.0,
     ) {}
@@ -447,10 +449,12 @@ class ReproductorCmsController extends AbstractController
                 'apiKey'   => $rawKey,
                 'hostname' => $reproductor->getHostname(),
                 'mqttOk'   => $mqttOk,
-                'message'  => 'Reproductor "' . $reproductor->getHostname() . '" registrado.'
-                    . ($mqttOk ? '' : ' Atención: no se pudo crear su credencial en el broker MQTT'
-                        . ' (¿Mosquitto corriendo?). El equipo va a funcionar, pero sin alertas'
-                        . ' instantáneas hasta que regeneres la clave con el broker disponible.'),
+                // Sin jerga (evaluación heurística H5, 15/12/2026): el detalle técnico
+                // ya lo registra MqttSecurityService en el log.
+                'message'  => 'Reproductor «' . $reproductor->getHostname() . '» registrado.'
+                    . ($mqttOk ? '' : ' Atención: no se pudo habilitar su acceso a los avisos instantáneos.'
+                        . ' Va a mostrar contenido igual, pero las alertas le van a llegar con demora'
+                        . ' hasta que regeneres su clave más tarde.'),
             ]);
         }
 
@@ -490,7 +494,7 @@ class ReproductorCmsController extends AbstractController
             if ($reproductor->getIntervaloSyncMin() !== $intervaloAntes) {
                 $this->comandos->pedirSyncAhora([$reproductor], 'intervalo_sync');
             }
-            $msg = 'Reproductor "' . $reproductor->getHostname() . '" actualizado.';
+            $msg = 'Reproductor «' . $reproductor->getHostname() . '» actualizado.';
             if ($request->isXmlHttpRequest()) {
                 return $this->json(['success' => true, 'message' => $msg]);
             }
@@ -541,13 +545,13 @@ class ReproductorCmsController extends AbstractController
         if ($this->comandos->pedirSyncAhora([$reproductor], 'manual') === 0) {
             $proximo = $reproductor->proximoSyncEstimado();
             return $this->respuestaAccion($request, false,
-                'No se pudo avisar a «' . $host . '» en este momento: el servidor de mensajería (MQTT) no respondió. '
-                . ($proximo !== null ? 'Va a sincronizar solo cerca de las ' . $proximo->format('H:i') . '.' : 'Va a sincronizar solo en su próximo ciclo.'),
+                'No se pudo avisar a «' . $host . '» en este momento. '
+                . ($proximo !== null ? 'Igual va a tomar los cambios solo cerca de las ' . $proximo->format('H:i') . '.' : 'Igual va a tomar los cambios solo en su próxima sincronización.'),
                 'warning');
         }
 
         return $this->respuestaAccion($request, true,
-            'Pedido enviado. «' . $host . '» se sincroniza en unos segundos; el último sync se actualiza solo en el listado.');
+            'Pedido enviado. «' . $host . '» toma los cambios en unos segundos; la última sincronización se actualiza sola en el listado.');
     }
 
     /** Un sync manual, como mucho cada 30 s: deja lugar en el límite de 4 por minuto para el periódico y los avisos. */
@@ -605,12 +609,10 @@ class ReproductorCmsController extends AbstractController
             'apiKey'   => $rawKey,
             'hostname' => $reproductor->getHostname(),
             'mqttOk'   => $mqttOk,
-            'message'  => 'Clave API regenerada para "' . $reproductor->getHostname() . '".'
-                . ' Acordate de actualizar SPUI_API_KEY en el spui.env de la Raspberry'
-                . ' y reiniciar el servicio, o el equipo va a quedar sin comunicación.'
-                . ($mqttOk ? '' : ' Atención: no se pudo actualizar su credencial en el broker'
-                    . ' MQTT (¿Mosquitto corriendo?). Volvé a regenerar la clave cuando esté'
-                    . ' disponible.'),
+            'message'  => 'Clave nueva generada para «' . $reproductor->getHostname() . '».'
+                . ' Cargala en la Raspberry Pi en lugar de la anterior: hasta entonces no va a recibir cambios.'
+                . ($mqttOk ? '' : ' Atención: no se pudo habilitar su acceso a los avisos instantáneos;'
+                    . ' volvé a regenerar la clave más tarde.'),
         ]);
     }
 
@@ -655,12 +657,14 @@ class ReproductorCmsController extends AbstractController
         $this->em()->remove($reproductor);
         $this->em()->flush();
 
-        $msg = 'Reproductor "' . $hostname . '" eliminado.';
+        $msg = 'Reproductor «' . $hostname . '» eliminado.';
         if (!$mqttOk) {
-            $msg .= ' Atención: no se pudo revocar su credencial en el broker MQTT'
-                . ' (¿Mosquitto corriendo?). El usuario "' . $usuarioMqtt . '" sigue'
-                . ' habilitado y hay que borrarlo a mano con:'
-                . ' mosquitto_ctrl -u spui-admin -h 127.0.0.1 dynsec deleteClient ' . $usuarioMqtt;
+            // El comando para limpiarlo a mano va al log, no a la pantalla (H5, 15/12/2026).
+            $this->logger->warning('Reproductor {host} eliminado, pero su usuario {usuario} sigue habilitado en el broker. '
+                . 'Borrarlo a mano: mosquitto_ctrl -u spui-admin -h 127.0.0.1 dynsec deleteClient {usuario}',
+                ['host' => $hostname, 'usuario' => $usuarioMqtt]);
+            $msg .= ' Atención: no se le pudo quitar el acceso a los avisos instantáneos.'
+                . ' Avisale a quien administra el servidor (quedó anotado en el registro del sistema).';
         }
 
         if ($request->isXmlHttpRequest()) {

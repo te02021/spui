@@ -10,7 +10,17 @@
         var titleEl = document.getElementById('spuiAbmTitle');
         var bodyEl  = document.getElementById('spuiAbmBody');
         var closeEl = document.getElementById('spuiAbmClose');
+        var volverEl = document.getElementById('spuiAbmVolver');
         var closeTimer = null;
+
+        // A qué vista vuelve el botón "Volver" del encabezado: sólo cuando esta vista
+        // reemplazó a otra desde un botón con data-spui-volver (los ítems de un cronograma
+        // abiertos desde su modal Ver). Abierta de cualquier otra forma, no hay Volver.
+        var volverA = null;
+        function mostrarVolver(destino) {
+            volverA = destino || null;
+            if (volverEl) volverEl.hidden = !volverA;
+        }
 
         // Token CSRF para los POST de un solo botón (activar/eliminar/toggle/etc.)
         // que arman su propio FormData acá mismo, sin pasar por un <form> de
@@ -51,6 +61,8 @@
             overlay.setAttribute('aria-hidden', 'true');
             liberarScroll();
             nivel1Url = null;
+            nivel1Size = null;
+            mostrarVolver(null);
             // Para quien haya postergado algo mientras el modal estaba abierto
             // (conexion-vivo.js no refresca la tabla de atrás con un modal
             // encima, y la refresca al cerrarlo).
@@ -98,10 +110,13 @@
         // refrescar la capa de abajo después de guardar (ver
         // closeModal2YRefrescaNivel1).
         var nivel1Url = null;
+        var nivel1Size = null;
 
         // ── Abrir formulario en modal ──
-        function openFormModal(url, title, size) {
+        function openFormModal(url, title, size, volver) {
             nivel1Url = url;
+            nivel1Size = size || null;
+            mostrarVolver(volver);
             showSpinner(title);
             if (size) modal.classList.add(size);
             openModal();
@@ -137,8 +152,21 @@
                 btn.addEventListener('click', function (e) {
                     e.preventDefault();
                     if (bloqueado(btn)) return;
-                    openFormModal(btn.dataset.spuiAbrir, btn.dataset.spuiTitle, btn.dataset.spuiSize || null);
+                    var volver = btn.hasAttribute('data-spui-volver')
+                        ? { url: nivel1Url, title: titleEl.textContent, size: nivel1Size }
+                        : null;
+                    openFormModal(btn.dataset.spuiAbrir, btn.dataset.spuiTitle, btn.dataset.spuiSize || null, volver);
                 });
+            });
+        }
+
+        // Volver a la vista anterior, con su tamaño: el modal de ítems es más ancho que el Ver.
+        if (volverEl) {
+            volverEl.addEventListener('click', function () {
+                if (!volverA) return;
+                var destino = volverA;
+                modal.className = 'spui-abm-modal';
+                openFormModal(destino.url, destino.title, destino.size);
             });
         }
 
@@ -202,12 +230,23 @@
             return window.spui.formatearTamano ? window.spui.formatearTamano(bytes) : Math.round(bytes / 1048576) + ' MB';
         }
 
+        /**
+         * Los datos del form, más el botón con el que se envió si tiene name:
+         * así el servidor distingue, por ejemplo, "Solo guardar" de "Guardar y
+         * activar" en el alta de una alerta. new FormData(form) solo no lo incluye.
+         */
+        function datosDe(form, boton) {
+            var fd = new FormData(form);
+            if (boton && boton.name) fd.append(boton.name, boton.value || '');
+            return fd;
+        }
+
         /** Envía el form y resuelve con el JSON de respuesta. */
-        function enviarFormulario(form, url) {
+        function enviarFormulario(form, url, boton) {
             if (!tieneArchivo(form)) {
                 return fetch(url, {
                     method: 'POST',
-                    body: new FormData(form),
+                    body: datosDe(form, boton),
                     headers: { 'X-Requested-With': 'XMLHttpRequest' },
                 }).then(function (r) { return r.json(); });
             }
@@ -237,7 +276,43 @@
                     try { resolve(JSON.parse(xhr.responseText)); } catch (e) { reject(e); }
                 };
                 xhr.onerror = xhr.onabort = function () { barra.remove(); reject(new Error('red')); };
-                xhr.send(new FormData(form));
+                xhr.send(datosDe(form, boton));
+            });
+        }
+
+        /**
+         * Un botón de envío con data-spui-confirmar pide confirmación antes de
+         * mandar el form, en una franja dentro del mismo modal (no puede abrir
+         * otro encima). Al aceptar se vuelve a enviar con ese mismo botón.
+         * Hoy lo usa "Guardar y activar" del alta de una alerta.
+         */
+        function pedirConfirmacion(form, boton) {
+            // Dentro del pie, que queda fijo abajo: antes del pie la tapaba al hacer scroll.
+            var pie = boton.closest('.spui-form-pie') || boton.parentElement;
+            var host = pie.querySelector('[data-spui-confirm-host]');
+            if (!host) {
+                host = document.createElement('div');
+                host.setAttribute('data-spui-confirm-host', '');
+                pie.insertBefore(host, pie.firstChild);
+            }
+            var btnCls = boton.dataset.spuiVariant ? 'spui-btn-' + boton.dataset.spuiVariant : 'spui-btn-crear';
+            host.innerHTML =
+                '<div class="spui-confirm-inline" role="alertdialog" aria-live="assertive">' +
+                '<p class="mb-2">' + window.spui.escHtml(boton.dataset.spuiConfirmar) + '</p>' +
+                '<div class="d-flex justify-content-end gap-2">' +
+                '<button type="button" class="unraf-btn spui-btn-back unraf-btn-sm" data-confirm-no>Cancelar</button>' +
+                '<button type="button" class="unraf-btn ' + btnCls + ' unraf-btn-sm" data-confirm-si>' +
+                window.spui.escHtml(boton.dataset.spuiConfirmLabel || 'Confirmar') + '</button>' +
+                '</div></div>';
+            host.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            host.querySelector('[data-confirm-no]').addEventListener('click', function () { host.innerHTML = ''; });
+            var si = host.querySelector('[data-confirm-si]');
+            si.focus();
+            si.addEventListener('click', function () {
+                host.innerHTML = '';
+                form._spuiConfirmado = true;
+                if (form.requestSubmit) { form.requestSubmit(boton); }
+                else { boton.click(); }
             });
         }
 
@@ -256,19 +331,25 @@
             if (!form) return;
             form.addEventListener('submit', function (e) {
                 e.preventDefault();
-                var btn = form.querySelector('[type=submit]');
+                // El botón con el que se envió (con Enter, el primero del form).
+                var btn = e.submitter || form.querySelector('[type=submit]');
+                if (btn && btn.dataset.spuiConfirmar && !form._spuiConfirmado) {
+                    pedirConfirmacion(form, btn);
+                    return;
+                }
+                form._spuiConfirmado = false;
                 if (btn) btn.classList.add('spui-btn-submitting');
-                enviarFormulario(form, form.getAttribute('action') || location.href)
+                enviarFormulario(form, form.getAttribute('action') || location.href, btn)
                 .then(function (data) {
                     if (data.success && data.abrir) {
                         // Guardado, y el servidor pide seguir en otra vista del
                         // mismo modal (ej: crear un cronograma → sus ítems).
-                        if (data.message) window.spui.showFlash(data.message, 'success');
+                        if (data.message) window.spui.showFlash(data.message, data.type || 'success');
                         refreshTable();
                         openFormModal(data.abrir.url, data.abrir.title, data.abrir.size || null);
                     } else if (data.success) {
                         closeModal();
-                        if (data.message) window.spui.showFlash(data.message, 'success');
+                        if (data.message) window.spui.showFlash(data.message, data.type || 'success');
                         if (data.redirect) { window.location.href = data.redirect; }
                         else if (data.apiKey) { showApiKeyModal(data.apiKey, data.hostname || ''); }
                         else { refreshTable(); }
@@ -297,20 +378,21 @@
         // dejó de servir y hay que actualizar la Pi para que vuelva a sincronizar.
         function showApiKeyModal(key, hostname, regenerada) {
             modal.className = 'spui-abm-modal';
-            setTitle('API Key — ' + hostname);
+            setTitle('Clave del reproductor — ' + hostname);
             var esc = window.spui.escHtml;
             var aviso = regenerada
                 ? '<strong>¡Guardá esta clave ahora!</strong> No volverá a mostrarse. ' +
-                  'La clave anterior dejó de funcionar: hasta que actualices la Raspberry Pi, ' +
-                  'ese reproductor no va a poder sincronizar.'
+                  'La clave anterior dejó de funcionar: hasta que la cambies en la Raspberry Pi, ' +
+                  'ese reproductor no va a recibir cambios.'
                 : '<strong>¡Guardá esta clave ahora!</strong> No volverá a mostrarse.';
+            // Sin nombres de archivos ni comandos: el paso a paso está en las guías.
             var instruccion = regenerada
-                ? 'Actualizá <code>API_KEY=' + esc(key) + '</code> en <code>/etc/spui/spui.env</code> ' +
-                  'y reiniciá el servicio con <code>sudo systemctl restart spui</code>.'
-                : 'Configurá <code>API_KEY=' + esc(key) + '</code> en el cliente Pi.';
+                ? 'Cargala en la configuración de la Raspberry Pi en lugar de la anterior y reiniciá el reproductor. ' +
+                  'El paso a paso está en la guía de mantenimiento, «Cambiar la clave de un reproductor».'
+                : 'Va en la configuración de la Raspberry Pi al instalarla: guía de instalación, «Configurar la conexión al CMS».';
             bodyEl.innerHTML =
                 '<div class="alert alert-warning">' + aviso + '</div>' +
-                '<label class="unraf-form-label">API Key</label>' +
+                '<label class="unraf-form-label">Clave</label>' +
                 '<div class="d-flex gap-2 mb-3">' +
                 '<input type="text" class="unraf-form-control font-monospace" id="spuiApiKeyDisplay" readonly value="' + esc(key) + '">' +
                 '<button type="button" class="unraf-btn unraf-btn-light" id="spuiApiKeyCopy" style="min-width:5.5rem;text-align:center">Copiar</button>' +

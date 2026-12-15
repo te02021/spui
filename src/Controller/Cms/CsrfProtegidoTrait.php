@@ -41,7 +41,7 @@ trait CsrfProtegidoTrait
             return null;
         }
 
-        $mensaje = 'Token de seguridad inválido o vencido. Recargá la página e intentá de nuevo.';
+        $mensaje = 'La página estuvo abierta mucho tiempo y, por seguridad, no se hizo el cambio. Recargá la página e intentá de nuevo.';
 
         if ($request->isXmlHttpRequest()) {
             return $this->json(
