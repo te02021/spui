@@ -24,11 +24,24 @@ SPUI va a la VM donde ya corren las apps de la intranet. **La fecha todavía no 
 | MySQL | 8.0.21, la misma versión que declara `doctrine.yaml` | ✅ Falta crear el schema `spui` |
 | Configuración de MySQL | `World-writable config file … is ignored` en `conf.d/mysql.cnf` y `mysql.conf.d/mysqld.cnf` | ⚠️ **No es de SPUI y afecta a toda la intranet:** MySQL ignora esos dos archivos porque cualquier usuario puede escribirlos. Corregir los permisos (644) hace que empiecen a aplicarse en el próximo reinicio, así que hay que revisarlos antes |
 | Apache con HTTPS | 2.4.68; certificado de Let's Encrypt para el dominio de la intranet; el 80 redirige al 443 | ✅ |
+| Certificado para Mosquitto (8883) | El de Apache sirve, pero falta saber **cómo se renueva** (certbot u otro) y dónde quedan los archivos | 🟡 Relevar con las consultas de abajo de la tabla. Sin eso no se puede dejar armada la renovación del broker (§3, paso 3) |
 | Módulos de Apache para el WebSocket del navegador | Hay `proxy`, `proxy_fcgi`, `rewrite`, `headers` y `ssl`; **faltan `proxy_http` y `proxy_wstunnel`** | ❌ Hacen falta para la ruta `/spui-mqtt` (§3, paso 4) |
 | Procesos de PHP-FPM | `pm = dynamic`, `pm.max_children = 32`, 1–3 de reserva | ✅ Medido en la VM local con el mismo valor (04/12, `docs/pruebas/2026-12-04_analisis.md`): en la ráfaga de 100, PHP no pasó de 346 MB y la VM de 27,7 % de RAM. Los 5,7 GB de antes eran de la PC en modo `dev`. 32 alcanza y no hay que tocarlo |
 | Cortafuegos (ufw) | Abiertos 22, 80 y 443 a todos; 3306 sólo al equipo de respaldo | ❌ Falta abrir el 8883 a las Pi |
 | Mosquitto 2.x con Dynamic Security | Inactivo o sin instalar; sin 1883, 8883 ni 9001 | ❌ Hay que instalarlo |
 | Daemon `spui:mqtt:subscribe` como servicio | No está | ❌ `config/servicios/instalar-servicio.sh` |
+
+**El certificado, sin `sudo` y sin cambiar nada.** La primera consulta muestra quién lo emitió y cuándo vence; la segunda, si certbot tiene su renovación programada; la tercera, si ya hay acciones que corren después de cada renovación:
+
+```bash
+openssl s_client -connect <dominio>:443 -servername <dominio> </dev/null 2>/dev/null | openssl x509 -noout -issuer -dates
+systemctl list-timers 2>/dev/null | grep -i -E 'certbot|acme'
+ls /etc/letsencrypt/renewal-hooks/deploy/ 2>&1
+```
+
+- `issuer` con `Let's Encrypt` y un `certbot.timer` listado: se renueva con certbot, y el paso 3 sirve tal cual.
+- Sin timer de certbot: lo renueva otra herramienta (`acme.sh`, un cron propio). Preguntar cuál antes del paso 3, porque cambia dónde se engancha la copia para Mosquitto.
+- `Permission denied` en el `ls`: es normal sin `sudo`. Alcanza con las dos primeras.
 
 ### 1.1. Cómo está montada la intranet en la VM (04/12/2026)
 
@@ -122,16 +135,49 @@ El ensayo del 03–04/12 lo armó en la rama local `spui-integracion` (commit `9
 | Permisos de usuario | Asignarle `ROLE_SPUI` a quien opere el panel, desde la administración de roles de la intranet |
 | Broker y servicio | Pasos 3 a 5 |
 
+**Quién hace cada cosa.** El sistema de la VM lo administra Infraestructura; las apps del monorepo, su mantenedor; SPUI, Mateo. Lo que toca algo compartido se acuerda o lo hace Infraestructura: los paquetes con `apt` y `php.ini` (paso 1, afecta a todas las apps), la instalación de Mosquitto y el *deploy hook* del certificado (paso 3), los módulos y el vhost de Apache, ufw y el equipo de borde (paso 4). Lo propio de SPUI (código, `.env.local.php`, la base, el servicio, caché y assets) lo hace Mateo.
+
 1. **PHP:** `sudo apt install php8.4-intl php8.4-mbstring`; subir `upload_max_filesize` a 200M y `post_max_size` por encima de eso en `/etc/php/8.4/fpm/php.ini`; reiniciar con `sudo systemctl restart php8.4-fpm`. Afecta a todas las apps de la VM: acordarlo antes.
 2. **Base:** crear el schema `spui`, vacío. **No correr las migraciones desde cero:** las de julio de 2026 se escribieron sobre la base de desarrollo tal como estaba y no se pueden encadenar en una base nueva. `Version20260702140456` vuelve a crear `FK_8C0CB1A5E7089003`, que ya creó `Version20260702133532`, y falla con el error 1826 (pasó en la VM local el 04/12/2026). En una base nueva se crea el esquema desde las entidades y se marcan todas las migraciones como hechas:
    `php bin/console doctrine:schema:create --id=spui --em=SPUI`, `php bin/console doctrine:migrations:sync-metadata-storage --id=spui` (crea `migration_versions`) y `php bin/console doctrine:migrations:version --add --all --id=spui -n`.
    El resultado es el mismo: la base de desarrollo, migración por migración, coincide con las entidades (`doctrine:schema:validate`). Las migraciones con datos sólo transforman filas que ya existían, así que en una base vacía no hacen nada. Las que vengan después se aplican con `doctrine:migrations:migrate`, como siempre.
-3. **Mosquitto:** instalarlo y adaptar `config/mosquitto/mosquitto.conf`, que hoy tiene rutas de Windows (certificados y plugin). Generar certificados con el nombre del servidor. **Los reproductores que ya existían no se recrean solos en un broker nuevo:** el CMS les rehace el rol en cada sync, pero no el usuario, porque sólo guarda el hash de la API key. Hay dos formas: regenerar la clave desde la ficha del reproductor y actualizar el `spui.env` de cada Pi, o crear el usuario `spui-repro-{id}` con la contraseña que la Pi ya usa, `sha256(api_key + SPUI_MQTT_SALT)`. La segunda es la que se usó en la VM local, y no obliga a tocar la clave. En Mosquitto 2.0.11 (Debian 12), el listener WebSocket ignora la dirección `127.0.0.1` y escucha en todas las interfaces. No queda expuesto porque ufw no abre el 9001. Comprobarlo con `ss -tlnp`.
-4. **Puertos:** 1883 sólo en `127.0.0.1`; 8883 abierto únicamente a las Pi; 9001 sólo en `127.0.0.1`, sin abrirlo al firewall. Por HTTPS, el navegador entra con `wss://` por el puerto del sitio (ruta `/Intranet/public/spui-mqtt`: el prefijo de la intranet más `MqttSecurityService::RUTA_WEBSOCKET`), así que Apache necesita `proxy_wstunnel` y una regla de esa ruta hacia `ws://127.0.0.1:9001` (`config/mosquitto/README.md`).
+3. **Mosquitto:** instalarlo y adaptar `config/mosquitto/mosquitto.conf`, que hoy tiene rutas de Windows (certificados y plugin). **El certificado del 8883 es el de Let's Encrypt de la intranet**, el mismo de Apache, no uno propio: así la Pi lo valida con las CA del sistema (`MQTT_CA_CERT` vacío), como en la VM de ensayo. `generar-certificados.ps1` queda sólo para desarrollo.
+   - **Por qué una copia:** la clave privada de `/etc/letsencrypt/live/` sólo la lee root, y Mosquitto corre como `mosquitto`. Se copia a `/etc/mosquitto/certs/` con ese dueño, y en `mosquitto.conf` el listener 8883 lleva `certfile /etc/mosquitto/certs/fullchain.pem` y `keyfile /etc/mosquitto/certs/privkey.pem`, sin `cafile`.
+   - **La renovación:** Let's Encrypt vence a los 90 días y certbot lo renueva solo, pero sólo para Apache. Sin otra acción, Mosquitto sigue con la copia vieja y cuando vence **las Pi rechazan la conexión al broker**: se pierden las alertas instantáneas y la telemetría, y el panel las muestra desconectadas, aunque el contenido sigue actualizándose por HTTPS. Para que no pase, un *deploy hook* de certbot rehace la copia y reinicia Mosquitto después de cada renovación; las Pi se reconectan solas en unos segundos. Con certbot (si se renueva con otra herramienta, ver §1):
+
+     ```bash
+     sudo tee /etc/letsencrypt/renewal-hooks/deploy/spui-mosquitto.sh >/dev/null <<'EOF'
+     #!/bin/sh
+     # SPUI: copia el certificado renovado para Mosquitto y lo reinicia.
+     set -e
+     DOMINIO=<dominio>
+     # certbot avisa qué dominios renovó; a mano (sin la variable) copia siempre
+     if [ -n "$RENEWED_DOMAINS" ]; then
+       case " $RENEWED_DOMAINS " in *" $DOMINIO "*) ;; *) exit 0 ;; esac
+     fi
+     install -d -o mosquitto -g mosquitto -m 750 /etc/mosquitto/certs
+     install -o mosquitto -g mosquitto -m 640 /etc/letsencrypt/live/$DOMINIO/fullchain.pem /etc/mosquitto/certs/fullchain.pem
+     install -o mosquitto -g mosquitto -m 600 /etc/letsencrypt/live/$DOMINIO/privkey.pem   /etc/mosquitto/certs/privkey.pem
+     systemctl restart mosquitto
+     EOF
+     sudo chmod 755 /etc/letsencrypt/renewal-hooks/deploy/spui-mosquitto.sh
+     sudo /etc/letsencrypt/renewal-hooks/deploy/spui-mosquitto.sh   # la primera copia, a mano
+     ```
+
+     Se comprueba con `openssl s_client -connect <dominio>:8883 -servername <dominio> </dev/null 2>/dev/null | openssl x509 -noout -enddate`, que tiene que dar la misma fecha que el 443. Cómo revisarlo después: `11_mantenimiento.md` §2.
+   - **Los reproductores que ya existían no se recrean solos en un broker nuevo:** el CMS les rehace el rol en cada sync, pero no el usuario, porque sólo guarda el hash de la API key. Hay dos formas: regenerar la clave desde la ficha del reproductor y actualizar el `spui.env` de cada Pi, o crear el usuario `spui-repro-{id}` con la contraseña que la Pi ya usa, `sha256(api_key + SPUI_MQTT_SALT)`. La segunda es la que se usó en la VM local, y no obliga a tocar la clave. En Mosquitto 2.0.11 (Debian 12), el listener WebSocket ignora la dirección `127.0.0.1` y escucha en todas las interfaces. No queda expuesto porque ufw no abre el 9001. Comprobarlo con `ss -tlnp`.
+4. **Puertos:** 1883 sólo en `127.0.0.1`; 8883 abierto únicamente a las Pi; 9001 sólo en `127.0.0.1`, sin abrirlo al firewall.
+   - **El 8883 se abre en el servidor, no en la Pi** (la Pi endurecida ya deja salir hacia el servidor por 80, 443 y 8883, `09` §18). Dentro del campus el dominio resuelve a la IP pública (§2), así que hay dos caminos, a elegir con Infraestructura:
+     - **Reenvío en el equipo de borde:** el 8883 de la IP pública hacia la VM, más la regla en ufw. La VM va a ver llegar las conexiones desde el equipo de borde, así que la regla de ufw no puede filtrar por la IP de cada Pi.
+     - **Resolver el nombre a la IP interna en cada Pi:** una línea `<ip_interna_de_la_vm> <dominio>` en su `/etc/hosts` (`09` §11.1). No se toca el equipo de borde, ufw abre el 8883 sólo a la red de las Pi y el certificado sirve igual porque el nombre es el mismo. Si la IP interna de la VM cambia, hay que corregir cada Pi.
+   - Sin el 8883 las Pi siguen mostrando contenido por HTTPS, pero sin alertas instantáneas ni telemetría, y el panel las ve conectadas sólo por el heartbeat.
+   - **El WebSocket del navegador:** por HTTPS, el navegador entra con `wss://` por el puerto del sitio (ruta `/Intranet/public/spui-mqtt`: el prefijo de la intranet más `MqttSecurityService::RUTA_WEBSOCKET`), así que Apache necesita `proxy_wstunnel` y una regla de esa ruta hacia `ws://127.0.0.1:9001` (`config/mosquitto/README.md`).
 5. **Servicio:** `config/servicios/instalar-servicio.sh`. Un solo servicio cubre telemetría, mantenimiento y rollup.
 6. **Entorno:** en la configuración de la VM, `SPUI_MQTT_SALT` (idéntico al de cada Pi), `MQTT_*` y `SPUI_CORS_ORIGINS` con el dominio real. Compilar los assets con `php bin/console asset-map:compile --id=spui`.
 7. **Pi:** apuntar `SPUI_API_URL` y `MQTT_HOST` al servidor nuevo y repetir §5.
 8. **Pruebas:** repetir CP11 y CP12 en la VM (`10_pruebas.md` §1.1).
+
+Lo que viene después de instalar (actualizar SPUI, revisar el certificado, parches de las Pi, respaldo) está en **`11_mantenimiento.md`**, con una bitácora donde se anota cada intervención.
 
 ## 4. Entorno de desarrollo
 

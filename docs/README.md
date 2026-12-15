@@ -15,6 +15,7 @@ La documentación del repo sostiene al **Informe del Proyecto Final** (`Proyecto
 | `08_pendientes_vm.md` | **Servidor:** qué pide SPUI a la VM de la intranet y entorno de desarrollo | §9.3, §9.9 |
 | `09_instalacion_raspberry.md` | Instalación de la Pi desde cero | Anexo A |
 | `10_pruebas.md` y `pruebas/` | **Protocolo y registro de CP01 a CP13**, e informes medidos del simulador | §9.11, Anexo B |
+| `11_mantenimiento.md` | **Después de instalar:** actualizar SPUI en producción, certificado del broker, parches y cambio de las Pi, respaldo, diagnóstico, y la **bitácora** de intervenciones | §9.9 (actualizaciones manuales) |
 | `archivo/auditorias.md` | Historial de decisiones y causas de bugs (§3.1 a §3.6) | — |
 
 `archivo/` guarda además, sólo en esta PC y sin versionar, lo que el Informe ya cubre: `00` investigación (§6 y §7), `01` modelo de datos (§9.6), `02` casos de uso (Tabla 4), `03` diagramas (figuras), `04` Gantt (§9.13), `05` arquitectura (§9.3), los tips de conectividad, el contexto inicial y `ESTADO_DESARROLLO.md`. No se mantienen al día.
@@ -148,6 +149,8 @@ Las direcciones IP de este sistema **no son estables**: host del CMS y reproduct
 - Cuando se modifique el código, actualizar el documento con autoridad sobre ese tema (§1) **y** esta tabla de nomenclatura si cambió algún nombre.
 - Antes de escribir un paso operativo (rutas, menús de `raspi-config`, nombres de campos de formulario), **verificarlo contra el código o contra la pantalla real** — no de memoria. Los menús de herramientas externas cambian entre versiones.
 - Si un documento queda superado por otro, marcarlo en §1 como obsoleto en vez de dejar dos versiones compitiendo.
+- **Toda intervención de operación** (actualizar el servidor o una Pi, renovar algo, arreglar un problema en producción) se anota en la bitácora de `11_mantenimiento.md` §10. Si es algo que se va a repetir y no está escrito, se agrega ahí como procedimiento en el momento, no después.
+- Un documento nuevo con autoridad va en esta tabla **y** como excepción en `.gitignore`, que por defecto ignora todos los `.md`.
 
 ---
 
@@ -165,8 +168,10 @@ Lo que falta para cerrar el Proyecto Final, con la sección del Informe que comp
 | CP02, segmentación | Tabla 7 | Segundo reproductor real |
 | CP10 con la pantalla del piloto | §9.5, Tabla 7 | Alguien mirando la pantalla |
 | ~~Hardening de la Pi~~ **Hecho** el 04/12 (`09` §18). Falta corregir en el §9.9 que las actualizaciones son manuales | §9.9 | — |
+| Probar `deploy.ps1` e `install.sh` sobre una Pi endurecida (`11_mantenimiento.md` §3) | §9.9 | — |
+| Relevar cómo se renueva el certificado de la VM, para el broker (`08` §1) | §9.9 | Estar en la red del trabajo |
 | Migración a la VM con HTTPS, y CP11 y CP12 ahí (`08_pendientes_vm.md` §3) | §9.3, §9.9, §9.11 | Fecha que define Mateo en el trabajo |
-| Piloto: espacios, instalación, período de operación y disponibilidad ≥ 99 % | §8.3, §9.11 (c), Anexo C | Migración |
+| Piloto: espacios, instalación, período de operación y disponibilidad ≥ 99 %. La disponibilidad todavía no se calcula: sale de `telemetria_hora.lecturas` frente a las horas en que la pantalla debía estar encendida | §8.3, §9.11 (c), Anexo C | Migración |
 | CP13, cuestionario SUS | §9.11 (d), Anexo D | Piloto y participantes |
 | Medir consumo con vatímetro; costos reales | §11.6, §12.3 | Piloto |
 | Constancia escrita de la titularidad y licencia de la fuente Museo | §11.2 | Mateo |

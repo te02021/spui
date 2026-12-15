@@ -1,0 +1,137 @@
+# 11 — Mantenimiento: procedimientos y bitácora
+
+**SPUI — Sistema de Pantallas Informativas Universitarias (UNRaf)**
+
+Qué hacer con SPUI **después de instalado**, en producción y en las Pi. La instalación del servidor está en `08_pendientes_vm.md` §3; la de la Pi, en `09_instalacion_raspberry.md`. Acá van los procedimientos que se repiten y, al final, la **bitácora**: cada intervención se anota ahí, con fecha y resultado.
+
+**Regla:** si se hace algo nuevo de operación (un arreglo, un cambio de configuración, un paso que no estaba), se escribe acá en el momento, como procedimiento si se va a repetir y siempre en la bitácora. Placeholders según `README.md` §4; `<dominio>` es el de la intranet y `<intranet>` la carpeta del monorepo en la VM.
+
+---
+
+## 1. Actualizar SPUI en producción
+
+**Cuándo:** cada vez que haya una versión nueva en el repositorio (GitLab, cuando exista; mientras tanto, el que corresponda). Fuera del horario de más uso: las Pi siguen mostrando lo que tienen en caché mientras dura.
+
+**Antes:** anotar el commit actual, que es al que se vuelve si algo sale mal, y respaldar la base (§8).
+
+```bash
+cd <intranet>/apps/spui
+git log -1 --format='%h %s'          # anotarlo en la bitácora
+stat -c %U .                          # dueño de la carpeta: git se corre con ese usuario
+```
+
+**Los pasos:**
+
+```bash
+cd <intranet>/apps/spui
+git pull                                                   # con el usuario dueño de la carpeta
+cd <intranet>
+git diff --quiet HEAD@{1} -- composer.lock || composer install --no-dev --optimize-autoloader   # sólo si cambió el lock del monorepo
+sudo -u www-data php bin/console doctrine:migrations:migrate --id=spui -n
+sudo -u www-data php bin/console cache:clear --id=spui
+sudo -u www-data php bin/console asset-map:compile --id=spui
+sudo systemctl restart spui-telemetria
+```
+
+- `composer install` va sólo si la versión nueva necesita una librería más. SPUI no tiene `composer.json` propio: es el del monorepo, y lo coordina su mantenedor.
+- `cache:clear` y `asset-map:compile` como `www-data`, que es quien después escribe en `var/cache`. Si se corren con otro usuario, la caché queda con un dueño que PHP-FPM no puede pisar.
+- **El reinicio de `spui-telemetria` no se puede saltear:** es un proceso que dura días, y sigue con el código viejo hasta que se reinicia.
+
+**Cómo saber que salió bien:**
+
+| Qué | Cómo | Esperado |
+|---|---|---|
+| La API responde | `curl -s -o /dev/null -w '%{http_code}\n' -X POST https://<dominio>/Intranet/public/api/spui/reproductores/sync` | `401` (sin clave) |
+| El servicio arrancó | `systemctl status spui-telemetria` y `journalctl -u spui-telemetria -n 30` | `active (running)`, sin excepciones |
+| Las Pi siguen | Dashboard del panel | Todas **Conectado** en uno o dos minutos |
+| El panel | Entrar a Contenidos y a Alertas | Sin errores, con estilos |
+
+**Vuelta atrás:** `git checkout <commit_anotado>` en `apps/spui` y repetir los pasos. Si la versión nueva traía una migración, antes de volver el código hay que deshacerla: `sudo -u www-data php bin/console doctrine:migrations:migrate prev --id=spui`. Si no hay forma, se restaura el respaldo de la base del §8.
+
+## 2. El certificado del broker (8883)
+
+Se renueva solo cada ~60 días con el *deploy hook* de `08` §3, paso 3. **Revisar una vez por mes**, junto con §4:
+
+```bash
+# Las dos fechas tienen que coincidir. Si la del 8883 es más vieja, el hook no corrió
+openssl s_client -connect <dominio>:443  -servername <dominio> </dev/null 2>/dev/null | openssl x509 -noout -enddate
+openssl s_client -connect <dominio>:8883 -servername <dominio> </dev/null 2>/dev/null | openssl x509 -noout -enddate
+```
+
+Si no coinciden: `sudo /etc/letsencrypt/renewal-hooks/deploy/spui-mosquitto.sh` y repetir la comprobación. Después, averiguar por qué no corrió solo (`journalctl -u certbot`).
+
+**Síntoma si se pasó:** todas las Pi aparecen desconectadas a la vez, las alertas no llegan, y en el journal de la Pi hay `certificate has expired` en la conexión MQTT, mientras el `Sync OK` sigue apareciendo.
+
+## 3. Actualizar el cliente de una Pi
+
+**Cuándo:** hay cambios en `pi-client/` (el código del reproductor, no los scripts de prueba).
+
+Desde la PC, con la llave SSH de la Pi (`09` §18) y en una red desde la que se llegue a ella:
+
+```powershell
+cd c:\wamp64\www\intranet\apps\spui\pi-client
+.\deploy.ps1 -PiHost <ip_de_la_pi> -PiUser <tu_usuario>
+```
+
+En una Pi endurecida, `sudo` pide la contraseña del usuario de administración (`09` §18): el script la pide en los pasos de instalación y reinicio. El reproductor sigue corriendo como `spui` y el endurecimiento se conserva.
+
+**Comprobar:** `journalctl -u spui -n 50` con `Sync OK` y `MQTT: estado online publicado`, y que la pantalla muestre lo que corresponde. **Con varias Pi, primero una**, mirarla un día, y después el resto.
+
+> ⚠️ **Pendiente de probar** (15/12/2026): `deploy.ps1` e `install.sh` se adaptaron al endurecimiento pero todavía no se corrieron sobre una Pi endurecida. Hasta que se pruebe, no darlo por bueno.
+
+## 4. Parches del sistema de cada Pi
+
+Las actualizaciones **no son automáticas** (decisión de Mateo, diciembre 2026): una vez por mes, antes de cada demo y cuando se publique un fallo grave de Raspberry Pi OS o de Debian. Procedimiento completo en `09` §18.3:
+
+```bash
+sudo bash /opt/spui/hardening/endurecer.sh actualizaciones
+```
+
+Anotar en la bitácora cada Pi y qué se actualizó (el detalle queda en `/var/log/spui-actualizaciones.log` de la Pi).
+
+## 5. Sumar o reemplazar una Pi
+
+1. **Si reemplaza a otra:** primero eliminar el reproductor viejo en el panel (`07` §2.4). Eliminar no se bloquea aunque esté desconectado, y revoca también su usuario del broker. Editar la pantalla sí se bloquea mientras su reproductor esté desconectado, por eso va primero.
+2. Dar de alta el reproductor nuevo y anotar su clave (`07` §2.4), y asignarlo a la pantalla desde el formulario de Pantallas (`07` §2.3).
+3. Instalar la Pi con `09` completo, incluido §18 (endurecimiento) y la Wi-Fi del campus (`09` §6.3).
+
+## 6. Cambiar la clave de un reproductor
+
+Si se filtró la clave. En el panel, ficha del reproductor → **Regenerar clave** (`07` §2.4): la anterior deja de valer de inmediato. El botón sólo funciona con el reproductor **conectado**, así que se cambia la clave en la Pi enseguida. En la Pi, `sudo nano /etc/spui/spui.env`, `SPUI_API_KEY` con la nueva, y `sudo systemctl restart spui`. La contraseña del broker sale de la clave, así que también cambia sola.
+
+**Si se perdió la clave** (se reinstaló la Pi sin guardar su `spui.env`), el reproductor queda desconectado y no se puede regenerar. Se lo trata como un reemplazo (§5): eliminarlo, darlo de alta de nuevo y asignarlo a su pantalla. Por eso conviene guardar una copia del `spui.env` de cada Pi en un lugar seguro, nunca en el repositorio.
+
+## 7. Mosquitto
+
+- **Después de reinstalarlo o de un cambio grande de la VM:** `config/mosquitto/README.md`, *Recuperación ante reinstalación de Mosquitto*. Si se perdió `dynamic-security.json`, los usuarios `spui-repro-{id}` se rehacen como en `08` §3, paso 3: regenerar la clave de cada uno o recrearlos con la contraseña que ya usan.
+- **Comprobar que escucha bien:** `ss -tlnp | grep -E '1883|8883|9001'`. El 1883 sólo en `127.0.0.1`; el 9001 no tiene que estar abierto en ufw.
+
+## 8. Respaldo
+
+| Qué | Dónde | Cómo |
+|---|---|---|
+| La base | Schema `spui` en el MySQL de la VM | `mysqldump --single-transaction -u <usuario> -p spui > spui_<fecha>.sql`, antes de cada actualización. **Falta confirmar** si el respaldo de MySQL de la intranet ya incluye schemas nuevos |
+| Imágenes, videos y sonidos | Bucket S3, carpeta `spui/media/` | Lo cubre el respaldo del S3 de la universidad (confirmar con Infraestructura) |
+| Configuración | `<intranet>/.env.local.php`, `/etc/mosquitto/`, `/etc/systemd/system/spui-telemetria.service` | El `rsync` semanal de `/var/www/html` cubre el primero; los otros dos están fuera de esa carpeta |
+| El código | El repositorio | — |
+
+La Pi no se respalda: se reinstala con `09` y la clave del reproductor.
+
+## 9. Diagnóstico rápido
+
+| Síntoma | Primero mirar | Dónde sigue |
+|---|---|---|
+| Todas las Pi desconectadas a la vez | Si el servidor responde (`curl` del §1); si el 8883 sigue vigente (§2) | `08` §5 |
+| Una Pi desconectada | Si tiene corriente y red; `journalctl -u spui -n 100` en la Pi | `09` §14 |
+| Las alertas no llegan, el contenido sí | El 8883: certificado (§2), ufw, el broker (`systemctl status mosquitto`) | `config/mosquitto/README.md`, *Diagnóstico* |
+| Telemetría vacía en el panel | `systemctl status spui-telemetria` | `06`, MQTT |
+| `certificate is not yet valid` en la Pi | La hora de la Pi: `timedatectl` | `09` §11.3 |
+| Un error en el panel | `<intranet>/var/log/spui/` | — |
+
+## 10. Bitácora
+
+Una fila por intervención, la más nueva arriba. Si algo falló, se anota igual, con lo que se hizo para resolverlo.
+
+| Fecha | Dónde | Qué se hizo | Quién | Resultado |
+|---|---|---|---|---|
+| 15/12/2026 | Documentación | Se crea esta guía | Mateo | — |

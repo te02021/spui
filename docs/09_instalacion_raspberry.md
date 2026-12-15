@@ -184,6 +184,24 @@ La Pi toma IP por DHCP. Para que no cambie: reserva DHCP por MAC si tenés acces
 
 Anotá la IP que quede — **la vas a necesitar en el paso 7** para abrirle el paso en el firewall del servidor.
 
+### 6.3. Dejar cargada la Wi-Fi del lugar donde va a quedar
+
+La Pi guarda varias redes y se conecta sola a la que tenga al alcance. Se puede preparar en casa o en el escritorio y llevarla ya lista: al enchufarla en el campus se conecta sin teclado ni monitor. Por SSH, en la red donde esté ahora:
+
+```bash
+# Pide la clave sin mostrarla ni dejarla en el historial
+read -rsp "Clave de la red: " CLAVE; echo
+sudo nmcli connection add type wifi ifname wlan0 con-name "<nombre_red>" ssid "<nombre_red>" \
+  wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$CLAVE" connection.autoconnect yes connection.autoconnect-priority 10
+unset CLAVE
+nmcli -f NAME,AUTOCONNECT,AUTOCONNECT-PRIORITY connection show   # tiene que aparecer junto a la de ahora
+```
+
+- No hace falta estar en esa red para cargarla. Con prioridad 10, si alcanza las dos, elige esa.
+- Las redes del campus relevadas (clave fija, sin portal) están en `08_pendientes_vm.md` §2. Con un portal de usuario y contraseña esto no alcanza.
+- Por cable no hace falta nada: toma IP sola.
+- **Al llegar**, sin SSH todavía: si el panel la muestra **Conectado**, entró. Si no, conectarle teclado y monitor y revisar con `nmcli device status`.
+
 ---
 
 ## 7. Abrirle el paso a la Pi en el servidor del CMS
