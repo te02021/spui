@@ -354,6 +354,10 @@ Al crear una regla:
 - **Días:** los siete, con checkboxes. Hay que marcar **al menos uno**: si se desmarcan todos, el formulario lo avisa debajo y no guarda (antes se guardaba en silencio como "todos los días"). Para todos los días, marcar los siete.
 - **Prioridad:** un número. Si dos reglas aplican al mismo tiempo en la misma pantalla, **gana la de mayor prioridad**, sea cual sea su alcance: una regla de todas las pantallas con prioridad 10 le gana a una de esa pantalla con prioridad 5. Con la misma prioridad gana la más específica (pantalla, después ubicación, después edificio, después todas) y, entre iguales, la más nueva.
 
+**El fin tiene que ser posterior al inicio** (desde el 15/12/2026), con la misma regla que Energía: el aviso aparece debajo del campo mientras se escribe y el formulario no guarda.
+- Una hora de fin **00:00** vale como «hasta la medianoche»: de 18:00 a 00:00.
+- **Hasta** puede ser el mismo día que **Vigente desde** (una regla de un solo día), pero no anterior.
+
 Las reglas se pueden desactivar sin borrarlas, para pausarlas temporalmente.
 
 > Las alertas tienen prioridad absoluta sobre cualquier programación, sin importar el número.
@@ -421,6 +425,7 @@ Se entra con el botón **Telemetría** del listado de reproductores.
 - **Histórico por hora:** tres gráficos con escala fija: temperatura (con la línea roja del umbral), RAM y disco en uso (con la línea roja de la capacidad). Al pasar el cursor se ve el valor exacto y la hora.
   - **Últimas 24 h / 7 días / 30 días** eligen cuánto se ve a la vez.
   - **Arrastrar** el gráfico hacia la derecha muestra las horas anteriores, hasta 60 días atrás; hacia la izquierda se vuelve, hasta el momento actual (no más).
+  - Si en lo que se está mirando no hay lecturas (por ejemplo, el reproductor estuvo apagado), el gráfico lo dice en el centro: «Sin lecturas en este período». El cartel no impide arrastrar el gráfico (desde el 15/12/2026).
   - **La rueda del mouse** sobre un gráfico acerca o aleja, centrado en donde está el puntero. Los botones de cada gráfico hacen lo mismo (lupa + / −), **↺** vuelve al período elegido y **⤓** lo descarga como imagen.
   - Todo movimiento es suave. Cada gráfico es independiente: el zoom, el arrastre y sus botones afectan sólo a ese gráfico; los botones de período (24 h, 7 días, 30 días) cambian los cuatro (temperatura, CPU, RAM y disco). En vivo pasa lo mismo con temperatura, CPU y RAM: cada uno tiene sus botones y deja de seguir los datos nuevos por su cuenta.
 - **Exportar** (botón al lado de En vivo): se abre una ventana para elegir el formato y el período, y **Descargar**.

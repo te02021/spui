@@ -80,10 +80,19 @@
                     {% do form.horario.setRendered() %}
                 </div>
             </div>
+            {# Fin posterior al inicio (N1): la misma regla que Energía, en vivo y en el servidor.
+               00:00 de fin es "hasta la medianoche" y vale (data-spui-permitir-medianoche). #}
+            {% set reglaHoras = {
+                (form.horaFin.vars.id): {
+                    'data-spui-validar-posterior': '#' ~ form.horaInicio.vars.id,
+                    'data-spui-validar-mensaje': constant('SPUI\\Form\\ProgramacionType::MSG_FIN_POSTERIOR'),
+                    'data-spui-permitir-medianoche': '',
+                },
+            } %}
             {% for campo in [form.horaInicio, form.horaFin] %}
                 <div class="spui-fecha-field" data-spui-si-alcance="franja">
                     {{ form_label(campo) }}
-                    {{ form_widget(campo) }}
+                    {{ form_widget(campo, {attr: campo.vars.attr|merge(reglaHoras[campo.vars.id] ?? {})}) }}
                     {% for e in campo.vars.errors %}<p class="spui-campo-error">{{ e.message }}</p>{% endfor %}
                 </div>
             {% endfor %}
@@ -91,10 +100,18 @@
         </div>
 
         <div class="spui-form-fila spui-form-fila-cuando spui-form-fila-fechas">
+            {# "Hasta" puede ser el mismo día que "Vigente desde" (una regla de un solo día). #}
+            {% set reglaFechas = {
+                (form.fechaFin.vars.id): {
+                    'data-spui-validar-posterior': '#' ~ form.fechaInicio.vars.id,
+                    'data-spui-validar-mensaje': constant('SPUI\\Form\\ProgramacionType::MSG_HASTA_POSTERIOR'),
+                    'data-spui-permitir-igual': '',
+                },
+            } %}
             {% for campo in [form.fechaInicio, form.fechaFin] %}
                 <div class="spui-fecha-field">
                     {{ form_label(campo) }}
-                    {{ form_widget(campo) }}
+                    {{ form_widget(campo, {attr: campo.vars.attr|merge(reglaFechas[campo.vars.id] ?? {})}) }}
                     {% for e in campo.vars.errors %}<p class="spui-campo-error">{{ e.message }}</p>{% endfor %}
                 </div>
             {% endfor %}

@@ -30,6 +30,10 @@ class ProgramacionType extends AbstractType
     /** Mismo texto en el servidor, en el alta manual del cronograma y en la validación en vivo. */
     public const MSG_DIAS_REQUERIDOS = 'Elegí al menos un día.';
 
+    /** Mismo texto en el servidor y en validacion-vivo.js (data-spui-validar-mensaje). */
+    public const MSG_FIN_POSTERIOR   = 'La hora de fin tiene que ser posterior a la de inicio.';
+    public const MSG_HASTA_POSTERIOR = 'No puede ser anterior a «Vigente desde».';
+
     /** Lo que pide cada alcance. "todas" no pide nada: la regla queda global. */
     private const MSG_ALCANCE = [
         'edificio'  => 'Elegí el edificio.',
@@ -200,6 +204,17 @@ class ProgramacionType extends AbstractType
             if (isset(self::MSG_ALCANCE[$alcance]) && $form->get($alcance)->getData() === null) {
                 $form->get($alcance)->addError(new FormError(self::MSG_ALCANCE[$alcance]));
             }
+            // Fin anterior al inicio (evaluación heurística N1, 15/12/2026): una regla de
+            // 15:00 a 08:00 se guardaba y no se aplicaba nunca. Como en Energía, error debajo
+            // del campo, y validacion-vivo.js lo adelanta con el mismo texto.
+            if (self::finAntesDelInicio($prog)) {
+                $form->get('horaFin')->addError(new FormError(self::MSG_FIN_POSTERIOR));
+            }
+            $desde = $prog->getFechaInicio();
+            $hasta = $prog->getFechaFin();
+            if ($desde !== null && $hasta !== null && $hasta->format('Y-m-d') < $desde->format('Y-m-d')) {
+                $form->get('fechaFin')->addError(new FormError(self::MSG_HASTA_POSTERIOR));
+            }
             if ($alcance !== 'pantalla') {
                 $prog->setPantalla(null);
             }
@@ -210,6 +225,19 @@ class ProgramacionType extends AbstractType
                 $prog->setEdificio(null);
             }
         });
+    }
+
+    /**
+     * La hora de fin tiene que ser posterior a la de inicio. 00:00 de fin es
+     * "hasta la medianoche" (el sync lo toma como 24:00), así que vale con
+     * cualquier inicio: de 18:00 a 00:00, o 00:00 a 00:00 (todo el día).
+     */
+    private static function finAntesDelInicio(Programacion $prog): bool
+    {
+        $inicio = $prog->getHoraInicio()?->format('H:i');
+        $fin    = $prog->getHoraFin()?->format('H:i');
+
+        return $inicio !== null && $fin !== null && $fin !== '00:00' && $fin <= $inicio;
     }
 
     public function configureOptions(OptionsResolver $resolver): void

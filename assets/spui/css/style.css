@@ -3348,3 +3348,17 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
 .spui-abm-modal-volver:focus-visible { outline: 3px solid rgba(51, 135, 239, .45); outline-offset: 1px; }
 .spui-abm-modal-volver[hidden] { display: none; }
 .spui-abm-modal-volver img { width: 1rem; height: 1rem; }
+
+/* Histórico de Telemetría sin lecturas en el período que se mira (evaluación
+   heurística N3, 15/12/2026). Lo agrega telemetria.js. Deja pasar el mouse: el
+   gráfico de abajo se sigue arrastrando para ir a las lecturas anteriores. */
+.spui-tel-sin-lecturas-host { position: relative; }
+.spui-tel-sin-lecturas {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2;
+    width: max-content; max-width: calc(100% - 2rem); margin: 0;
+    padding: .45rem .8rem; border-radius: .5rem;
+    background: rgba(255, 255, 255, .92); box-shadow: 0 1px 3px rgba(0, 0, 0, .08);
+    color: #495057; font-size: .85rem; line-height: 1.4; text-align: center;
+    pointer-events: none;
+}
+.spui-tel-sin-lecturas[hidden] { display: none; }

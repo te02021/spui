@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SPUI\Controller\Cms;
 
+use SPUI\Form\Extension\CsrfMensajeExtension;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -41,7 +42,8 @@ trait CsrfProtegidoTrait
             return null;
         }
 
-        $mensaje = 'La página estuvo abierta mucho tiempo y, por seguridad, no se hizo el cambio. Recargá la página e intentá de nuevo.';
+        // El mismo texto que un formulario de Symfony con el token vencido.
+        $mensaje = CsrfMensajeExtension::MENSAJE;
 
         if ($request->isXmlHttpRequest()) {
             return $this->json(

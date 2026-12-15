@@ -134,12 +134,45 @@
         })));
     }());
 
+    // Sin lecturas en lo que se está mirando (evaluación heurística N3, 15/12/2026): el
+    // gráfico quedaba con los ejes vacíos sin decir por qué. El aviso de "nada en 60 días"
+    // ([data-tel-vacio]) es otro caso: acá hay datos, pero no en este período.
+    var TXT_SIN_LECTURAS = 'Sin lecturas en este período. Arrastrá el gráfico hacia atrás para ver las anteriores.';
+    var seriesVista = seriesHist(datos.serie);
+    function puntosDe(c) {
+        return c === hist.temp ? seriesVista.temp[0] : c === hist.cpu ? seriesVista.cpu
+             : c === hist.ram ? seriesVista.ram : seriesVista.disco;
+    }
+    // Un cartel HTML (no un texto de ECharts): toma la letra del panel, se acomoda al
+    // ancho en celular y deja pasar el mouse, para poder arrastrar el gráfico debajo.
+    function cartelDe(c) {
+        var dom = c.getDom(), host = dom.parentElement;
+        var el = host.querySelector('.spui-tel-sin-lecturas');
+        if (!el) {
+            host.classList.add('spui-tel-sin-lecturas-host');
+            el = document.createElement('p');
+            el.className = 'spui-tel-sin-lecturas';
+            el.textContent = TXT_SIN_LECTURAS;
+            el.hidden = true;
+            host.appendChild(el);
+        }
+        return el;
+    }
+    function avisarSinLecturas(c, v) {
+        // Cada punto es una hora marcada al inicio: cuenta si esa hora toca la ventana.
+        var hay = puntosDe(c).some(function (p) { return p[1] !== null && p[0] <= v.e && p[0] + 3600e3 >= v.s; });
+        var el = cartelDe(c);
+        if (el.hidden !== hay) el.hidden = hay;
+    }
+
     // Una vista por gráfico; la barra de cada tarjeta maneja sólo el suyo.
     var vistasHist = [hist.temp, hist.cpu, hist.ram, hist.disco].map(function (c) {
         var vista = new Vista(c, limitesHist, MIN_VENTANA_HIST);
+        vista.alMover = function (v) { avisarSinLecturas(c, v); };
         vista.conRueda(c);
         herramientas(c.getDom().closest('.unraf-card').querySelector('[data-tel-herramientas]'), vista,
             function () { var v = ventana(rango); vista.irA(v.s, v.e, 600); });
+        avisarSinLecturas(c, vista.leer());
         return vista;
     });
 
@@ -163,6 +196,7 @@
     function actualizarHistorico() {
         var antes = vistasHist.map(function (v) { return v.objetivo || v.leer(); });
         var l = limitesHist(), s = seriesHist(datos.serie), tMax = maxTemp(datos.serie);
+        seriesVista = s;
         hist.temp.setOption({ xAxis: { min: l.min, max: l.max }, yAxis: { max: tMax, interval: tMax / 5 },
                               series: [{ data: s.temp[0] }, { data: s.temp[1] }] });
         hist.cpu.setOption({ xAxis: { min: l.min, max: l.max }, series: [{ data: s.cpu }] });

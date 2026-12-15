@@ -18,6 +18,8 @@
 //                                                 HH:MM o fechas Y-m-d, se
 //                                                 comparan como texto)
 //   data-spui-permitir-igual                      (opcional) también vale igual
+//   data-spui-permitir-medianoche                 (opcional) 00:00 vale como fin
+//                                                 ("hasta la medianoche")
 //
 //   data-spui-max-bytes="N"                       el archivo elegido no puede
 //                                                 pesar más de N bytes
@@ -126,6 +128,10 @@
         // Sin los dos valores no hay nada que comparar: que falte uno lo dice
         // la regla de obligatorio, no ésta.
         if (!otro || !campo.value || !otro.value) return true;
+
+        // data-spui-permitir-medianoche: 00:00 de fin es "hasta la medianoche"
+        // (una regla de Programación de 18:00 a 00:00), no un horario anterior.
+        if (campo.hasAttribute('data-spui-permitir-medianoche') && campo.value.slice(0, 5) === '00:00') return true;
 
         // data-spui-permitir-igual: el mismo valor también vale (una vigencia
         // de un solo día), sólo uno anterior es error.

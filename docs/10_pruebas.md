@@ -394,7 +394,11 @@ Análisis de las corridas en la VM, con la comparación con desarrollo: `pruebas
 - H1, H2 y H4 a H9 están resueltos.
 - H10 era un error del evaluador.
 - H3 se resuelve fuera del panel.
-- Hay 4 problemas nuevos: 1 de severidad 2, ya corregido (N4: volver del listado de ítems al detalle), otro de severidad 2 abierto (N1: Programación no valida que el fin sea posterior al inicio) y 2 de severidad 1.
+- Hay 4 problemas nuevos, de severidad 2 o 1, y los 4 se corrigieron el mismo día:
+  - N1: Programación no validaba que el fin fuera posterior al inicio;
+  - N2: el mensaje técnico del formulario vencido;
+  - N3: el histórico vacío sin aviso;
+  - N4: no se podía volver de los ítems al detalle.
 
 **Ninguno de severidad 3 o 4: el criterio se cumple.**
 

@@ -107,11 +107,20 @@ Cada una necesita el OK de Mateo, como siempre.
 | N3 | Telemetría, histórico | Si el período elegido no tiene lecturas, los gráficos salen vacíos sin decir «sin datos en este período». La parte en vivo sí lo explica | 1. Visibilidad del estado | 1 |
 | N4 | Contenidos, ítems del cronograma | Abiertos desde el modal Ver, los ítems reemplazaban al Ver y no había forma de volver a él (lo encontró Mateo al probar) | 3. Control y libertad | 2 |
 
-**N4 ya está resuelto.** Abiertos desde el Ver, los ítems muestran «← Volver», que regresa al Ver. Abiertos desde el listado, no aparece. La X cierra todo, como en cualquier modal.
+**Los cuatro quedaron resueltos el mismo día** (decisión de Mateo):
+
+- **N1:** la misma regla que Energía, debajo del campo, en vivo y en el servidor.
+  - «La hora de fin tiene que ser posterior a la de inicio.»
+  - «Hasta» no puede ser anterior a «Vigente desde», aunque puede ser el mismo día.
+  - Una hora de fin 00:00 vale como «hasta la medianoche» (de 18:00 a 00:00).
+- **N2:** un formulario con la protección vencida muestra el mismo texto que las acciones de un solo botón: «La página estuvo abierta mucho tiempo y, por seguridad, no se hizo el cambio. Recargá la página e intentá de nuevo.»
+- **N3:** cada gráfico del histórico sin lecturas en el período visible dice «Sin lecturas en este período. Arrastrá el gráfico hacia atrás para ver las anteriores.» El cartel no impide arrastrar el gráfico.
+- **N4:** abiertos desde el Ver, los ítems muestran «← Volver», que regresa al Ver. Abiertos desde el listado, no aparece. La X cierra todo, como en cualquier modal.
 
 **Resultado de la segunda pasada:**
 - ningún problema de severidad 3 o 4;
-- abiertos: N1 (severidad 2), N2 y N3 (severidad 1), y H3 (severidad 2, fuera del panel).
+- los cuatro nuevos, resueltos;
+- queda abierto sólo H3 (severidad 2), que se resuelve fuera del panel.
 
 **El indicador se cumple.**
 
