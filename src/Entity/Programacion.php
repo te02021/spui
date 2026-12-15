@@ -145,7 +145,13 @@ class Programacion
 
     public function aplicaHoy(): bool
     {
-        $bit = (int)(new DateTimeImmutable())->format('N') - 1;
+        return $this->aplicaEl(new DateTimeImmutable());
+    }
+
+    /** La regla incluye el día de la semana de $dia (HorarioProgramacionService). */
+    public function aplicaEl(DateTimeImmutable $dia): bool
+    {
+        $bit = (int) $dia->format('N') - 1;
         return (bool)($this->diasSemana & (1 << $bit));
     }
 }

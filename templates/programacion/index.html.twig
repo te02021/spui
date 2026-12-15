@@ -29,6 +29,10 @@
 {{ include('@SPUI/_partials/barra_lista.html.twig', {filtros: filtros, que: 'reglas', placeholder: 'Buscar por playlist o destino'}) }}
 <div id="spui-table-body" data-spui-busqueda-zona>
 <div class="spui-lista" id="spui-tabla-conexion" data-spui-refresh="push">
+{# Cuándo empieza o termina la próxima regla: la zona se vuelve a pedir justo ahí
+   (core/refresco-en.js), así "En horario" cambia a la hora sin pedir la página cada
+   20 s. Va adentro de la zona para que se actualice con ella. #}
+<span hidden data-spui-refrescar-en="{{ refrescar_en|default(0) }}"></span>
 {% for prog in programaciones %}
     {# Una regla puede apuntar a una pantalla, ubicación, edificio o ser
        global: el servicio resuelve los cuatro casos. #}
@@ -41,10 +45,13 @@
     {% set destino = prog.pantalla ? prog.pantalla.nombre
                    : (prog.ubicacion ? prog.ubicacion.edificio.nombre ~ (prog.ubicacion.sector ? ' — ' ~ prog.ubicacion.sector : '')
                    : (prog.edificio ? prog.edificio.nombre : 'Todas las pantallas')) %}
-    <article class="unraf-card spui-item {{ prog.activo ? 'is-ok' : 'is-apagado' }}">
+    {# El estado dice si la regla está EN HORARIO ahora, no sólo si está activa
+       (HorarioProgramacionService, 15/12/2026). #}
+    {% set estado = estados[prog.id] ?? (prog.activo ? 'fuera_de_horario' : 'inactiva') %}
+    <article class="unraf-card spui-item {{ estado == 'en_horario' ? 'is-ok' : (estado == 'inactiva' ? 'is-apagado' : (estado == 'vencida' ? 'is-aviso' : '')) }}">
         <div class="spui-item-cuerpo">
             <div class="spui-item-cab">
-                <span class="spui-etiqueta {{ prog.activo ? 'is-ok' : '' }}">{{ prog.activo ? 'Activa' : 'Inactiva' }}</span>
+                {{ include('@SPUI/programacion/_estado.html.twig', {prog: prog, estado: estado}) }}
                 <h2 class="spui-item-titulo">{{ prog.playlist.nombre }}</h2>
             </div>
             <div class="spui-chips">

@@ -14,6 +14,7 @@ use SPUI\Repository\ProgramacionRepository;
 use SPUI\Service\AlcanceReproductorService;
 use SPUI\Service\ComandoPublisherService;
 use SPUI\Service\UsuarioResolverService;
+use SPUI\Service\HorarioProgramacionService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -31,6 +32,7 @@ class ProgramacionCmsController extends AbstractController
         private readonly ComandoPublisherService $comandoPublisher,
         private readonly ManagerRegistry $doctrine,
         private readonly UsuarioResolverService $usuarios,
+        private readonly HorarioProgramacionService $horario,
     ) {}
 
     private function em()
@@ -60,7 +62,19 @@ class ProgramacionCmsController extends AbstractController
         ]);
         $paginacion = $paginador->paginarConsulta($busqueda->consulta($this->repo, $estado['criterio'], $q, $campos, $joins, $orden['orden']), $request);
 
+        // Si cada regla está en horario ahora (no sólo si está activa: "Activa" a las
+        // 19:05 de una regla de 19:06 confundía, 15/12/2026), y cuándo cambia eso,
+        // para que la página se refresque sola justo ahí (refresco-en.js).
+        $ahora   = new \DateTimeImmutable();
+        $estados = [];
+        foreach ($paginacion['items'] as $p) {
+            $estados[$p->getId()] = $this->horario->estado($p, $ahora);
+        }
+        $activas = array_filter($paginacion['items'], fn(Programacion $p) => $p->isActivo());
+
         return $this->render('@SPUI/programacion/index.html.twig', [
+            'estados'        => $estados,
+            'refrescar_en'   => $this->horario->segundosHasta($this->horario->proximoCambio($activas, $ahora), $ahora) + 2,
             'programaciones' => $paginacion['items'],
             'filtros'        => [$estado, $orden],
             'paginacion'      => $paginacion,
@@ -82,6 +96,7 @@ class ProgramacionCmsController extends AbstractController
                 'title' => $prog->getPlaylist()?->getNombre() ?? 'Regla de programación',
                 'html'  => $this->renderView('@SPUI/programacion/_view.html.twig', [
                     'prog'             => $prog,
+                    'estado'           => $this->horario->estado($prog, new \DateTimeImmutable()),
                     'creado_por_email' => $this->usuarios->email($prog->getCreadoPorId()),
                 ]),
             ]);

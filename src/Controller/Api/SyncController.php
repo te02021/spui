@@ -22,6 +22,7 @@ use SPUI\Repository\CronogramaItemRepository;
 use SPUI\Repository\ProgramacionEnergeticaRepository;
 use SPUI\Repository\ProgramacionRepository;
 use SPUI\Service\ConexionPublisherService;
+use SPUI\Service\HorarioProgramacionService;
 use SPUI\Service\MediaStorageService;
 use SPUI\Service\PantallaTvService;
 use SPUI\Service\MqttSecurityService;
@@ -55,6 +56,7 @@ class SyncController extends AbstractController
         private readonly ConexionPublisherService $conexionPublisher,
         private readonly MqttSecurityService $mqttSeguridad,
         private readonly PantallaTvService $tv,
+        private readonly HorarioProgramacionService $horario,
         #[Autowire('%env(int:default:spui_umbral_conexion_default:SPUI_UMBRAL_CONEXION_SEG)%')]
         private readonly int $umbralConexionSeg,
     ) {}
@@ -112,8 +114,12 @@ class SyncController extends AbstractController
 
         // Para cada pantalla del reproductor, resolver programación + fallback
         $pantallasData = [];
+        $proximoCambio = null;
         foreach ($reproductor->getPantallas() as $pantalla) {
-            $progActiva   = $this->resolverProgramacionActiva($pantalla, $ahora);
+            $vigentes     = $this->progRepo->findVigentesParaPantalla($pantalla);
+            $progActiva   = $this->resolverProgramacionActiva($vigentes, $ahora);
+            $cambio       = $this->horario->proximoCambio($vigentes, $ahora);
+            $proximoCambio = $proximoCambio === null || $cambio < $proximoCambio ? $cambio : $proximoCambio;
             $playlistData = null;
 
             if ($progActiva !== null) {
@@ -154,6 +160,12 @@ class SyncController extends AbstractController
             // configura el operador por reproductor (en minutos) y la Pi lo usa
             // en vez del SPUI_SYNC_INTERVAL de su spui.env.
             'proxima_sync_seg'  => $reproductor->getIntervaloSyncMin() * 60,
+            // Cuántos segundos faltan para que empiece o termine una regla de
+            // Programación de esta pantalla (o para la medianoche): si es antes
+            // del intervalo, la Pi vuelve a sincronizar justo ahí, así el cambio
+            // entra a horario y no con el atraso del intervalo (15/12/2026). Un
+            // segundo de margen: a esa hora el CMS ya resuelve la regla nueva.
+            'proximo_cambio_seg' => $proximoCambio !== null ? $this->horario->segundosHasta($proximoCambio, $ahora) + 1 : null,
         ]);
     }
 
@@ -230,24 +242,12 @@ class SyncController extends AbstractController
 
     // -------------------------------------------------------------------------
 
-    private function resolverProgramacionActiva(Pantalla $pantalla, DateTimeImmutable $ahora): ?Programacion
+    /** @param Programacion[] $vigentes las de findVigentesParaPantalla(), ya ordenadas por prioridad */
+    private function resolverProgramacionActiva(array $vigentes, DateTimeImmutable $ahora): ?Programacion
     {
-        $minutos = (int) $ahora->format('H') * 60 + (int) $ahora->format('i');
-
-        foreach ($this->progRepo->findVigentesParaPantalla($pantalla) as $prog) {
-            if (!$prog->aplicaHoy()) {
-                continue;
-            }
-
-            $inicio = (int) $prog->getHoraInicio()->format('H') * 60 + (int) $prog->getHoraInicio()->format('i');
-            $fin    = (int) $prog->getHoraFin()->format('H') * 60 + (int) $prog->getHoraFin()->format('i');
-            // Fin a las 00:00 = hasta la medianoche: así se guarda "Todo el día"
-            // (00:00 a 00:00, Programacion::esTodoElDia) y también vale "de 20:00 a 00:00".
-            if ($fin === 0) {
-                $fin = 24 * 60;
-            }
-
-            if ($minutos >= $inicio && $minutos < $fin) {
+        // Gana la primera que está en horario.
+        foreach ($vigentes as $prog) {
+            if ($this->horario->dentroDelHorario($prog, $ahora)) {
                 return $prog;
             }
         }

@@ -55,7 +55,7 @@ from spui.player import Player
 from spui.reloj import RELOJ
 from spui.resolucion import leer as leer_resolucion
 from spui.reproduccion import APAGADO, ESPERA, PLAYLIST, Reproduccion
-from spui.sync import SyncClient, intervalo_desde_sync
+from spui.sync import SyncClient, espera_hasta_cambio, intervalo_desde_sync
 from spui.telemetria import TelemetriaPublisher
 
 # Cuántos segundos esperar entre reintentos cuando estamos offline
@@ -325,7 +325,8 @@ def main() -> None:
                 sync_ok = True
                 ultimo_sync_ok = time.monotonic()
                 intervalo_sync = intervalo_desde_sync(sync_data, intervalo_sync)
-                espera = intervalo_sync
+                # Antes del intervalo si empieza o termina una regla de programación.
+                espera = espera_hasta_cambio(sync_data, intervalo_sync)
 
             except Exception as exc:
                 espera = _espera_tras_fallo(exc)

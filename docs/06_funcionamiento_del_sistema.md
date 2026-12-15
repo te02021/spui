@@ -125,7 +125,7 @@ El cliente Python corre como servicio (`systemd`) y levanta cuatro hilos:
 
 | Hilo | Cada cuánto | Qué hace |
 |---|---|---|
-| principal | El intervalo del reproductor (5 min por defecto, se configura en el CMS en minutos y llega en el sync como `proxima_sync_seg`), o al instante si llega un `sync_ahora` (al guardar algo en el CMS o con el botón **Sincronizar**) | Pide `/sync`, guarda en caché, descarga archivos, decide qué reproducir. El CMS registra la hora de cada sync (`reproductor.ultimo_sync`) |
+| principal | El intervalo del reproductor (5 min por defecto, se configura en el CMS en minutos y llega en el sync como `proxima_sync_seg`); **antes, si empieza o termina una regla de Programación** (`proximo_cambio_seg`, segundos hasta ese borde o hasta la medianoche, más 1 de margen: `HorarioProgramacionService::proximoCambio()`, desde el 15/12/2026); o al instante si llega un `sync_ahora` (al guardar algo en el CMS o con el botón **Sincronizar**) | Pide `/sync`, guarda en caché, descarga archivos, decide qué reproducir. El CMS registra la hora de cada sync (`reproductor.ultimo_sync`) |
 | heartbeat | 60 s | Avisa por HTTP que sigue vivo |
 | telemetría | 60 s (1 s en vivo) | Publica temperatura, uso de CPU, RAM y disco por MQTT. Con el comando `telemetria_vivo`, además temperatura, CPU y RAM cada 1 s en `spui/telemetria/vivo/{id}`, sin guardar |
 | MQTT listener | — | Escucha alertas y los comandos `sync_ahora` y `telemetria_vivo`; reacciona al instante. Publica además el estado de conexión (`online` al conectar, `offline` por LWT si se cae) |

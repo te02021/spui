@@ -113,7 +113,7 @@ Si se pierde, se usa **Regenerar clave** — eso invalida la anterior de inmedia
 
 - **Al instante**, cada vez que se guarda algo que afecta a sus pantallas (el CMS le avisa). Es lo normal.
 - **Con el botón Sincronizar** del listado, para pedirlo a mano. Queda bloqueado con el reproductor desconectado y, si se aprieta dos veces seguidas, pide esperar unos segundos (el CMS acepta hasta 2 syncs por minuto por reproductor).
-- **Cada cierto intervalo, por su cuenta**: el campo **Sincronizar cada** del formulario, en minutos enteros (1 o más, sin tope; 5 por defecto). Es el respaldo si el aviso instantáneo se pierde, y además fija cuánto puede tardar en arrancar una programación o un horario de energía, porque la Pi sólo sabe lo que va *ahora*. Al cambiarlo, la Pi lo toma en el momento.
+- **Cada cierto intervalo, por su cuenta**: el campo **Sincronizar cada** del formulario, en minutos enteros (1 o más, sin tope; 5 por defecto). Es el respaldo si el aviso instantáneo se pierde. **No atrasa los horarios:** desde el 15/12/2026 cada sincronización le dice a la Pi cuándo empieza o termina la próxima regla de Programación, y la Pi vuelve a preguntar justo a esa hora, aunque falten minutos para su intervalo. El horario de energía la Pi lo tiene de la semana entera y lo aplica sola. Al cambiar el intervalo, la Pi lo toma en el momento.
 
 En el listado, la columna **Última actividad** muestra el último heartbeat y el último sync (la hora exacta, al pasar el mouse); se marca en rojo si el sync lleva más del doble de su intervalo sin llegar. En **Ver** están el intervalo, el último sync y el próximo estimado.
 
@@ -359,6 +359,17 @@ Al crear una regla:
 - **Hasta** puede ser el mismo día que **Vigente desde** (una regla de un solo día), pero no anterior.
 
 Las reglas se pueden desactivar sin borrarlas, para pausarlas temporalmente.
+
+**Una regla empieza y termina a su hora** (desde el 15/12/2026), con unos segundos de diferencia, sin importar cada cuánto sincronice el reproductor. Antes entraba y salía con hasta un intervalo de atraso: con sincronización cada 5 minutos, una regla de 19:06 a 19:10 aparecía tarde y se iba a las 19:13. **Si el reproductor está sin conexión** a esa hora, sigue con lo que tenía y el cambio entra cuando vuelve.
+
+**La etiqueta de cada regla** dice si está en pantalla por horario, no sólo si está habilitada (desde el 15/12/2026; antes decía «Activa» aunque todavía no fuera su hora):
+- **En horario** (verde, con el punto que late): su horario incluye este momento. Si otra regla de más prioridad aplica a la misma pantalla, se muestra esa.
+- **Fuera de horario:** está activa y se va a mostrar en su horario.
+- **Desde el dd/mm:** está activa, pero su vigencia todavía no empezó.
+- **Vencida:** su vigencia ya terminó.
+- **Inactiva:** desactivada a mano.
+
+La etiqueta cambia sola a la hora justa, sin recargar la página. El filtro **Estado** del listado (Activas/Inactivas) sigue separando las habilitadas de las desactivadas.
 
 > Las alertas tienen prioridad absoluta sobre cualquier programación, sin importar el número.
 

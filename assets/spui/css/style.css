@@ -3365,23 +3365,25 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
    El alcance en dos fichas; con "Elegir pantallas", una ficha de ancho fijo por
    pantalla, una al lado de la otra, con desplazamiento horizontal cuando no entran.
    El input real (radio o casilla) va oculto (.spui-opcion-input) y la ficha es su
-   <label>. Reemplaza la lista estirada a todo el ancho. */
+   <label>. Reemplaza la lista estirada a todo el ancho. Todo va bajo
+   .spui-alerta-alcance: .spui-chips/.spui-chip son también los datos de las
+   tarjetas de los listados, y sin acotarlas se les cambiaba el estilo. */
 .spui-alerta-alcance { display: flex; flex-direction: column; gap: .85rem; }
 .spui-alerta-alcance > [hidden] { display: none; }
-.spui-chips { display: flex; flex-wrap: wrap; gap: .5rem; }
-.spui-chip {
+.spui-alerta-alcance .spui-chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+.spui-alerta-alcance .spui-chip {
     display: inline-flex; align-items: center; gap: .45rem; margin: 0; padding: .5rem 1.05rem;
     font-size: .9rem; font-weight: 600; color: #2b3a4a; background: #fff;
     border: 1px solid #cfd8e1; border-radius: 999px; cursor: pointer; user-select: none;
     transition: background-color .15s ease, border-color .15s ease, color .15s ease;
 }
-.spui-chip img { width: 1.05rem; height: 1.05rem; opacity: .7; }
-.spui-chip:hover { background: #f4f8fc; border-color: var(--unraf-azul, #446687); }
-.spui-opcion-input:checked + .spui-chip { color: #fff; background: var(--unraf-azul, #446687); border-color: var(--unraf-azul, #446687); }
-.spui-opcion-input:checked + .spui-chip img { filter: brightness(0) invert(1); opacity: 1; }
-.spui-opcion-input:focus-visible + .spui-chip,
+.spui-alerta-alcance .spui-chip img { width: 1.05rem; height: 1.05rem; opacity: .7; }
+.spui-alerta-alcance .spui-chip:hover { background: #f4f8fc; border-color: var(--unraf-azul, #446687); }
+.spui-alerta-alcance .spui-opcion-input:checked + .spui-chip { color: #fff; background: var(--unraf-azul, #446687); border-color: var(--unraf-azul, #446687); }
+.spui-alerta-alcance .spui-opcion-input:checked + .spui-chip img { filter: brightness(0) invert(1); opacity: 1; }
+.spui-alerta-alcance .spui-opcion-input:focus-visible + .spui-chip,
 .spui-opcion-input:focus-visible + .spui-chip-pantalla { outline: 3px solid rgba(51, 135, 239, .45); outline-offset: 2px; }
-.spui-chips.is-invalid .spui-chip { border-color: var(--unraf-error, #FF223D); }
+.spui-alerta-alcance .spui-chips.is-invalid .spui-chip { border-color: var(--unraf-error, #FF223D); }
 
 .spui-alerta-alcance .spui-alerta-destinos {
     display: flex; flex-direction: row; flex-wrap: nowrap; align-items: stretch; gap: .5rem; max-height: none; margin: 0;
@@ -3413,9 +3415,9 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
 .spui-opcion-input:checked + .spui-chip-pantalla::after { opacity: 1; }
 .spui-alerta-destinos.is-invalid .spui-chip-pantalla { border-color: var(--unraf-error, #FF223D); }
 @media (max-width: 575.98px) {
-    .spui-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .spui-chip { justify-content: center; gap: .35rem; padding-inline: .45rem; font-size: .85rem; }
-    .spui-chip img { width: .95rem; height: .95rem; }
+    .spui-alerta-alcance .spui-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .spui-alerta-alcance .spui-chip { justify-content: center; gap: .35rem; padding-inline: .45rem; font-size: .85rem; }
+    .spui-alerta-alcance .spui-chip img { width: .95rem; height: .95rem; }
     .spui-chip-pantalla { flex-basis: 11rem; width: 11rem; }
 }
 
@@ -3452,5 +3454,5 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
 /* El grupo con error no lleva el recuadro de los campos (.is-invalid genérico):
    alcanza con el borde rojo de cada ficha y el mensaje debajo. !important porque
    la regla genérica de arriba (.is-invalid) también lo lleva. */
-.spui-form .spui-chips.is-invalid,
+.spui-form .spui-alerta-alcance .spui-chips.is-invalid,
 .spui-form .spui-alerta-destinos.is-invalid { border-color: transparent !important; box-shadow: none !important; }

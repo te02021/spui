@@ -6,7 +6,7 @@
     <section class="spui-ver-seccion" aria-labelledby="spui-ver-detalles">
         <h5 class="spui-ver-titulo" id="spui-ver-detalles">Detalles</h5>
         <dl class="spui-ver-datos spui-ver-bloque">
-            <div><dt>Estado</dt><dd><span class="{{ prog.activo ? 'spui-badge-publicado' : 'spui-badge-archivado' }}">{{ prog.activo ? 'Activa' : 'Inactiva' }}</span></dd></div>
+            <div><dt>Estado</dt><dd>{{ include('@SPUI/programacion/_estado.html.twig', {prog: prog, estado: estado|default(prog.activo ? 'fuera_de_horario' : 'inactiva')}) }}</dd></div>
             <div><dt>Prioridad</dt><dd>{{ prog.prioridad }}</dd></div>
             <div class="spui-ver-dato-largo"><dt>Creada</dt><dd>{{ prog.creadoEn|date('d/m/Y H:i') }}</dd></div>
             <div class="spui-ver-dato-largo"><dt>Creada por</dt><dd>{{ creado_por_email|default('Usuario #' ~ prog.creadoPorId) }}</dd></div>
