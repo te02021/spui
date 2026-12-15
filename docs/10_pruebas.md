@@ -1,4 +1,4 @@
-# 10 — Protocolo y registro de pruebas (CP01–CP13)
+# 10 — Protocolo y registro de pruebas (CP01–CP13) y piloto
 
 Este documento manda sobre **cómo se ejecuta cada caso de prueba y dónde queda su resultado**. Cada caso tiene su criterio de aceptación, su procedimiento paso a paso, la evidencia que lo prueba (qué línea de log, qué pantalla del CMS) y una planilla de registro que se completa en cada corrida. Un caso cuenta como ejecutado cuando su planilla tiene las repeticiones indicadas y un veredicto, no antes.
 
@@ -22,7 +22,7 @@ Las pruebas de carga (CP11, CP12) las corre el simulador de `tools/simulador/` y
 | CP10 | Encendido y apagado programado | **Sí** | ✅ Monitor Philips: apagado, encendido y brillo real al 30 % (28/10/2026); falta el Smart TV |
 | CP11 | Carga con 50 simulados: error < 1 %, API < 500 ms (p95) | No | ✅ Cumple en la VM que ensaya el servidor: 0 %, p95 84 ms (04/12/2026). Antes, en desarrollo (13/10) |
 | CP12 | Alerta simultánea a 100 simulados, < 5 s | No | ✅ Cumple en la VM que ensaya el servidor: el último a 0,05 s (04/12/2026). Antes, en desarrollo (13 y 15/10) |
-| CP13 | Usabilidad SUS ≥ 70 | — (participantes) | Sin ejecutar |
+| CP13 | Usabilidad: evaluación heurística sin problemas de severidad 3 o 4 sin resolver | — (inspección, sin usuarios) | 🟡 Hecha el 15/12/2026: 1 de severidad 3 (H1), pendiente de corregir. `pruebas/2026-12-15_evaluacion_heuristica.md` |
 
 ### 1.1. Lo que falta y de qué depende
 
@@ -33,7 +33,7 @@ Todo lo que se podía probar con una Pi, el monitor Philips y la PC ya está hec
 | **CP02** — segmentación | Un **segundo reproductor real** (otra Pi con su pantalla), dado de alta en otra pantalla, y si se puede, en otra ubicación o edificio | Tres reglas de Programación con playlists distintas: una por pantalla, una por ubicación y una por edificio, más una global de menor prioridad. Cada Pi tiene que mostrar sólo lo suyo; se mira en el journal de cada una (`Sync OK … programacion=`) y en la pantalla. Detalle en §3, CP02 | Por cada regla: qué reproductor la recibió y cuál no. 1 vuelta por nivel de alcance |
 | **CP10 con Smart TV** — apagado por CEC y oscurecido por software | Un **TV con HDMI-CEC** (Anynet+, Bravia Sync, SimpLink…) activado en su menú | `cec-client -l` en la Pi tiene que listarlo. Misma regla energética que con el Philips (5 min, brillo 30 %): el TV tiene que apagarse en standby por CEC (no por corte de señal) y la imagen verse oscurecida por VLC, porque un TV no expone DDC/CI | Si apagó por CEC o cayó a corte de señal (lo dice el log), si volvió a la hora y cómo se vio el brillo |
 | **Complementaria QR** (RF10) | Un celular que llegue al servidor del código | Pasos de "Complementaria QR" (§3): 3 escaneos con contador en vivo, cambio de destino sin rehacer el código, vencido | Contador, destino abierto en cada paso y si el vencido redirige o no |
-| **CP13** — usabilidad SUS | **Participantes**: operadores reales o personas que podrían serlo (5 alcanza para detectar los problemas principales, 8–12 para un puntaje representativo) | Tarea guiada del §3, CP13, sin ayuda, y después el cuestionario SUS de 10 ítems | Puntaje SUS de cada uno, promedio y los comentarios o trabas que aparecieron |
+| **CP13** — corregir H1 | El OK de Mateo para la corrección propuesta | Corregir H1 (y, si se aprueban, H2 a H10) y volver a mirar las capturas de Alertas | La fila de H1 como resuelta en el informe de la evaluación |
 
 Lo que no es una prueba está en `README.md` §6, ordenado según el Informe.
 
@@ -385,9 +385,11 @@ Los corre el simulador (`tools/simulador/simulador.py carga` y `alerta`), y cada
 
 Análisis de las corridas en la VM, con la comparación con desarrollo: `pruebas/2026-12-04_analisis.md`. **No se repiten en la VM real** (decisión de Mateo, 15/12/2026): la VM local se armó igual a propósito. Que la real comparta la CPU con otras apps queda como limitación.
 
-### CP13 — Usabilidad (SUS ≥ 70)
+### CP13 — Usabilidad (evaluación heurística)
 
-Cuestionario SUS estándar (10 ítems, escala 1–5) a operadores del CMS después de una tarea guiada: crear un contenido, armar una playlist, programarla y activar y desactivar una alerta. Se define la muestra con el piloto.
+**Cambio del 15/12/2026:** el cuestionario SUS se reemplaza por una evaluación heurística (Nielsen, 1994). Con 1 o 2 operadores reales, un puntaje SUS no es representativo, y depende de que respondan una encuesta. Un evaluador recorre el panel contra los 10 principios de Nielsen y anota cada problema con su severidad, de 0 a 4. **Criterio:** ningún problema de severidad 3 o 4 sin resolver.
+
+**Resultado** (15/12/2026, sobre la VM de ensayo): 10 problemas, 1 de severidad 3 (H1: la alerta se crea inactiva y el aviso no lo dice), 2 de severidad 2 y 7 de severidad 1. Detalle, evidencia por principio y correcciones propuestas: `pruebas/2026-12-15_evaluacion_heuristica.md`.
 
 ---
 
@@ -778,3 +780,96 @@ En la repetición 3, el primer uso de la caché (+5,8 s) y la resincronización 
 - **Puerto MQTT de la Pi:** 8883 con TLS (`MQTT_TLS=true`), host `spui-broker.unraf.local`. La parte de la Pi de C2 ya está hecha; el 1883 se cerró en el broker el 28/10.
 - **CP09 (API):** no se pudo ejecutar. Los 15 pedidos dieron `000`, sin conexión. La Pi hacía ping al CMS, pero el puerto 80 no respondía ni pidiendo por IP. La causa estaba en el host: ESET manejaba el firewall e ignoraba las reglas de Windows (`docs/README.md` §3, hecho 18). Se desinstaló ESET el 21/10. **Repetir CP09.**
 - **Observación, no cuenta como corrida de CP05:** con el CMS inaccesible, el reproductor siguió funcionando con la caché del 10/10, sin caerse, y reintentó solo. Los reintentos salieron cada 33,0 s fijos: 30 s más ~3 s del chequeo de red. Es el código anterior al jitter: el servicio seguía con el PID del arranque (773) y no se había reiniciado después del deploy, aunque el código nuevo ya estaba en disco y sus tests pasaban (hecho 19). Desde el 21/10, `deploy.ps1` comprueba el reinicio y falla si no ocurrió, y el log de arranque muestra la versión desplegada. Al repetir CP05 hay que ver intervalos variables entre ~23 y ~43 s.
+
+---
+
+## 5. Piloto en la UNRaf (16 al 23/12/2026)
+
+**Qué demuestra** (OE3, reformulado el 15/12/2026): que el sistema opera en un entorno real del campus **sin que la pantalla pierda contenido** durante el período, con los incidentes registrados. No se mide un porcentaje de disponibilidad.
+
+### 5.1. Cómo está armado
+
+| Qué | Cómo |
+|---|---|
+| **Pantalla** | Un TV en la oficina de Mateo, en el campus. Modelo y si tiene HDMI-CEC: se anotan el día de la instalación |
+| **Reproductor** | `spui-pi-01` (Raspberry Pi 4), el del banco, con el endurecimiento aplicado (`09` §18) |
+| **Red** | Wi-Fi institucional `UNRaf`, cargada antes de llevar la Pi (`09` §6.3). Es provisoria, hasta que se defina la conexión de las pantallas |
+| **Servidor** | **La VM de ensayo** (`08` §4.1), igual a la de producción y con HTTPS, en la PC de trabajo de Mateo. La Pi llega por Tailscale. No se usa infraestructura de la UNRaf |
+| **Horario del servidor** | Prendido de lunes a viernes de 8 a 15, mientras la PC está encendida. **Fuera de ese horario la pantalla sigue con su caché:** es el funcionamiento sin conexión (OE2, CP05) en condiciones reales. El panel la ve desconectada y no llegan alertas nuevas; se registra como corte esperado, no como falla |
+| **Horario energético** | Lunes a viernes, encendida de 8:00 a 15:00; sábado y domingo, apagada. La Pi lo aplica aunque el servidor esté apagado, así el TV no queda prendido el fin de semana |
+
+### 5.2. Calendario
+
+| Fecha | Servidor | Qué pasa |
+|---|---|---|
+| Lun 15 (noche, en casa) | — | **Preparación** (§5.3) |
+| Mié 16 | 8–15 | **Instalación** en la oficina (§5.4). Empieza el registro |
+| Jue 17 | **Apagado todo el día** (paro) | La pantalla opera sólo con la caché |
+| Vie 18 | 8–15 | Operación normal. Antes de irse, comprobar que el TV se apague a las 15:00 |
+| Sáb 19 y dom 20 | Apagado | Pantalla apagada por horario |
+| Lun 21 y mar 22 | 8–15 | Operación normal |
+| Mié 23 | 8–15 | **Cierre** (§5.6) |
+
+### 5.3. Preparación (la noche del 15/12, con la Pi en casa)
+
+1. **Actualizaciones de la Pi** (`09` §18.3), por la red local y no por Tailscale, con el reinicio si lo pide. Anotarlas en la bitácora de `11`.
+2. **Cargar el Wi-Fi `UNRaf`** (`09` §6.3).
+3. **En el panel de la VM:**
+   - un edificio y una ubicación para la oficina, y mover la pantalla ahí;
+   - el horario energético de §5.1;
+   - el intervalo de sincronización del reproductor en **5 minutos** (hoy está en 1, de las pruebas);
+   - una playlist con contenido real: un cronograma, un video, una imagen y un QR, como respaldo de la pantalla.
+4. **Si da el tiempo:** la verificación del QR (§3, *Complementaria QR*).
+
+### 5.4. Instalación (miércoles 16)
+
+1. Conectar la Pi al TV y a la corriente. Sin teclado: tiene que conectarse sola al Wi-Fi.
+2. **En el panel, el reproductor pasa a Conectado** en uno o dos minutos. Si no:
+   - si la VM no está prendida, prenderla;
+   - si la Pi no tomó el Wi-Fi, conectarle un teclado y revisar con `nmcli device status`.
+3. **El checklist de `09` §13:** contenido a pantalla completa, alerta con sonido (activar y desactivar), telemetría en el panel.
+4. **Cómo apaga este TV:** una regla energética de prueba que apague a los 5 minutos, mirándolo.
+   - En el journal, `CEC instalado=…, responde=…` dice si el TV tiene HDMI-CEC.
+   - **Con CEC,** el TV pasa a standby y vuelve a encenderse solo: es **CP10 con TV**.
+   - **Sin CEC,** la Pi corta la señal, y hay que anotar si el TV se va solo a standby y a los cuántos minutos. Si queda encendido sin señal, el viernes se apaga con el control.
+   - Después de la prueba, volver al horario de §5.1.
+5. **Para el Anexo C:** ubicación, tipo de conexión, modelo del TV, fecha y hora de instalación, y una **foto** de la pantalla funcionando.
+
+### 5.5. Registro diario
+
+Un renglón por día, también los que no hubo servidor. Los datos salen de tres lados:
+- **Lo que se vio:** ¿la pantalla mostraba contenido? ¿Se apagó a la hora?
+- **El journal de la Pi**, que es persistente (`09` §6.1):
+  ```bash
+  sudo journalctl -u spui --since "2026-12-16 00:00" --until "2026-12-17 00:00" --no-pager \
+    | grep -E 'Sync OK|Usando caché|ENCENDER|APAGAR|Fuera de horario|ERROR|SPUI Client iniciado|certificate' | less
+  ```
+- **El panel de la VM:** conectado o desconectado, y la telemetría del día (temperatura, red).
+
+**Cuenta como incidente:**
+- la pantalla sin contenido, o en negro con el TV encendido, en horario de uso;
+- un reinicio del servicio que no se pidió;
+- la Pi sin red estando el servidor prendido;
+- el TV que no se apagó o no se encendió a la hora;
+- cualquier error en el journal.
+
+**El servidor apagado fuera de horario no es un incidente:** se anota en su columna.
+
+| Fecha | Servidor disponible | Pantalla con contenido en horario | Encendido y apagado a la hora | Incidentes | Observaciones |
+|---|---|---|---|---|---|
+| 16/12 | | | | | |
+| 17/12 | No (paro) | | | | |
+| 18/12 | | | | | |
+| 19–20/12 | No (fin de semana) | Apagada por horario | | | |
+| 21/12 | | | | | |
+| 22/12 | | | | | |
+| 23/12 | | | | | |
+
+### 5.6. Cierre (miércoles 23)
+
+- **Período:** de cuándo a cuándo, y cuántas horas estuvo disponible el servidor.
+- **Resultado de OE3:** si en algún momento la pantalla quedó sin contenido en horario de uso. Si pasó, con su causa.
+- **Incidentes:** cada uno con su causa y su solución.
+- **Funcionamiento sin conexión:** cuántas horas operó sin servidor (el paro, las tardes, el fin de semana) y si al volver se resincronizó sola.
+- **CP10 con TV,** si el TV tiene CEC.
+- Los datos pasan a `archivo/ESTADO_DESARROLLO.md` y `archivo/DATOS_PARA_INFORME.md` para la v11, y el Anexo C sale de §5.4.

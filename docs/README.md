@@ -14,7 +14,7 @@ La documentación del repo sostiene al **Informe del Proyecto Final** (se redact
 | `07_manual_uso_cms.md` | **Uso del panel, pantalla por pantalla.** Autoridad, verificado contra el código | Manual de uso (Tabla 3) |
 | `08_pendientes_vm.md` | **Servidor:** qué pide SPUI a la VM de la intranet y entorno de desarrollo | §9.3, §9.9 |
 | `09_instalacion_raspberry.md` | Instalación de la Pi desde cero | Anexo A |
-| `10_pruebas.md` y `pruebas/` | **Protocolo y registro de CP01 a CP13**, e informes medidos del simulador | §9.11, Anexo B |
+| `10_pruebas.md` y `pruebas/` | **Protocolo y registro de CP01 a CP13, y el piloto** (§5), con los informes del simulador y la evaluación heurística | §9.11, Anexo B |
 | `11_mantenimiento.md` | **Después de instalar:** actualizar SPUI en producción, certificado del broker, parches y cambio de las Pi, respaldo, diagnóstico, y la **bitácora** de intervenciones | §9.9 (actualizaciones manuales) |
 | `archivo/auditorias.md` | Historial de decisiones y causas de bugs (§3.1 a §3.6) | — |
 
@@ -169,9 +169,9 @@ Lo que falta para cerrar el Proyecto Final, con la sección del Informe que comp
 | CP10 con un TV con HDMI-CEC (cualquiera, no hace falta el del piloto) | §9.5, Tabla 7 | Un TV y alguien mirando la pantalla |
 | ~~Hardening de la Pi~~ **Hecho** el 04/12 (`09` §18). Falta corregir en el §9.9 que las actualizaciones son manuales | §9.9 | — |
 | Migración a la VM con HTTPS, y CP11 y CP12 ahí (`08_pendientes_vm.md` §3) | §9.3, §9.9, §9.11 | Fecha que define Mateo en el trabajo |
-| Piloto corto: espacios, instalación, operación y registro de incidentes. **Sin el 99 % de disponibilidad:** OE3 se reformula (15/12) para que la pantalla no pierda contenido durante el período, con los incidentes registrados | §8.3, §9.11 (c), Anexo C | Migración |
-| CP13, cuestionario SUS. **No necesita el piloto:** operadores reales usan el panel en la VM de ensayo | §9.11 (d), Anexo D | Participantes |
-| Medir el consumo con vatímetro: la Pi, ya, con la del banco; la pantalla, con la del piloto. Costos reales | §11.6, §12.3 | Un vatímetro; el piloto para la pantalla |
+| **Piloto en la UNRaf, del 16 al 23/12/2026** (`10_pruebas.md` §5): un TV en la oficina, por Wi-Fi, con la VM de ensayo como servidor de 8 a 15. OE3 sin el 99 %: que la pantalla no pierda contenido, con los incidentes registrados | §8.3, §9.11 (c), Anexo C | La preparación de la noche del 15/12 |
+| CP13: **evaluación heurística en lugar de SUS** (15/12, `pruebas/2026-12-15_evaluacion_heuristica.md`). Falta corregir H1, de severidad 3 | §9.11 (d), Anexo D | El OK de Mateo para la corrección |
+| ~~Medir el consumo con vatímetro~~ **No se mide** (15/12): los valores quedan como estimación citada, y se suma a las limitaciones. Los costos siguen como supuestos | §11.6, §12.3 | — |
 | Constancia escrita de la titularidad y licencia de la fuente Museo | §11.2 | Mateo |
 | Anexos A y B, a partir de `09` y `10` | §15 | Pruebas finales |
 | Análisis de resultados, conclusiones y resumen | §4, §13 | Todo lo anterior |
