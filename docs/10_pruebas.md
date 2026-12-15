@@ -32,7 +32,7 @@ Todo lo que se podía probar con una Pi, el monitor Philips y la PC ya está hec
 |---|---|---|---|
 | **CP02** — segmentación | Un **segundo reproductor real** (otra Pi con su pantalla), dado de alta en otra pantalla, y si se puede, en otra ubicación o edificio | Tres reglas de Programación con playlists distintas: una por pantalla, una por ubicación y una por edificio, más una global de menor prioridad. Cada Pi tiene que mostrar sólo lo suyo; se mira en el journal de cada una (`Sync OK … programacion=`) y en la pantalla. Detalle en §3, CP02 | Por cada regla: qué reproductor la recibió y cuál no. 1 vuelta por nivel de alcance |
 | **CP10 con Smart TV** — apagado por CEC y oscurecido por software | Un **TV con HDMI-CEC** (Anynet+, Bravia Sync, SimpLink…) activado en su menú | `cec-client -l` en la Pi tiene que listarlo. Misma regla energética que con el Philips (5 min, brillo 30 %): el TV tiene que apagarse en standby por CEC (no por corte de señal) y la imagen verse oscurecida por VLC, porque un TV no expone DDC/CI | Si apagó por CEC o cayó a corte de señal (lo dice el log), si volvió a la hora y cómo se vio el brillo |
-| **CP11 y CP12 en el servidor del piloto** | La **VM de la intranet**, cuando se instale SPUI ahí (`08_pendientes_vm.md` §3). Ya se corrieron el 04/12 en la VM local armada igual (§3, CP11 y CP12); en la real cambia que comparte la CPU con las otras apps | `tools/simulador/simulador.py carga` y `alerta` con `--ssh` y la URL y el broker del servidor, con las mismas cantidades | El informe que deja el simulador en `pruebas/`, comparado con el de la VM local |
+| **Complementaria QR** (RF10) | Un celular que llegue al servidor del código | Pasos de "Complementaria QR" (§3): 3 escaneos con contador en vivo, cambio de destino sin rehacer el código, vencido | Contador, destino abierto en cada paso y si el vencido redirige o no |
 | **CP13** — usabilidad SUS | **Participantes**: operadores reales o personas que podrían serlo (5 alcanza para detectar los problemas principales, 8–12 para un puntaje representativo) | Tarea guiada del §3, CP13, sin ayuda, y después el cuestionario SUS de 10 ítems | Puntaje SUS de cada uno, promedio y los comentarios o trabas que aparecieron |
 
 Lo que no es una prueba está en `README.md` §6, ordenado según el Informe.
@@ -337,6 +337,39 @@ timedatectl   # "System clock synchronized: yes"
 | 04/12/2026, **−2 días**, CMS en la VM con HTTPS | ✅ Pantalla encendida, cronograma del caché con fecha miércoles 2 | ❌ Esperado: `certificate is not yet valid` durante 5 min, la hora no se corrigió. Con NTP, `Sync OK` y `Hora confirmada` en menos de 1 min | La hora vieja sola ya corta el sync, aun con la red andando. Ver §4 |
 | 04/12/2026, **−2 horas**, ídem | ✅ `Usando caché de sync`, `ENCENDER pantalla`, sin errores de certificado | ✅ A los 0,3 s de volver la red: `El reloj de la Pi difiere 2 h 0 min de la hora del CMS: se usa la del CMS.` y `Sync OK` | El reloj del sistema siguió en 17:XX hasta NTP, como está previsto |
 
+### Complementaria QR — Conteo de escaneos y destino modificable (RF10)
+
+**Qué prueba:** lo que promete RF10 en la Tabla 4 del Informe:
+- cada escaneo se cuenta, y el contador del panel se actualiza en el momento;
+- el destino se cambia sin rehacer el código: el mismo código, ya impreso o en pantalla, lleva al destino nuevo;
+- un código vencido no redirige a ningún lado.
+
+**Necesita:** un celular y que ese celular llegue al servidor que figura en el código.
+- **Con el CMS en la PC de desarrollo:** el celular en la misma red y el 80 abierto con `config/servicios/abrir-firewall-desarrollo.ps1` (al terminar, `-Quitar`).
+- **Con el CMS en la VM de ensayo:** el celular con Tailscale.
+- **En producción:** cualquier celular con internet.
+
+**Preparación:** un contenido QR nuevo, con destino A (por ejemplo, la web de la UNRaf) y sin vencimiento, en la playlist de la Pi, para escanearlo **desde la pantalla**. Así se prueba también que la Pi lo dibuja legible. En el panel, el modal **Ver** de ese contenido queda abierto con el contador en 0.
+
+**Pasos:**
+1. Escanear 3 veces desde la pantalla, cerrando la página entre escaneo y escaneo.
+2. Editar el contenido: destino B (otra página cualquiera). Guardar, sin tocar la pantalla ni rehacer nada.
+3. Escanear 1 vez el mismo código.
+4. Editar: vencimiento en el pasado (o ayer). Guardar.
+5. Escanear 1 vez más.
+
+**Qué tiene que pasar:**
+
+| Paso | Esperado |
+|---|---|
+| 1 | Cada escaneo abre A, y el contador del modal sube 1, 2, 3 **sin recargar la página** |
+| 2–3 | El mismo código abre **B**. Contador en 4 |
+| 4–5 | Aparece la página de "no disponible" de la UNRaf, no A ni B, y el contador **no** sube |
+
+| Fecha | Escaneos contados en vivo (1) | Destino nuevo sin rehacer (2–3) | Vencido (4–5) | Observaciones |
+|---|---|---|---|---|
+| | | | | |
+
 ### CP11 y CP12 — Carga y alerta simultánea
 
 Los corre el simulador (`tools/simulador/simulador.py carga` y `alerta`), y cada corrida deja su informe en `pruebas/`.
@@ -350,7 +383,7 @@ Los corre el simulador (`tools/simulador/simulador.py carga` y `alerta`), y cada
 | **CP12, 04/12/2026, VM local, 100 × 10 rondas** | Último reproductor a 0,05 s, 1000 de 1000 ✅ | `pruebas/2026-12-04_1443_alerta.md` |
 | Ráfagas, 04/12/2026, VM local, 10 / 25 / 50 / 100 simultáneos | 0 errores; el último a 0,23 / 0,58 / 0,97 / 1,76 s | `pruebas/2026-12-04_14{46,48,51,53}_rafaga.md` |
 
-Análisis de las corridas en la VM, con la comparación con desarrollo: `pruebas/2026-12-04_analisis.md`. **Pendiente:** repetirlas en la VM real de la intranet cuando SPUI se instale ahí, porque comparte la CPU con las otras apps.
+Análisis de las corridas en la VM, con la comparación con desarrollo: `pruebas/2026-12-04_analisis.md`. **No se repiten en la VM real** (decisión de Mateo, 15/12/2026): la VM local se armó igual a propósito. Que la real comparta la CPU con otras apps queda como limitación.
 
 ### CP13 — Usabilidad (SUS ≥ 70)
 
