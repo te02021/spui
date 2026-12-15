@@ -192,6 +192,7 @@ Una fila por intervención, la más nueva arriba. Si algo falló, se anota igual
 
 | Fecha | Dónde | Qué se hizo | Quién | Resultado |
 |---|---|---|---|---|
+| 15/12/2026 | Pi del banco (`spui-pi-01`), por la red local | `deploy.ps1` (§3), versión `f5eb594`, para llevar el `endurecer.sh` nuevo antes de las actualizaciones (§4) | Mateo | ✅ Endurecimiento intacto, corre como `spui`, permisos de `spui.env` y `/opt/spui` correctos, `Sync OK` y MQTT `online` contra la VM de ensayo |
 | 15/12/2026 | VM de ensayo (`spui-vm`) | Código de `df0835d` a `55caa63` (§1.1): alertas con confirmación en un modal y pantallas en fichas | Mateo | ✅ Sin errores de permisos. Compilado, con los cambios en el JS y el CSS servidos; `spui-telemetria` reiniciado a las 17:14 |
 | 15/12/2026 | VM de ensayo (`spui-vm`) | Código de `1e633b0` a `df0835d` con un `git bundle` (§1.1), para el piloto | Mateo | ✅ Sin migraciones; caché limpia. `asset-map:compile` falló con `Permission denied`: la máscara de la ACL de los archivos del 04/12 recortaba la escritura de `www-data`. Se arregló con `setfacl` (§1.1), sin `chown`. Compilado y `spui-telemetria` reiniciado |
 | 15/12/2026 | Pi del banco (`spui-pi-01`), por Tailscale | Primer `deploy.ps1` sobre la Pi endurecida (§3), versión `7eb06de` | Mateo | ✅ Instaló como `spui`, `apt` sin salida pero sin cortar, PID nuevo, endurecimiento intacto, `Sync OK` y MQTT contra la VM de ensayo. Quedan 49 actualizaciones del sistema sin aplicar |
