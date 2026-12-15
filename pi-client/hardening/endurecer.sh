@@ -9,7 +9,7 @@
 #   sudo-clave          sudo le pide la contraseña al administrador                   [*]
 #   cortafuegos         sólo entra el SSH de gestión; sólo sale hacia el servidor      [*]
 #   ssh-llave           SSH sólo con llave, sin contraseña                             [*]
-#   actualizaciones     rutina manual: ver, aplicar y cerrar (abre la salida a los repositorios mientras dura)
+#   actualizaciones     rutina manual: ver, aplicar aparte (sigue si se corta el SSH) y avisar si hay que reiniciar
 #   estado              cómo está cada medida
 #   confirmar           cancela la vuelta atrás pendiente: el paso queda aplicado
 #   <paso>-deshacer     deshace un paso ya confirmado (servicios, usuario, sudo-clave, cortafuegos, ssh-llave)
@@ -45,6 +45,7 @@ FW_COPIA=/usr/local/sbin/spui-endurecer
 FW_UNIDAD=/etc/systemd/system/spui-cortafuegos.service
 FW_REFRESCO=/etc/systemd/system/spui-cortafuegos-servidor
 REGISTRO_ACT=/var/log/spui-actualizaciones.log
+DETALLE_ACT=/var/log/spui-actualizaciones-detalle.log
 SERVICIOS_SOBRAN="bluetooth.service hciuart.service avahi-daemon.socket avahi-daemon.service ModemManager.service triggerhappy.socket triggerhappy.service"
 
 error() { echo "ERROR: $*" >&2; exit 1; }
@@ -545,48 +546,151 @@ ventana_cerrar() {
     done
 }
 
+# Cierre automático de la ventana: red de seguridad por si nadie la cierra.
+programar_cierre_ventana() {
+    systemctl stop spui-ventana-actualizaciones.timer 2>/dev/null || true
+    systemd-run --quiet --collect --unit=spui-ventana-actualizaciones --on-active="$1min" \
+        /bin/bash "$FW_COPIA" ventana-cerrar 2>/dev/null \
+        || aviso "no se pudo programar el cierre automático: se cierra al terminar"
+}
+
+version_paquete() { dpkg-query -W -f='${Version}' "$1" 2>/dev/null || true; }
+
+# Kernel instalado más nuevo que el que está corriendo, del mismo tipo
+# (rpi-v8 en la Pi 4, rpi-2712 en la Pi 5). No se usa /var/run/reboot-required:
+# en Raspberry Pi OS el paquete del kernel no siempre lo crea.
+kernel_nuevo() {
+    local corre sabor nuevo
+    corre=$(uname -r)
+    sabor=${corre##*+rpt-}
+    [ "$sabor" != "$corre" ] || return 0
+    nuevo=$(ls -1 /lib/modules 2>/dev/null | grep -E -- "-${sabor}\$" | sort -V | tail -1 || true)
+    if [ -n "$nuevo" ] && [ "$nuevo" != "$corre" ]; then echo "$nuevo"; fi
+}
+
+# Motivos para reiniciar; vacío si no hace falta. $1 y $2: versiones de
+# raspi-firmware y rpi-eeprom antes de actualizar.
+motivos_reinicio() {
+    local m="" k
+    k=$(kernel_nuevo)
+    [ -z "$k" ] || m="kernel $(uname -r) → $k"
+    [ "$(version_paquete raspi-firmware)" = "$1" ] || m="${m:+$m; }firmware"
+    [ "$(version_paquete rpi-eeprom)" = "$2" ] || m="${m:+$m; }programa de arranque (rpi-eeprom, se graba al reiniciar)"
+    [ ! -f /var/run/reboot-required ] || [ -n "$m" ] || m="lo pide el sistema"
+    echo "$m"
+}
+
 actualizaciones() {
     requiere_root actualizaciones
     administrador > /dev/null
+    local propio
+    propio=$(readlink -f "$0")
+    if systemctl is-active --quiet spui-actualizar; then
+        error "ya hay una actualización corriendo. Para seguirla: sudo tail -f $DETALLE_ACT"
+    fi
+    # La copia que usan los servicios del cortafuegos, al día con esta versión.
+    if [ -f "$FW_COPIA" ] && ! cmp -s "$propio" "$FW_COPIA"; then
+        install -m 755 "$propio" "$FW_COPIA"
+    fi
     FW_VENTANA=no
     if nft list table inet "$FW_TABLA" > /dev/null 2>&1; then
         FW_VENTANA=si
         titulo "Abriendo la salida a los repositorios (se cierra sola en 30 minutos)"
         nft insert rule inet "$FW_TABLA" salida tcp dport { 80, 443 } accept comment \"ventana-actualizaciones\"
-        systemd-run --quiet --collect --unit=spui-ventana-actualizaciones --on-active=30min \
-            /bin/bash "$FW_COPIA" ventana-cerrar 2>/dev/null || true
+        programar_cierre_ventana 30
     fi
     trap '[ "$FW_VENTANA" = si ] && ventana_cerrar && systemctl stop spui-ventana-actualizaciones.timer 2>/dev/null; true' EXIT
 
     titulo "Buscando actualizaciones"
     apt-get update -qq
-    local lista seguridad
+    local lista seguridad total
     lista=$(apt list --upgradable 2>/dev/null | tail -n +2)
     if [ -z "$lista" ]; then
         echo "No hay actualizaciones."
         echo "$(date '+%d/%m/%Y %H:%M') revisado: sin actualizaciones" >> "$REGISTRO_ACT"
         return 0
     fi
+    total=$(echo "$lista" | wc -l)
     seguridad=$(echo "$lista" | grep -c -- '-security' || true)
     echo "$lista"
     echo
-    echo "$(echo "$lista" | wc -l) para actualizar, $seguridad de seguridad."
+    echo "$total para actualizar, $seguridad de seguridad."
     echo "Conviene hacerlo fuera del horario de uso: el reproductor puede cortarse unos segundos si se actualiza VLC o X."
     if ! preguntar_si "¿Aplicarlas ahora?"; then
-        echo "$(date '+%d/%m/%Y %H:%M') revisado: $(echo "$lista" | wc -l) pendientes ($seguridad de seguridad), no se aplicaron" >> "$REGISTRO_ACT"
+        echo "$(date '+%d/%m/%Y %H:%M') revisado: $total pendientes ($seguridad de seguridad), no se aplicaron" >> "$REGISTRO_ACT"
         return 0
     fi
-    DEBIAN_FRONTEND=noninteractive apt-get full-upgrade -y
-    echo "$(date '+%d/%m/%Y %H:%M') aplicadas: $(echo "$lista" | wc -l) ($seguridad de seguridad)" >> "$REGISTRO_ACT"
+
+    # Se aplican en un servicio aparte, no en esta sesión: si la conexión SSH se
+    # corta (pasa al actualizar tailscale, si se entró por Tailscale), apt no
+    # muere a mitad de camino y deja el sistema a medio actualizar.
+    : > "$DETALLE_ACT"
+    systemd-run --quiet --collect --unit=spui-actualizar \
+        -p StandardOutput=append:"$DETALLE_ACT" -p StandardError=append:"$DETALLE_ACT" \
+        /bin/bash "$propio" actualizaciones-aplicar "$total" "$seguridad" \
+        || error "no se pudo lanzar la actualización: no se aplicó nada"
+    # Desde acá la ventana es del servicio: la cierra él al terminar, aunque esta
+    # sesión se corte. El cierre automático se estira por si la descarga es lenta.
+    if [ "$FW_VENTANA" = si ]; then
+        FW_VENTANA=no
+        programar_cierre_ventana 120
+    fi
+    titulo "Aplicando (corre aparte: si se corta la conexión, sigue sola)"
+    echo "Para volver a verla desde otra sesión: sudo tail -f $DETALLE_ACT"
+    echo
+    tail -n +1 -f "$DETALLE_ACT" &
+    local cola=$!
+    while systemctl is-active --quiet spui-actualizar; do sleep 2; done
+    sleep 1
+    kill "$cola" 2>/dev/null || true
+    wait "$cola" 2>/dev/null || true
+}
+
+# Lo que corre aparte (lo lanza actualizaciones). No usarlo a mano.
+actualizaciones_aplicar() {
+    requiere_root actualizaciones-aplicar
+    local total=${1:-?} seguridad=${2:-?} fw ee resultado motivos linea
+    fw=$(version_paquete raspi-firmware)
+    ee=$(version_paquete rpi-eeprom)
+    echo "Inicio: $(date '+%d/%m/%Y %H:%M:%S')"
+    # Sin preguntas: si un paquete trae una configuración nueva para un archivo
+    # que se cambió a mano, se conserva la de la Pi.
+    if DEBIAN_FRONTEND=noninteractive apt-get full-upgrade -y \
+        -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold; then
+        resultado=ok
+    else
+        resultado=error
+    fi
+    ventana_cerrar
+    systemctl stop spui-ventana-actualizaciones.timer 2>/dev/null || true
+
     titulo "Después de actualizar"
-    systemctl restart spui
+    systemctl restart spui || true
     sleep 15
-    echo "Reproductor: $(systemctl is-active spui)"
+    echo "Reproductor: $(systemctl is-active spui || true)"
     journalctl -u spui -o cat --no-pager --since '-20 sec' | grep -E 'Sync OK|VLC listo|ERROR' | tail -3 || true
-    if [ -f /var/run/reboot-required ]; then
-        echo "Hace falta reiniciar (kernel o firmware). Cuando no moleste: sudo reboot"
+    motivos=$(motivos_reinicio "$fw" "$ee")
+
+    if [ "$resultado" = ok ]; then
+        linea="aplicadas: $total ($seguridad de seguridad)"
+    else
+        linea="FALLÓ la aplicación de $total ($seguridad de seguridad); detalle en $DETALLE_ACT"
+    fi
+    [ -z "$motivos" ] || linea="$linea; falta reiniciar: $motivos"
+    echo "$(date '+%d/%m/%Y %H:%M') $linea" >> "$REGISTRO_ACT"
+
+    echo
+    if [ "$resultado" != ok ]; then
+        echo "RESULTADO: falló apt. Revisar arriba; suele resolverse con: sudo dpkg --configure -a && sudo apt-get -f install"
+    else
+        echo "RESULTADO: aplicadas."
+    fi
+    if [ -n "$motivos" ]; then
+        echo "HACE FALTA REINICIAR ($motivos). Cuando no moleste: sudo reboot"
+        echo "No cortar la corriente durante ese reinicio."
     fi
     echo "Revisar el checklist de docs/09 §13 (pantalla, sync, alerta)."
+    [ "$resultado" = ok ]
 }
 
 # ─── Estado ─────────────────────────────────────────────────────────────────
@@ -606,6 +710,10 @@ estado() {
     printf '%-18s %s\n' "cortafuegos" "$(nft list table inet "$FW_TABLA" > /dev/null 2>&1 && echo "activo ✔, servidor: $(nft list set inet "$FW_TABLA" servidor4 2>/dev/null | grep -oE '[0-9.]+(, [0-9.]+)*' | tail -1)" || echo "no")"
     printf '%-18s %s\n' "ssh-llave" "$(sshd -T 2>/dev/null | awk '/^passwordauthentication/{print ($2=="no") ? "sólo llave ✔" : "acepta contraseña"}')"
     printf '%-18s %s\n' "actualizaciones" "$( [ -f "$REGISTRO_ACT" ] && tail -1 "$REGISTRO_ACT" || echo "nunca revisadas con esta rutina")"
+    local k
+    k=$(kernel_nuevo)
+    [ -z "$k" ] || printf '%-18s %s\n' "reinicio" "PENDIENTE: corre el kernel $(uname -r) y está instalado $k (sudo reboot)"
+    systemctl is-active --quiet spui-actualizar && echo "EN CURSO: una actualización (sudo tail -f $DETALLE_ACT)" || true
     pendiente && echo "PENDIENTE: un paso espera confirmación (sudo bash $0 confirmar)" || true
 }
 
@@ -626,6 +734,7 @@ case "${1:-}" in
     ssh-llave)             ssh_llave ;;
     ssh-llave-deshacer)    ssh_llave_deshacer ;;
     actualizaciones)       actualizaciones ;;
+    actualizaciones-aplicar) shift; actualizaciones_aplicar "$@" ;;
     estado)                estado ;;
     confirmar)             confirmar ;;
     *) sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;

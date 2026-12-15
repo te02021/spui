@@ -1118,11 +1118,19 @@ sudo bash /opt/spui/hardening/endurecer.sh actualizaciones
 ```
 
 **Qué hace, en orden:**
-1. Abre la salida a los repositorios. Con el cortafuegos la Pi no puede salir a internet; esa salida se cierra sola a los 30 minutos y al terminar.
+1. Abre la salida a los repositorios. Con el cortafuegos la Pi no puede salir a internet. Si nadie la cierra, esa salida se cierra sola a los 30 minutos.
 2. Muestra qué hay para actualizar y cuántas son de seguridad.
-3. Si confirmás, las aplica y reinicia el reproductor.
-4. Avisa si hace falta reiniciar la Pi.
-5. Deja cada revisión anotada en `/var/log/spui-actualizaciones.log`.
+3. Si confirmás, las aplica **en un servicio aparte** (`spui-actualizar`) y te va mostrando el avance.
+   - **Si se corta la conexión SSH, sigue sola.** Pasa al actualizar `tailscale` si entraste por Tailscale. Sin esto, `apt` moriría a mitad de camino.
+   - Para volver a verla desde otra sesión: `sudo tail -f /var/log/spui-actualizaciones-detalle.log`.
+   - Mientras corre, la salida a internet queda abierta hasta 2 horas, por si la descarga es lenta. Al terminar la cierra el mismo servicio.
+4. Reinicia el reproductor y muestra sus últimas líneas.
+5. **Avisa si hace falta reiniciar la Pi:** si se instaló un kernel más nuevo que el que corre, o si cambió el firmware o el programa de arranque (`rpi-eeprom`, que se graba en ese reinicio). **Durante ese reinicio no hay que cortar la corriente.** Mientras falte, `estado` lo muestra en la línea `reinicio`.
+6. Deja cada revisión anotada en `/var/log/spui-actualizaciones.log`, con el reinicio pendiente si lo hay. El detalle completo de la última corrida queda en `/var/log/spui-actualizaciones-detalle.log`.
+
+Si `apt` falla, el resultado lo dice y sugiere `sudo dpkg --configure -a && sudo apt-get -f install`.
+
+**La primera vez, mejor por la red local que por Tailscale**, y con la pantalla a la vista para verla volver después del reinicio. Si se entró por Tailscale y se corta, se vuelve a entrar y se mira el detalle.
 
 Después, el checklist de §13. **Con varias Pi, actualizar primero una**, mirarla un día, y después el resto.
 

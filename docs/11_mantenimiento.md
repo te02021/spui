@@ -100,7 +100,9 @@ Las actualizaciones **no son automáticas** (decisión de Mateo, diciembre 2026)
 sudo bash /opt/spui/hardening/endurecer.sh actualizaciones
 ```
 
-Anotar en la bitácora cada Pi y qué se actualizó (el detalle queda en `/var/log/spui-actualizaciones.log` de la Pi).
+La actualización corre aparte y sigue aunque se corte el SSH. Si al final dice **HACE FALTA REINICIAR**, se reinicia (`sudo reboot`) cuando no moleste, sin cortar la corriente durante el reinicio. Después, `sudo spui-endurecer estado` ya no tiene que mostrar la línea `reinicio`.
+
+Anotar en la bitácora cada Pi, cuántas se aplicaron y si se reinició. El resumen queda en `/var/log/spui-actualizaciones.log` de la Pi, y el detalle de la última corrida en `/var/log/spui-actualizaciones-detalle.log`.
 
 ## 5. Sumar o reemplazar una Pi
 
