@@ -117,7 +117,9 @@ textarea.is-invalid,
     display: inline-block;
     font-weight: 600;
 }
-.spui-badge-borrador {
+/* Gris: también un día de Energía "Apagada todo el día" (15/12/2026). */
+.spui-badge-borrador,
+.spui-badge-apagada {
     background-color: #6c757d;
     color: #fff;
     font-size: .75rem;

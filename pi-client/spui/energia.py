@@ -468,7 +468,9 @@ class GestorEnergia:
         apagado   = self._parse_hora(regla.get('hora_apagado'), time(23, 59))
 
         # El CMS valida apagado > encendido, así que no hay rangos que crucen
-        # la medianoche; aun así se contempla por robustez.
+        # la medianoche; aun así se contempla por robustez. La excepción es
+        # "Apagada todo el día" (15/12/2026), que llega como 00:00 a 00:00: con
+        # encendido == apagado el rango está vacío y queda apagada todo el día.
         if encendido <= apagado:
             return encendido <= ahora < apagado
         return ahora >= encendido or ahora < apagado

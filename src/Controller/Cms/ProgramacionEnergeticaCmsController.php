@@ -137,7 +137,9 @@ class ProgramacionEnergeticaCmsController extends AbstractController
         // Error de campo, no flash: va debajo de "Apagado" (ver
         // feedback de Mateo: los errores de valores van en el campo). El mismo
         // mensaje lo adelanta validacion-vivo.js mientras se escribe.
+        // "Apagada todo el día" guarda 00:00 a 00:00 a propósito: ahí no aplica.
         if ($form->isSubmitted() && $form->isValid()
+            && $form->get('estado')->getData() !== ProgramacionEnergeticaType::ESTADO_APAGADA
             && $regla->getHoraApagado() <= $regla->getHoraEncendido()) {
             $form->get('horaApagado')->addError(new FormError(self::MSG_APAGADO_POSTERIOR));
         }
@@ -154,7 +156,9 @@ class ProgramacionEnergeticaCmsController extends AbstractController
             $this->em()->flush();
             $this->comandoPublisher->pedirSyncAhora($reproductores, 'programacion_energetica');
 
-            $msg = 'Horario de ' . self::DIAS[$dia] . ' guardado.';
+            $msg = $regla->estaApagadaTodoElDia()
+                ? self::DIAS[$dia] . ': la pantalla queda apagada todo el día.'
+                : 'Horario de ' . self::DIAS[$dia] . ' guardado.';
             if ($request->isXmlHttpRequest()) {
                 return $this->json(['success' => true, 'message' => $msg]);
             }

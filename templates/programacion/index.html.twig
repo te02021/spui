@@ -101,7 +101,7 @@
                             data-spui-variant="{{ prog.activo ? 'desactivar' : 'activar' }}"
                             data-spui-confirm-label="{{ prog.activo ? 'Desactivar' : 'Activar' }}"
                             {% if motivo %}{{ bloqueo.attrs(motivo) }}{% else %}title="{{ prog.activo ? 'Desactivar' : 'Activar' }}"{% endif %}>
-                        <img src="{{ asset(prog.activo ? 'unraf-ui/icons/pause.svg' : 'unraf-ui/icons/play.svg') }}"
+                        <img src="{{ asset(prog.activo ? 'unraf-ui/icons/hand-palm.svg' : 'unraf-ui/icons/lightning.svg') }}"
                              class="spui-action-icon" alt="">
                         {{ prog.activo ? 'Desactivar' : 'Activar' }}
                     </button>

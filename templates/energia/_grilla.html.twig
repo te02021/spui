@@ -15,7 +15,7 @@
 <div data-spui-confirm-host></div>
 
 <p class="text-muted small mb-3">
-    Encendido, apagado y brillo por día. Los días sin horario dejan la pantalla siempre encendida.
+    Encendido, apagado y brillo por día. Un día se puede dejar apagado entero; los días sin horario dejan la pantalla siempre encendida.
 </p>
 
 <div class="unraf-table-responsive">
@@ -35,7 +35,11 @@
                 <tr>
                     <td class="p-3" data-label="Día"><strong>{{ nombre }}</strong></td>
 
-                    {% if regla %}
+                    {% if regla and regla.estaApagadaTodoElDia %}
+                        <td class="p-3" colspan="3" data-label="Horario">
+                            <span class="spui-badge-apagada">Apagada todo el día</span>
+                        </td>
+                    {% elseif regla %}
                         <td class="p-3" data-label="Encendido">{{ regla.horaEncendido|date('H:i') }}</td>
                         <td class="p-3" data-label="Apagado">{{ regla.horaApagado|date('H:i') }}</td>
                         <td class="p-3" data-label="Brillo">

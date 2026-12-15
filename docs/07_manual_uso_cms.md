@@ -366,11 +366,11 @@ Las reglas se pueden desactivar sin borrarlas, para pausarlas temporalmente.
 
 Se abre con el botón **Energía** del listado de pantallas, en una ventana emergente — no tiene pantalla propia. Es una grilla de los siete días. Mientras el reproductor de esa pantalla esté desconectado, el botón queda deshabilitado (ver 6).
 
-Para cada día se configura:
-- **Hora de encendido** y **hora de apagado** (el apagado tiene que ser posterior)
-- **Nivel de brillo** (0–100 %)
+Para cada día se elige **Ese día** (desde el 15/12/2026):
+- **Encendida en un horario:** **hora de encendido** y **hora de apagado** (el apagado tiene que ser posterior), y **nivel de brillo** (0–100 %).
+- **Apagada todo el día:** la pantalla no se enciende en todo el día, por ejemplo el fin de semana. No pide horas ni brillo. La grilla lo muestra como «Apagada todo el día». Una alerta la enciende igual.
 
-**Un día sin horario deja la pantalla siempre encendida.**
+**Un día sin horario deja la pantalla siempre encendida.** Para que quede apagada hay que elegir «Apagada todo el día».
 
 El botón **Copiar a L-V** replica el horario de ese día al resto de los días hábiles, que es el caso más común: mismo horario de lunes a viernes y algo distinto el fin de semana.
 

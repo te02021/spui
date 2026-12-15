@@ -26,7 +26,11 @@
                     {% for energia in pantalla.programacionesEnergeticas %}
                         <li>
                             <span>{{ ['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'][energia.diaSemana - 1] ?? 'Día ' ~ energia.diaSemana }}</span>
-                            <small>{{ energia.horaEncendido ? energia.horaEncendido|date('H:i') : '—' }} a {{ energia.horaApagado ? energia.horaApagado|date('H:i') : '—' }}</small>
+                            {% if energia.estaApagadaTodoElDia %}
+                                <small>Apagada todo el día</small>
+                            {% else %}
+                                <small>{{ energia.horaEncendido ? energia.horaEncendido|date('H:i') : '—' }} a {{ energia.horaApagado ? energia.horaApagado|date('H:i') : '—' }}</small>
+                            {% endif %}
                         </li>
                     {% endfor %}
                 </ul>

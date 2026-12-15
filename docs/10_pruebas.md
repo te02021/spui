@@ -829,7 +829,7 @@ En la repetición 3, el primer uso de la caché (+5,8 s) y la resincronización 
 4. **Cargar el Wi-Fi `UNRaf`** (`09` §6.3).
 5. **En el panel de la VM:**
    - un edificio y una ubicación para la oficina, y mover la pantalla ahí;
-   - el horario energético de §5.1: de lunes a viernes, encendido 08:00 y apagado 15:00. **Sábado y domingo, encendido 00:00, apagado 00:01 y brillo 0.** Energía no tiene una opción para un día apagado entero: un día sin horario queda siempre encendido, y el apagado tiene que ser posterior al encendido. Con ese minuto queda apagada el resto del día. Pendiente: la opción en el CMS (`archivo/ESTADO_DESARROLLO.md` §10);
+   - el horario energético de §5.1: de lunes a viernes, encendido 08:00 y apagado 15:00. **Sábado y domingo, «Apagada todo el día»** (opción agregada el 15/12/2026; un día sin horario queda siempre encendido). Antes de tenerla se usó 00:00 a 00:01 con brillo 0;
    - el intervalo de sincronización del reproductor en **5 minutos** (hoy está en 1, de las pruebas);
    - una playlist con contenido real: un cronograma, un video, una imagen y un QR, como respaldo de la pantalla.
 6. **Si da el tiempo:** la verificación del QR (§3, *Complementaria QR*).

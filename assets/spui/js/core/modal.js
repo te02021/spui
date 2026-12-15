@@ -1008,7 +1008,7 @@
                 if (b.querySelector('img')) return;
                 var texto = b.textContent.trim();
                 var src = b.getAttribute('data-spui-icono')
-                    || (texto === 'Guardar' || texto === 'Listo' ? iconos.check : null)
+                    || (texto === 'Guardar' || texto === 'Solo guardar' || texto === 'Listo' ? iconos.check : null)
                     || (texto === 'Cancelar' ? iconos.x : null);
                 if (!src) return;
                 var img = document.createElement('img');
