@@ -28,6 +28,7 @@ SPUI va a la VM donde ya corren las apps de la intranet. **La fecha todavía no 
 | Módulos de Apache para el WebSocket del navegador | Hay `proxy`, `proxy_fcgi`, `rewrite`, `headers` y `ssl`; **faltan `proxy_http` y `proxy_wstunnel`** | ❌ Hacen falta para la ruta `/spui-mqtt` (§3, paso 4) |
 | Procesos de PHP-FPM | `pm = dynamic`, `pm.max_children = 32`, 1–3 de reserva | ✅ Medido en la VM local con el mismo valor (04/12, `docs/pruebas/2026-12-04_analisis.md`): en la ráfaga de 100, PHP no pasó de 346 MB y la VM de 27,7 % de RAM. Los 5,7 GB de antes eran de la PC en modo `dev`. 32 alcanza y no hay que tocarlo |
 | Cortafuegos (ufw) | Abiertos 22, 80 y 443 a todos; 3306 sólo al equipo de respaldo | ❌ Falta abrir el 8883 a las Pi |
+| Quién compila los assets | Sin relevar. `public/assets` es de toda la intranet | ❓ **Consultar antes del primer despliegue:** qué usuario corre `asset-map:compile` y cómo están los permisos de `public/assets` (dueño y ACL). En la VM de ensayo, compilar con un usuario distinto del que escribe después dejó archivos sin escritura (`11_mantenimiento.md` §1.1, 15/12/2026) |
 | Mosquitto 2.x con Dynamic Security | Inactivo o sin instalar; sin 1883, 8883 ni 9001 | ❌ Hay que instalarlo |
 | Daemon `spui:mqtt:subscribe` como servicio | No está | ❌ `config/servicios/instalar-servicio.sh` |
 

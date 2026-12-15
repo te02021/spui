@@ -78,6 +78,15 @@ sudo systemctl restart spui-telemetria
 
 - **Si `git status` no sale vacío,** alguien tocó archivos en la VM: mirar qué es antes de seguir y no pisarlo.
 - **Si `merge --ff-only` se niega,** la VM tiene commits que la PC no tiene. No forzar: revisar con `git log --oneline -5` en los dos lados.
+- **Si `asset-map:compile` dice `Permission denied` en `public/assets/...`** (pasó el 15/12/2026):
+  - **No cambiar el dueño con `chown`.** `public/` y `var/cache/` son de `mateo` a propósito y le dan escritura a `www-data` con ACL (el `+` de `ls -l`). Un `chown` desarma ese diseño.
+  - **Diagnóstico:** `getfacl` sobre el archivo que nombra el error. Si dice `user:www-data:rwx  #effective:r-x` con `mask::r-x`, la máscara de la ACL le recorta la escritura. Pasa en archivos que se crearon compilando como `mateo`: el archivo nace sin escritura para el grupo, y en un archivo con ACL la máscara toma ese valor.
+  - **Arreglo:** volver a aplicar las mismas entradas, lo que recalcula la máscara, y repetir la compilación:
+    ```bash
+    sudo setfacl -R -m u:www-data:rwX -m u:mateo:rwX public/assets
+    getfacl <archivo_del_error> | grep -E 'mask|www-data'   # mask::rwx, sin "effective"
+    ```
+  - **Para que no vuelva:** compilar siempre como `www-data`, como en los pasos de arriba.
 - **Comprobar:** igual que en §1, con `https://<nombre_vm>.<tailnet>.ts.net/Intranet/public/...` en lugar del dominio de la intranet. Entrar al panel con Ctrl+F5, para que el navegador no use el JS y el CSS viejos.
 
 **Vuelta atrás:** `git checkout <commit_anotado>` en `apps/spui` y repetir los pasos de la VM.
@@ -183,6 +192,7 @@ Una fila por intervención, la más nueva arriba. Si algo falló, se anota igual
 
 | Fecha | Dónde | Qué se hizo | Quién | Resultado |
 |---|---|---|---|---|
+| 15/12/2026 | VM de ensayo (`spui-vm`) | Código de `1e633b0` a `df0835d` con un `git bundle` (§1.1), para el piloto | Mateo | ✅ Sin migraciones; caché limpia. `asset-map:compile` falló con `Permission denied`: la máscara de la ACL de los archivos del 04/12 recortaba la escritura de `www-data`. Se arregló con `setfacl` (§1.1), sin `chown`. Compilado y `spui-telemetria` reiniciado |
 | 15/12/2026 | Pi del banco (`spui-pi-01`), por Tailscale | Primer `deploy.ps1` sobre la Pi endurecida (§3), versión `7eb06de` | Mateo | ✅ Instaló como `spui`, `apt` sin salida pero sin cortar, PID nuevo, endurecimiento intacto, `Sync OK` y MQTT contra la VM de ensayo. Quedan 49 actualizaciones del sistema sin aplicar |
 | 15/12/2026 | VM de producción | Relevado sin cambios: certbot con su timer, carpeta de acciones post-renovación vacía, S3 responde `200` | Mateo | ✅ `08` §1 y §2 |
 | 15/12/2026 | Documentación | Se crea esta guía | Mateo | — |
