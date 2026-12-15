@@ -823,14 +823,17 @@ En la repetición 3, el primer uso de la caché (+5,8 s) y la resincronización 
 
 ### 5.3. Preparación (la noche del 15/12, con la Pi en casa)
 
-1. **Actualizaciones de la Pi** (`09` §18.3), por la red local y no por Tailscale, con el reinicio si lo pide. Anotarlas en la bitácora de `11`.
-2. **Cargar el Wi-Fi `UNRaf`** (`09` §6.3).
-3. **En el panel de la VM:**
+1. **El código nuevo en la VM** (`11` §1.1, con un `git bundle`). Trae las correcciones de la evaluación heurística: «Guardar y activar» en las alertas, «Todo el día» en Programación, y el resto.
+2. **El código nuevo en la Pi** con `deploy.ps1` (`11` §3). Hace falta **antes** del paso 3: lleva el `endurecer.sh` que corre las actualizaciones separadas de la sesión SSH y avisa si hace falta reiniciar.
+3. **Actualizaciones de la Pi** (`09` §18.3), por la red local y no por Tailscale, con el reinicio si lo pide. Anotarlas en la bitácora de `11`.
+4. **Cargar el Wi-Fi `UNRaf`** (`09` §6.3).
+5. **En el panel de la VM:**
    - un edificio y una ubicación para la oficina, y mover la pantalla ahí;
    - el horario energético de §5.1;
    - el intervalo de sincronización del reproductor en **5 minutos** (hoy está en 1, de las pruebas);
    - una playlist con contenido real: un cronograma, un video, una imagen y un QR, como respaldo de la pantalla.
-4. **Si da el tiempo:** la verificación del QR (§3, *Complementaria QR*).
+6. **Si da el tiempo:** la verificación del QR (§3, *Complementaria QR*).
+7. **Anotar en la bitácora de `11`** las versiones que quedaron en la VM y en la Pi.
 
 ### 5.4. Instalación (miércoles 16)
 
