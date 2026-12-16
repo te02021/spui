@@ -75,6 +75,12 @@ parameters:
     # Se puede pisar por entorno con SPUI_INTERVALO_ROLLUP_SEG.
     spui_intervalo_rollup_default: 3600
 
+    # Cuántos días se guarda el Historial de cada reproductor (eventos que
+    # manda la Pi y los que anota el CMS). Los borra el mantenimiento, dentro
+    # de spui:mqtt:subscribe. 90 por decisión de Mateo (16/12/2026); 0 = no se
+    # borran nunca. Se puede pisar por entorno con SPUI_HISTORIAL_DIAS.
+    spui_historial_dias_default: 90
+
     # Dónde se guardan los archivos de contenido: 'local' (public/uploads/spui)
     # o 's3' (bucket de la intranet, mismo servicio que usa viáticos, prefijo
     # spui/media/ dentro de ese bucket). Default 's3': el almacenamiento local

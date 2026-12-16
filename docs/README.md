@@ -42,8 +42,10 @@ Esta es la terminología real del sistema. **No usar sinónimos** en documentaci
 |---|---|---|
 | Panel CMS — listado de reproductores | `/spui/reproductores` | `ReproductorCmsController` |
 | Panel CMS — telemetría de uno | `/spui/reproductores/{id}/telemetria` | `ReproductorCmsController` |
+| Panel CMS — Historial de uno | `/spui/reproductores/{id}/historial` (CSV: `…/historial/exportar`) | `ReproductorCmsController` |
 | API — sync (lo llama la Pi) | `POST /api/spui/reproductores/sync` | `SyncController` |
 | API — heartbeat (lo llama la Pi) | `POST /api/spui/reproductores/heartbeat` | `SyncController` |
+| API — eventos del Historial (lo llama la Pi, con el heartbeat) | `POST /api/spui/reproductores/eventos` | `SyncController` |
 | API — media (requiere `X-Api-Key`) | `GET /api/spui/media/{archivo}` | `MediaController` |
 | API — redirect de un QR (lo abre el celular) | `GET /api/spui/qr/{id}/r` | `CodigoQrController` |
 | API — imagen PNG de un QR | `GET /api/spui/qr/{id}/imagen` | `CodigoQrController` |
@@ -65,6 +67,7 @@ Esta es la terminología real del sistema. **No usar sinónimos** en documentaci
 | `spui/estado/reproductor/{reproductor_id}` | Pi → CMS | `mqtt_listener.py`: `online` al conectar, `offline` como LWT. Lo consume `MqttSubscribeCommand::procesarEstado()` (ver §3.2) |
 | `spui/qr/escaneo/{codigo_qr_id}` | CMS → navegador (WebSocket, 9001) | `QrEscaneoPublisherService` → `qr-escaneos-vivo.js`. Ver §3.3 |
 | `spui/cms/conexion/{reproductor_id}` | CMS → navegador (WebSocket, 9001, sin `retain`) | `ConexionPublisherService` → `conexion-vivo.js`: un reproductor cambió de estado de conexión, el navegador vuelve a pedir la tabla (Pantallas, Contenidos, Playlists, Programación y, desde el 30/10/2026, el Dashboard). Ver §3.4 y `06` §6.2 |
+| `spui/cms/historial/{reproductor_id}` | CMS → navegador (WebSocket, 9001, sin `retain`, sin datos) | `HistorialPublisherService` → `conexion-vivo.js`: llegaron eventos nuevos al Historial de ese reproductor; sólo lo escucha su página de Historial (desde el 16/12/2026). Ver `06` §5 |
 
 > **No hay topics de power/brightness:** el encendido, el apagado y el brillo los resuelve el cliente Pi con el horario energético que baja por `/sync`, así que siguen funcionando aunque el broker esté caído. El único comando que el CMS le manda a una Pi es `sync_ahora`, que no lleva datos: sólo adelanta el próximo sync.
 
@@ -123,6 +126,8 @@ Verificados contra código. Si algo "deja de andar", empezar por acá.
 24. **La Pi no conoce los horarios de Programación; el CMS le avisa cuándo cambian** (desde el 15/12/2026). Qué regla vale lo decide el CMS en cada sync (`HorarioProgramacionService`), y el sync manda `proximo_cambio_seg`: cuánto falta para que empiece o termine la próxima regla de esa pantalla, o para la medianoche. La Pi vuelve a sincronizar en ese momento aunque falte para su intervalo. Un cliente anterior a esa fecha ignora el dato y cambia recién en su sync periódico (hasta 5 minutos tarde). El **horario energético**, en cambio, la Pi lo tiene de la semana entera y lo aplica sola. En el CMS, la etiqueta de cada regla dice **En horario** o **Fuera de horario**, no sólo si está activa.
 
 25. **Lo vencido se saltea solo** (desde el 16/12/2026): un QR pasado su vencimiento o un cronograma fuera de su vigencia no viaja en el sync, aunque siga en la playlist y el contenido esté **Disponible** (en el panel, etiqueta **Vencido** o **Desde el dd/mm**). Si "un contenido no aparece en la pantalla", mirar eso antes de buscar un bug. La Pi también lo saltea sin red, por el `visible_hasta` de cada ítem, pero sólo con la hora confirmada (`spui/reloj.py`); un cliente anterior a esa fecha lo sigue mostrando mientras esté sin red. Un QR que vence adelanta el próximo sync (`proximo_cambio_seg`). Ver `06` §3.
+
+26. **El Historial de cada Pi viaja con el heartbeat y se guarda en la Pi si no hay red** (desde el 16/12/2026). Si en el Historial de un reproductor «falta» algo que pasó durante un corte, todavía no llegó: la Pi lo manda en lotes con el heartbeat, hasta 600 por minuto. Si no llega nunca, mirar que `config/packages/security.yaml` **del monorepo** tenga `eventos` en la regla pública de la API (un `POST` sin clave a `/api/spui/reproductores/eventos` tiene que dar `401`, no `302`): ese archivo no viene con `git pull` de `apps/spui` (`11` §1). En la Pi: `sqlite3 <SPUI_CACHE_DIR>/spui.db "SELECT COUNT(*) FROM evento"` son los pendientes. Ver `06` §5.
 
 ---
 

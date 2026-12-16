@@ -1036,6 +1036,7 @@ a.spui-paginacion-btn:hover { background: #eef4fa; border-color: #9fb6cc; color:
 .spui-btn-desarchivar,
 .spui-btn-clave,
 .spui-btn-telemetria,
+.spui-btn-historial,
 .spui-btn-sincronizar,
 .spui-btn-energia,
 .spui-btn-items,
@@ -1050,6 +1051,7 @@ a.spui-paginacion-btn:hover { background: #eef4fa; border-color: #9fb6cc; color:
 .spui-btn-desarchivar:hover,
 .spui-btn-clave:hover,
 .spui-btn-telemetria:hover,
+.spui-btn-historial:hover,
 .spui-btn-sincronizar:hover,
 .spui-btn-energia:hover,
 .spui-btn-items:hover,
@@ -1066,6 +1068,7 @@ a.spui-paginacion-btn:hover { background: #eef4fa; border-color: #9fb6cc; color:
 .spui-btn-desarchivar  { --btn: #1CA1A7; }
 .spui-btn-clave        { --btn: #3F51B5; }
 .spui-btn-telemetria   { --btn: #0E7490; }
+.spui-btn-historial    { --btn: #334E68; }
 .spui-btn-sincronizar  { --btn: #2E7D32; }
 .spui-btn-energia      { --btn: #D9601A; }
 .spui-btn-items        { --btn: #8E3A64; }
@@ -1104,6 +1107,7 @@ a.spui-paginacion-btn:hover { background: #eef4fa; border-color: #9fb6cc; color:
 .spui-btn-desarchivar .spui-action-icon,
 .spui-btn-clave .spui-action-icon,
 .spui-btn-telemetria .spui-action-icon,
+.spui-btn-historial .spui-action-icon,
 .spui-btn-sincronizar .spui-action-icon,
 .spui-btn-energia .spui-action-icon,
 .spui-btn-items .spui-action-icon,
@@ -3456,3 +3460,89 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
    la regla genérica de arriba (.is-invalid) también lo lleva. */
 .spui-form .spui-alerta-alcance .spui-chips.is-invalid,
 .spui-form .spui-alerta-destinos.is-invalid { border-color: transparent !important; box-shadow: none !important; }
+
+/* ----- Historial de un reproductor (diciembre 2026) -----
+   Resumen arriba (dos tarjetas: 24 h y 7 días) y la línea de tiempo por día.
+   Los niveles usan los colores de las tarjetas de los listados: ámbar para
+   atención, rojo para urgente. */
+.spui-hist-resumen {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    gap: 1rem;
+    margin-bottom: .75rem;
+}
+.spui-hist-resumen-card { padding: 1rem 1.1rem; margin: 0; }
+.spui-hist-resumen-titulo {
+    font-size: .95rem;
+    font-weight: 600;
+    color: var(--unraf-azul);
+    margin: 0 0 .7rem;
+}
+.spui-hist-datos {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .75rem 1rem;
+    margin: 0;
+}
+.spui-hist-datos dt {
+    font-size: .75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .03em;
+    color: #6c757d;
+}
+.spui-hist-datos dd { margin: .1rem 0 0; font-size: 1.15rem; font-weight: 700; color: #2b3a4a; }
+.spui-hist-datos dd small { display: block; font-size: .8rem; font-weight: 400; color: #6c757d; }
+.spui-hist-nota { font-size: .85rem; color: #6c757d; margin: 0 0 1.25rem; }
+.spui-hist-dia { margin-bottom: 1.25rem; }
+.spui-hist-dia-titulo {
+    font-size: .8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: #6c757d;
+    margin: 0 0 .5rem;
+}
+.spui-hist-lista { list-style: none; margin: 0; padding: 0; overflow: hidden; }
+.spui-hist-evento {
+    display: flex;
+    align-items: flex-start;
+    gap: .75rem;
+    padding: .7rem 1rem;
+    border-top: 1px solid #eef1f5;
+    border-left: 4px solid transparent;
+}
+.spui-hist-evento:first-child { border-top: 0; }
+.spui-hist-evento.is-atencion { border-left-color: #C77F0A; }
+.spui-hist-evento.is-urgente { border-left-color: #FF223D; background: #fff7f8; }
+.spui-hist-hora {
+    flex: 0 0 4.9rem;
+    padding-top: .3rem;
+    font-size: .9rem;
+    font-weight: 600;
+    color: #2b3a4a;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.spui-hist-aprox { color: #C77F0A; font-weight: 700; margin-right: .1rem; cursor: help; }
+.spui-hist-icono {
+    flex: 0 0 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    background: #eef3fa;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.spui-hist-icono img { width: 1.05rem; height: 1.05rem; }
+.spui-hist-texto { flex: 1 1 auto; min-width: 0; }
+.spui-hist-mensaje { margin: .25rem 0 0; color: #2b3a4a; overflow-wrap: anywhere; }
+.spui-hist-meta { margin: .15rem 0 0; font-size: .8rem; color: #6c757d; }
+.spui-hist-evento.is-atencion .spui-hist-nivel { color: #8a5806; font-weight: 600; }
+.spui-hist-evento.is-urgente .spui-hist-nivel { color: #c8102e; font-weight: 600; }
+@media (max-width: 575.98px) {
+    .spui-hist-evento { gap: .55rem; padding: .65rem .75rem; }
+    .spui-hist-hora { flex-basis: 4.4rem; font-size: .85rem; }
+    .spui-hist-icono { flex-basis: 1.7rem; height: 1.7rem; }
+    .spui-hist-datos dd { font-size: 1.05rem; }
+}

@@ -11,8 +11,10 @@
    no se emite nada: la página funciona igual, sólo que hay que recargarla.
 
    incluir_mqtt: false cuando la página ya carga mqtt.js por su cuenta
-   (Contenidos, por el contador de QR). #}
-{% set cfg = spui_mqtt_web.paraNavegador(app.request, constant('SPUI\\Service\\ConexionPublisherService::TOPIC_TODOS')) %}
+   (Contenidos, por el contador de QR).
+   topics: otros topics, separados por espacio, en vez de los avisos de todos
+   los reproductores (el Historial de uno escucha su conexión y su historial). #}
+{% set cfg = spui_mqtt_web.paraNavegador(app.request, topics|default(constant('SPUI\\Service\\ConexionPublisherService::TOPIC_TODOS'))) %}
 {% if cfg %}
     <div hidden
          data-spui-conexion-vivo

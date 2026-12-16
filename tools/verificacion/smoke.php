@@ -85,7 +85,7 @@ function resolverParametros(string $path, array $ids): ?array
 }
 
 /** Rutas que no son pantallas ni modales: archivos binarios o sólo navegación. */
-const NO_HTML = ['spui_cms_alertas_sonido_preview', 'spui_cms_contenidos_archivo_preview', 'spui_cms_reproductores_telemetria_exportar'];
+const NO_HTML = ['spui_cms_alertas_sonido_preview', 'spui_cms_contenidos_archivo_preview', 'spui_cms_reproductores_telemetria_exportar', 'spui_cms_reproductores_historial_exportar'];
 
 $router  = $kernel->getContainer()->get('router');
 $fallos  = [];
@@ -118,10 +118,14 @@ foreach ($router->getRouteCollection()->all() as $nombre => $ruta) {
     }
 }
 
-// La API de la Pi tiene que rechazar un pedido sin credenciales (CP09).
-$r = spuiHttp('POST', $base . '/api/spui/reproductores/sync', null, false);
-if ($r['status'] !== 401) { $fallos[] = "POST /api/spui/reproductores/sync sin X-Api-Key → {$r['status']} (se esperaba 401)"; }
-else { $ok++; echo "  OK    API sin X-Api-Key → 401\n"; }
+// La API de la Pi tiene que rechazar un pedido sin credenciales (CP09). Los
+// eventos del Historial también (diciembre 2026): son públicos en
+// security.yaml y se autentican con la clave en el controller.
+foreach (['sync', 'eventos'] as $api) {
+    $r = spuiHttp('POST', $base . '/api/spui/reproductores/' . $api, null, false);
+    if ($r['status'] !== 401) { $fallos[] = "POST /api/spui/reproductores/$api sin X-Api-Key → {$r['status']} (se esperaba 401)"; }
+    else { $ok++; echo "  OK    API $api sin X-Api-Key → 401\n"; }
+}
 
 foreach ($omitidas as $o) echo "  OMITE $o\n";
 printf("\nSmoke: %d OK, %d fallas, %d omitidas.\n", $ok, count($fallos), count($omitidas));

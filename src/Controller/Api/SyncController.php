@@ -22,6 +22,7 @@ use SPUI\Repository\CronogramaItemRepository;
 use SPUI\Repository\ProgramacionEnergeticaRepository;
 use SPUI\Repository\ProgramacionRepository;
 use SPUI\Service\ConexionPublisherService;
+use SPUI\Service\HistorialReproductorService;
 use SPUI\Service\HorarioProgramacionService;
 use SPUI\Service\MediaStorageService;
 use SPUI\Service\PantallaTvService;
@@ -57,6 +58,8 @@ class SyncController extends AbstractController
         private readonly MqttSecurityService $mqttSeguridad,
         private readonly PantallaTvService $tv,
         private readonly HorarioProgramacionService $horario,
+        private readonly HistorialReproductorService $historial,
+        private readonly RateLimiterFactory $spuiReproductorEventosLimiter,
         #[Autowire('%env(int:default:spui_umbral_conexion_default:SPUI_UMBRAL_CONEXION_SEG)%')]
         private readonly int $umbralConexionSeg,
     ) {}
@@ -196,6 +199,10 @@ class SyncController extends AbstractController
         // es la vuelta: hay que avisarle al panel. Se mira ANTES de registrar,
         // con el mismo cálculo que usa el bloqueo de acciones.
         $volvio = $reproductor->estadoCalculado($this->umbralConexionSeg) !== EstadoConexion::Conectado;
+        if ($volvio) {
+            // Al Historial, con cuánto estuvo sin señal (se mira antes de pisarla).
+            $this->historial->conexion($reproductor, true, $reproductor->getUltimoHeartbeat());
+        }
 
         $reproductor->registrarHeartbeat();
 
@@ -234,12 +241,50 @@ class SyncController extends AbstractController
         // pedir la tabla, y tiene que encontrar el heartbeat ya grabado.
         if ($volvio) {
             $this->conexionPublisher->avisar([$reproductor->getId()], ConexionPublisherService::CONECTADO);
+            $this->historial->avisar([$reproductor->getId()]);
         }
 
         return $this->json([
             'ok'          => true,
             'servidor_ts' => (new DateTimeImmutable())->format('c'),
         ]);
+    }
+
+    /**
+     * Lo que le pasó a la Pi, para su Historial (diciembre 2026): un lote de
+     * eventos que anotó por su cuenta (spui/eventos.py) y que manda con el
+     * hilo del heartbeat, también los que juntó mientras no tenía red. Va acá,
+     * junto a sync y heartbeat, para no sumar otro controller de API.
+     *
+     * Recibe {"eventos": [{uid, tipo, nivel, mensaje, datos, ocurrido_en,
+     * hora_aproximada}, ...]} y responde {"recibidos": [uid, ...]}: los que
+     * la Pi puede borrar (HistorialReproductorService::recibir()).
+     */
+    #[Route('/eventos', name: 'spui_reproductores_eventos', methods: ['POST'])]
+    public function eventos(Request $request): JsonResponse
+    {
+        $reproductor = $this->authService->autenticar($request);
+        if ($reproductor === null) {
+            return $this->json(['error' => 'Autenticación requerida. Enviá X-Api-Key en el header.'], Response::HTTP_UNAUTHORIZED);
+        }
+
+        $limit = $this->spuiReproductorEventosLimiter->create('reproductor_eventos_' . $reproductor->getId())->consume();
+        if (!$limit->isAccepted()) {
+            return $this->json(
+                ['error' => 'Demasiados envíos de eventos. Esperá antes de volver a mandar.'],
+                Response::HTTP_TOO_MANY_REQUESTS,
+                ['Retry-After' => $limit->getRetryAfter()->getTimestamp() - time()],
+            );
+        }
+
+        $body = json_decode($request->getContent() ?: '[]', true);
+        if (!is_array($body) || !isset($body['eventos']) || !is_array($body['eventos'])) {
+            return $this->json(['error' => 'Se esperaba {"eventos": [...]}.'], Response::HTTP_BAD_REQUEST);
+        }
+
+        $resultado = $this->historial->recibir($reproductor, $body['eventos']);
+
+        return $this->json(['ok' => true, 'recibidos' => $resultado['recibidos'], 'nuevos' => $resultado['nuevos']]);
     }
 
     // -------------------------------------------------------------------------
@@ -391,6 +436,8 @@ class SyncController extends AbstractController
             'mensaje'   => $alerta->getMensaje(),
             'prioridad' => $alerta->getPrioridad(),
             'expira_en' => $alerta->getExpiraEn()?->format('c'),
+            // Para el Historial de la Pi: cuánto tardó en llegarle (diciembre 2026).
+            'activada_en' => $alerta->getActivadaEn()?->format('c'),
             'sonido_url'  => $this->media->urlDescarga($alerta->getSonidoArchivo()),
             'sonido_hash' => $alerta->getSonidoHashArchivo(),
             // Mismas claves planas que publica AlertaPublisherService por MQTT

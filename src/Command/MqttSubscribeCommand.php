@@ -13,6 +13,7 @@ use SPUI\Entity\Telemetria;
 use SPUI\Enum\EstadoConexion;
 use SPUI\Repository\ReproductorRepository;
 use SPUI\Service\ConexionPublisherService;
+use SPUI\Service\HistorialReproductorService;
 use SPUI\Service\MantenimientoService;
 use SPUI\Service\MqttConnectionFactory;
 use SPUI\Service\TelemetriaRollupService;
@@ -92,6 +93,7 @@ class MqttSubscribeCommand extends Command
         private readonly TelemetriaRollupService $rollup,
         private readonly MqttConnectionFactory $mqttConnection,
         private readonly ConexionPublisherService $conexionPublisher,
+        private readonly HistorialReproductorService $historial,
         #[Autowire('%env(float:default:spui_temp_alerta_default:SPUI_TEMP_ALERTA_CELSIUS)%')]
         private readonly float $tempAlertaCelsius,
         #[Autowire('%env(int:default:spui_umbral_conexion_default:SPUI_UMBRAL_CONEXION_SEG)%')]
@@ -439,6 +441,9 @@ class MqttSubscribeCommand extends Command
             // hasta 60s de demora. Se trata como una prueba de vida más, igual
             // que un heartbeat HTTP (mismo método, ver su docblock).
             $volvio = $reproductor->estadoCalculado($this->umbralConexionSeg) !== EstadoConexion::Conectado;
+            if ($volvio) {
+                $this->historial->conexion($reproductor, true, $reproductor->getUltimoHeartbeat());
+            }
             $reproductor->registrarHeartbeat();
             $io->writeln(sprintf('[%s] Reproductor <info>%d</info> — LWT: conectado.', $this->ts(), $reproductorId));
         } else {
@@ -454,6 +459,7 @@ class MqttSubscribeCommand extends Command
         // la tabla y tiene que encontrar el heartbeat ya guardado.
         if ($volvio) {
             $this->conexionPublisher->avisar([$reproductorId], ConexionPublisherService::CONECTADO);
+            $this->historial->avisar([$reproductorId]);
         }
     }
 

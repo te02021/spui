@@ -48,9 +48,11 @@ from spui.cache import Cache
 from spui.cec import ClienteCec
 from spui.guardia import GuardiaContenido
 from spui.energia import GestorEnergia
+from spui import eventos
+from spui.eventos import RegistroEventos, VigiaServidor
 from spui.heartbeat import HeartbeatSender
 from spui.mqtt_listener import MqttListener
-from spui.network import NetworkMonitor
+from spui.network import NetworkMonitor, VigiaRed
 from spui.player import Player
 from spui.reloj import RELOJ
 from spui.resolucion import leer as leer_resolucion
@@ -169,6 +171,14 @@ def main() -> None:
     signal.signal(signal.SIGINT, _manejar_senal)
 
     cache   = Cache(config.DB_PATH)
+    # El Historial (spui/eventos.py): en la misma base que la caché, y lo
+    # primero que se anota es cómo terminó la ejecución anterior.
+    registro_eventos = RegistroEventos(config.DB_PATH, reloj=RELOJ)
+    eventos.configurar(registro_eventos)
+    eventos.registrar_arranque(eventos.causa_del_arranque(config.CACHE_DIR), config.VERSION)
+    if cache.recreada:
+        eventos.registrar('reproduccion', 'atencion', 'La base local estaba dañada (¿un corte de luz?): se rehízo vacía.')
+    servidor = VigiaServidor()
     # La hora del CMS corrige la de la Pi, que no tiene reloj con pila (spui/reloj.py).
     sync    = SyncClient(config.API_URL, config.API_KEY, config.MEDIA_DIR, reloj=RELOJ)
     sync.limpiar_parciales()  # descargas a medias de una ejecución anterior
@@ -225,6 +235,9 @@ def main() -> None:
         sync,
         config.HEARTBEAT_INTERVAL,
         recolectar_diagnostico=recolectar_diagnostico,
+        # Manda el Historial antes de cada heartbeat y revisa la red.
+        registro_eventos=registro_eventos,
+        tareas=[VigiaRed().revisar],
     )
     heartbeat.start()
 
@@ -322,6 +335,7 @@ def main() -> None:
                 sync.prefetch_media(sync_data)
 
                 _PROBLEMAS.resolver('sync')
+                servidor.ok()
                 sync_ok = True
                 ultimo_sync_ok = time.monotonic()
                 intervalo_sync = intervalo_desde_sync(sync_data, intervalo_sync)
@@ -336,10 +350,13 @@ def main() -> None:
                     f'No se pudo sincronizar con el CMS ({exc}). Se está reproduciendo desde el caché local.',
                 )
                 sync_data = cache.obtener_sync()
+                if not _es_429(exc):
+                    servidor.falla('el servidor no respondió', hay_cache=sync_data is not None)
         else:
             # Offline: usar caché y reintentar pronto
             sync_data = cache.obtener_sync()
             espera    = _espera_reintento()
+            servidor.falla('sin red', hay_cache=sync_data is not None)
 
         if hacer_sync:
             proximo_sync = time.monotonic() + espera
@@ -444,8 +461,17 @@ def main() -> None:
     heartbeat.detener()
     mqtt.detener()
     telemetria.detener()
+    # El próximo arranque sabe que éste terminó bien (no fue un fallo ni un corte).
+    eventos.marcar_cierre(config.CACHE_DIR)
+    registro_eventos.close()
     cache.close()
     logger.info('SPUI Client detenido correctamente.')
+
+
+def _es_429(exc: Exception) -> bool:
+    """El CMS pidió esperar (límite de syncs): está andando, no es un corte."""
+    respuesta = getattr(exc, 'response', None)
+    return respuesta is not None and getattr(respuesta, 'status_code', None) == 429
 
 
 def _espera_tras_fallo(exc: Exception) -> float:

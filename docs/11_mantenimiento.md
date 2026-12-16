@@ -35,6 +35,8 @@ sudo systemctl restart spui-telemetria
 
 - `composer install` va sólo si la versión nueva necesita una librería más. SPUI no tiene `composer.json` propio: es el del monorepo, y lo coordina su mantenedor.
 - `cache:clear` y `asset-map:compile` como `www-data`, que es quien después escribe en `var/cache`. Si se corren con otro usuario, la caché queda con un dueño que PHP-FPM no puede pisar.
+- **Si la versión nueva necesita algo del monorepo, `git pull` en `apps/spui` no lo trae:** es otro repositorio. Hoy: desde el Historial (16/12/2026), `config/packages/security.yaml` de la raíz tiene que tener `eventos` en la regla pública de la API (`^/api/spui/reproductores/(sync|heartbeat|telemetria|eventos)$`, ver `08` §3.0). Sin eso, las Pi no pueden mandar su Historial: lo guardan (hasta 5000 eventos) y lo mandan cuando se corrija. Se comprueba con `curl -s -o /dev/null -w '%{http_code}\n' -X POST https://intranet.unraf.edu.ar/Intranet/public/api/spui/reproductores/eventos`: tiene que dar `401`, no `302`.
+- **Variables opcionales** (en `.env.local.php`, después `cache:clear` y reiniciar `spui-telemetria`): `SPUI_HISTORIAL_DIAS`, cuántos días se guarda el Historial de cada reproductor (90 por defecto; 0 = no se borra nunca).
 - **El reinicio de `spui-telemetria` no se puede saltear:** es un proceso que dura días, y sigue con el código viejo hasta que se reinicia.
 
 **Cómo saber que salió bien:**

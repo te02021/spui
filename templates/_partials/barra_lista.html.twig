@@ -15,7 +15,7 @@
    donde las cantidades cambian solas). #}
 {% set q = busqueda|default('') %}
 <div class="spui-barra-lista">
-    <form class="spui-buscador" role="search" method="get" action="{{ path(app.request.attributes.get('_route')) }}" data-spui-busqueda>
+    <form class="spui-buscador" role="search" method="get" action="{{ path(app.request.attributes.get('_route'), app.request.attributes.get('_route_params')) }}" data-spui-busqueda>
         {% for k, v in app.request.query.all|filter((v, k) => k not in ['q', 'pagina'] and v is not iterable) %}
             <input type="hidden" name="{{ k }}" value="{{ v }}">
         {% endfor %}

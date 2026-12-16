@@ -93,6 +93,7 @@ Un contenido tiene dos estados: **disponible** (como queda al crearlo) y **archi
 | **ProgramacionEnergetica** | Encendido, apagado y brillo por día para una pantalla |
 | **AlertaEmergencia** | Aviso urgente que interrumpe todo |
 | **Telemetria** | Cada lectura de temperatura, RAM, disco y latencia de un reproductor |
+| **EventoReproductor** | El Historial de un reproductor (diciembre 2026): lo que le pasó, anotado por la Pi o por el CMS. Ver §5, «El Historial de cada Pi» |
 
 ---
 
@@ -243,6 +244,19 @@ Tres mecanismos combinados:
 - **Caché SQLite** — la última respuesta de sync completa queda guardada.
 - **Prefetch** — al sincronizar se descargan *todos* los archivos de la playlist, no solo el que toca ahora. Cuando se corte la red, ya están.
 - **Nunca falla en silencio** — si no hay red ni caché, muestra una pantalla de espera institucional, no un error.
+
+### El Historial de cada Pi (diciembre 2026)
+
+Lo que antes quedaba sólo en el journal de cada equipo se ve en el panel (Reproductores → Más → Historial, `07` §2.4). Se anotan **transiciones, no estados repetidos**, para que sean pocos.
+
+- **En la Pi** (`spui/eventos.py`): `registrar(tipo, nivel, mensaje, datos)` guarda el evento en la tabla `evento` de la misma base SQLite que la caché. El hilo del heartbeat, en cada vuelta y **antes** del heartbeat, manda los pendientes en lotes de 200 (hasta 3 por vuelta) a `POST /api/spui/reproductores/eventos` y borra los que el CMS confirma. Sin red se acumulan (tope 5000: se van los más viejos y se avisa cuántos). Va antes del heartbeat porque, al volver de un corte, es el heartbeat el que hace que el CMS la vea conectada; para entonces lo del corte ya tiene que estar guardado.
+- **Qué se anota y dónde:** arranque, con cómo terminó la ejecución anterior (`causa_del_arranque()`: compara el `boot_id` del sistema con el del arranque anterior y si quedó la marca de cierre limpio, `cierre.json`, que escribe `main.py` al recibir SIGTERM: primero, detenido, reinicio ordenado, fallo del programa o corte de corriente); red (`network.VigiaRed`, con `nmcli`: se conectó, la perdió, cambió de red; un cambio de señal no cuenta); servidor (`eventos.VigiaServidor` en el ciclo principal: dejó de sincronizar —un 429 no cuenta— y volvió, con cuánto duró); energía y pantalla detectada (`energia.py`); archivo dañado descartado (`sync.py`, `cache.py`) y contenido que cerró el reproductor (`guardia.py`); temperatura sobre 80 °C y de vuelta bajo 75 (`telemetria.py`); alerta recibida, con la demora desde `activada_en`, y quitada (`reproduccion.py`, el punto por el que pasan las alertas de MQTT y del sync); problema nuevo o resuelto del diagnóstico (`heartbeat.py`, comparando sin el detalle entre paréntesis para no anotar ida y vuelta).
+- **La hora:** cada evento guarda la hora corregida con la del CMS (`Reloj.marca()`) y si era confiable. Si no lo era, guarda también el monotonic y el `boot_id`: al mandarlo, si es el mismo arranque y la hora ya está confirmada, se recalcula la exacta; si no, viaja con `hora_aproximada` y el panel lo marca con ≈ (decisión de Mateo, 16/12/2026).
+- **En el CMS:** `SyncController::eventos()` (la ruta va junto a sync y heartbeat: sigue habiendo cuatro controllers de API), autenticado con la clave del reproductor, 6 envíos por minuto (`spui_reproductor_eventos`). `HistorialReproductorService::recibir()` guarda en `evento_reproductor`; el `uid` que pone la Pi es único por reproductor, así un lote que se reenvía porque se perdió la respuesta no se duplica. Confirma también los inservibles (sin uid válido, sin mensaje, un tipo que sólo anota el CMS): si no, la Pi los mandaría para siempre. Un tipo desconocido se guarda igual (una Pi más nueva que el CMS).
+- **Lo que anota el CMS:** se conectó (heartbeat HTTP y `online` por MQTT, con cuánto estuvo sin señal) y se desconectó (el mantenimiento, con la hora de la última señal), en los mismos puntos que `ConexionPublisherService`; y la clave regenerada.
+- **Se actualiza solo:** después de guardar, `HistorialPublisherService` publica `spui/cms/historial/{id}` (sin datos, QoS 0, sin retain). La página del Historial escucha ése y `spui/cms/conexion/{id}` (`conexion-vivo.js`, que acepta varios topics) y vuelve a pedir sus dos zonas. Topic propio para que ningún otro listado se refresque por un evento (decisión de Mateo, 16/12/2026); el usuario web lo lee por el permiso que suma `MqttSecurityService::asegurarClienteWeb()` (clave de caché `.v4`).
+- **El resumen** (`HistorialReproductorService::resumen()`): tiempo conectado y cortes salen de los eventos de conexión del CMS; el estado al empezar el período, del último anterior. Si falta un «se desconectó» (el daemon estaba parado), el «se conectó» trae `sin_senal_seg` y el corte se cuenta igual.
+- **Se borran solos** a los `SPUI_HISTORIAL_DIAS` (90), en el mantenimiento.
 
 ### La hora, el TV y los datos viejos (noviembre 2026)
 

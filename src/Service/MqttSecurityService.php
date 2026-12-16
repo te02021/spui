@@ -336,10 +336,10 @@ final class MqttSecurityService
     public function asegurarClienteWeb(): bool
     {
         // La clave lleva versión: al sumar permisos (v2: avisos de conexión;
-        // v3: telemetría en vivo), cambiarla fuerza a rehacer el alta en el
+        // v3: telemetría en vivo; v4: avisos del Historial), cambiarla fuerza a rehacer el alta en el
         // próximo pedido en vez de esperar a que venza la que quedó cacheada
         // con los permisos viejos.
-        return $this->cache->get('spui.mqtt.cliente_web.v3', function (ItemInterface $item): bool {
+        return $this->cache->get('spui.mqtt.cliente_web.v4', function (ItemInterface $item): bool {
             $comandos = [
                 ['command' => 'createRole', 'rolename' => self::ROL_WEB],
                 [
@@ -428,6 +428,33 @@ final class MqttSecurityService
                     'rolename' => self::ROL_WEB,
                     'acltype'  => 'publishClientReceive',
                     'topic'    => self::TOPIC_TELEMETRIA_VIVO . '#',
+                    'priority' => -1,
+                    'allow'    => true,
+                ],
+                // Avisos del Historial de un reproductor (HistorialPublisherService,
+                // diciembre 2026): sin datos, sólo hacen que la página vuelva a
+                // pedir su zona. Lectura para el navegador, envío para el CMS.
+                [
+                    'command'  => 'addRoleACL',
+                    'rolename' => self::ROL_WEB,
+                    'acltype'  => 'subscribePattern',
+                    'topic'    => HistorialPublisherService::TOPIC_PATRON,
+                    'priority' => -1,
+                    'allow'    => true,
+                ],
+                [
+                    'command'  => 'addRoleACL',
+                    'rolename' => self::ROL_WEB,
+                    'acltype'  => 'publishClientReceive',
+                    'topic'    => HistorialPublisherService::TOPIC_PATRON,
+                    'priority' => -1,
+                    'allow'    => true,
+                ],
+                [
+                    'command'  => 'addRoleACL',
+                    'rolename' => self::ROL_CMS,
+                    'acltype'  => 'publishClientSend',
+                    'topic'    => HistorialPublisherService::TOPIC_PATRON,
                     'priority' => -1,
                     'allow'    => true,
                 ],

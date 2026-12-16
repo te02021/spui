@@ -65,6 +65,8 @@ const PANTALLAS = [
     // La telemetría es por reproductor: la ruta sale del primer botón
     // "Telemetría" del listado (ver resolverRuta).
     ['telemetria', '@.spui-btn-telemetria'],
+    // El Historial también (diciembre 2026): del primer botón "Historial".
+    ['historial', '@.spui-btn-historial'],
 ];
 
 /** Una ruta que empieza con @ es el href del primer elemento con ese selector en Reproductores. */

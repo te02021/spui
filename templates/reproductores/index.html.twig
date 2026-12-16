@@ -139,6 +139,12 @@
                        title="Histórico de temperatura, RAM y disco">
                         <img src="{{ asset('unraf-ui/icons/chart-line.svg') }}" class="spui-action-icon" alt=""> Telemetría
                     </a>
+                    {# Lo que le pasó al equipo (diciembre 2026): cortes, arranques, pantalla, alertas. #}
+                    <a href="{{ path('spui_cms_reproductores_historial', {id: r.id}) }}"
+                       class="unraf-btn spui-btn-historial unraf-btn-sm"
+                       title="Lo que le pasó al reproductor: arranques, cortes de red, pantalla, alertas">
+                        <img src="{{ asset('unraf-ui/icons/clock-counter-clockwise.svg') }}" class="spui-action-icon" alt=""> Historial
+                    </a>
                     <button type="button"
                             class="unraf-btn spui-btn-sincronizar unraf-btn-sm {{ bloqueo.clase(motivo) }}"
                             data-spui-action="{{ path('spui_cms_reproductores_sincronizar', {id: r.id}) }}"

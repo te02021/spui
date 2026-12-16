@@ -11,14 +11,18 @@ use Dompdf\Dompdf;
 use Dompdf\Options;
 use Doctrine\Persistence\ManagerRegistry;
 use Psr\Log\LoggerInterface;
+use Doctrine\ORM\QueryBuilder;
+use SPUI\Entity\EventoReproductor;
 use SPUI\Entity\Pantalla;
 use SPUI\Entity\Reproductor;
 use SPUI\Form\ReproductorType;
+use SPUI\Repository\EventoReproductorRepository;
 use SPUI\Repository\ReproductorRepository;
 use SPUI\Repository\TelemetriaHoraRepository;
 use SPUI\Repository\TelemetriaRepository;
 use SPUI\Service\AlcanceReproductorService;
 use SPUI\Service\ComandoPublisherService;
+use SPUI\Service\HistorialReproductorService;
 use SPUI\Service\MantenimientoService;
 use SPUI\Service\MqttSecurityService;
 use SPUI\Service\XlsxSimpleService;
@@ -42,6 +46,17 @@ class ReproductorCmsController extends AbstractController
     /** Cuánto dura cada pedido de telemetría en vivo; la página lo renueva a la mitad. */
     private const VIVO_SEG = 120;
 
+    /** Períodos del Historial: valor => [etiqueta, horas hacia atrás o null = todo]. */
+    private const PERIODOS_HISTORIAL = [
+        '24h'  => ['Últimas 24 h', 24],
+        '7d'   => ['Últimos 7 días', 168],
+        '30d'  => ['Últimos 30 días', 720],
+        'todo' => ['Todo', null],
+    ];
+
+    /** Eventos por página en el Historial. */
+    private const HISTORIAL_POR_PAGINA = 50;
+
     /** Formatos del modal de exportación: extensión => etiqueta. */
     private const FORMATOS_EXPORTACION = ['xlsx' => 'Excel', 'csv' => 'CSV', 'pdf' => 'PDF'];
 
@@ -54,6 +69,8 @@ class ReproductorCmsController extends AbstractController
         private readonly ComandoPublisherService $comandos,
         private readonly ManagerRegistry $doctrine,
         private readonly LoggerInterface $logger,
+        private readonly HistorialReproductorService $historial,
+        private readonly EventoReproductorRepository $eventoRepo,
         #[Autowire('%env(float:default:spui_temp_alerta_default:SPUI_TEMP_ALERTA_CELSIUS)%')]
         private readonly float $tempAlertaCelsius = 80.0,
     ) {}
@@ -407,6 +424,189 @@ class ReproductorCmsController extends AbstractController
         ];
     }
 
+    /**
+     * Historial de un reproductor (diciembre 2026): lo que le pasó, en una
+     * línea de tiempo por día, con un resumen de las últimas 24 h y 7 días
+     * arriba. Página propia, como Telemetría: se mira un rato y se filtra.
+     *
+     * Filtros (por query, como los listados): periodo, tipo, nivel y q (texto
+     * del mensaje). La zona se actualiza sola con los avisos MQTT de conexión
+     * y de historial de este reproductor (HistorialPublisherService).
+     */
+    #[Route('/{id}/historial', name: 'spui_cms_reproductores_historial', methods: ['GET'], requirements: ['id' => '\d+'])]
+    public function historial(int $id, Request $request, Paginador $paginador, BusquedaListado $busqueda,
+        #[Autowire('%env(int:default:spui_umbral_conexion_default:SPUI_UMBRAL_CONEXION_SEG)%')]
+        int $umbralConexionSeg,
+        #[Autowire('%env(int:default:spui_historial_dias_default:SPUI_HISTORIAL_DIAS)%')]
+        int $historialDias,
+    ): Response {
+        $reproductor = $this->repo->find($id);
+        if (!$reproductor) { throw $this->createNotFoundException(); }
+
+        [$filtro, $consulta] = $this->filtroHistorial($reproductor, $request, $busqueda);
+        $paginacion = $paginador->paginarConsulta($consulta($filtro['periodo'], $filtro['tipo'], $filtro['nivel']), $request, self::HISTORIAL_POR_PAGINA);
+
+        $ahora = new DateTimeImmutable();
+        $conectado = $reproductor->estadoCalculado($umbralConexionSeg)->value === 'conectado';
+
+        return $this->render('@SPUI/reproductores/historial.html.twig', [
+            'reproductor' => $reproductor,
+            'dias'        => $this->agruparPorDia($paginacion['items'], $ahora),
+            'paginacion'  => $paginacion,
+            'filtros'     => $this->gruposFiltroHistorial($filtro, $consulta),
+            'busqueda'    => $filtro['q'],
+            'hay_filtros' => $filtro['tipo'] !== null || $filtro['nivel'] !== null || $filtro['q'] !== '' || $filtro['periodo'] !== '7d',
+            'resumenes'   => [
+                '24 h'   => $this->historial->resumen($reproductor, $ahora->modify('-24 hours'), $ahora, $conectado),
+                '7 días' => $this->historial->resumen($reproductor, $ahora->modify('-7 days'), $ahora, $conectado),
+            ],
+            'dias_guardados' => $historialDias,
+            'iconos'      => self::ICONOS_HISTORIAL,
+        ]);
+    }
+
+    /**
+     * Lo mismo que se ve en el Historial (con sus filtros, sin paginar) en un
+     * CSV para Excel: punto y coma, coma decimal y BOM, como la telemetría.
+     */
+    #[Route('/{id}/historial/exportar', name: 'spui_cms_reproductores_historial_exportar', methods: ['GET'], requirements: ['id' => '\d+'])]
+    public function historialExportar(int $id, Request $request, BusquedaListado $busqueda): Response
+    {
+        $reproductor = $this->repo->find($id);
+        if (!$reproductor) { throw $this->createNotFoundException(); }
+
+        [$filtro, $consulta] = $this->filtroHistorial($reproductor, $request, $busqueda);
+        /** @var list<EventoReproductor> $eventos */
+        $eventos = $consulta($filtro['periodo'], $filtro['tipo'], $filtro['nivel'])->setMaxResults(20000)->getQuery()->getResult();
+
+        $columnas = [
+            ['titulo' => 'Fecha y hora', 'tipo' => 'texto'],
+            ['titulo' => 'Tipo',         'tipo' => 'texto'],
+            ['titulo' => 'Nivel',        'tipo' => 'texto'],
+            ['titulo' => 'Qué pasó',     'tipo' => 'texto'],
+            ['titulo' => 'Lo anotó',     'tipo' => 'texto'],
+            ['titulo' => 'Hora',         'tipo' => 'texto'],
+        ];
+        $filas = array_map(static fn(EventoReproductor $e) => [
+            $e->getOcurridoEn()->format('d/m/Y H:i:s'),
+            $e->etiquetaTipo(),
+            $e->etiquetaNivel(),
+            $e->getMensaje(),
+            $e->getOrigen() === EventoReproductor::ORIGEN_CMS ? 'CMS' : 'Reproductor',
+            $e->isHoraAproximada() ? 'Aproximada' : 'Exacta',
+        ], $eventos);
+
+        $host = preg_replace('/[^A-Za-z0-9._-]+/', '-', $reproductor->getHostname());
+        $respuesta = new Response($this->csv($columnas, $filas));
+        $respuesta->headers->set('Content-Type', 'text/csv; charset=UTF-8');
+        $respuesta->headers->set('Content-Disposition', HeaderUtils::makeDisposition(
+            HeaderUtils::DISPOSITION_ATTACHMENT,
+            sprintf('historial-%s-%s.csv', $host, (new DateTimeImmutable())->format('Ymd-Hi')),
+        ));
+
+        return $respuesta;
+    }
+
+    /** Ícono de cada tipo de evento en la línea de tiempo (unraf-ui/icons). */
+    private const ICONOS_HISTORIAL = [
+        'arranque' => 'rocket-launch', 'conexion' => 'plugs-connected', 'red' => 'wifi-high',
+        'servidor' => 'cloud', 'energia' => 'power', 'pantalla' => 'television',
+        'reproduccion' => 'play-circle', 'temperatura' => 'thermometer-hot', 'alerta' => 'siren',
+        'comando' => 'terminal-window', 'diagnostico' => 'stethoscope', 'clave' => 'key',
+    ];
+
+    /**
+     * Los filtros elegidos (validados) y una función que arma la consulta
+     * con unos valores dados: la usan la lista, las cuentas de los chips y
+     * el CSV, para que todos digan lo mismo.
+     *
+     * @return array{0: array{periodo: string, tipo: ?string, nivel: ?string, q: string}, 1: \Closure(string, ?string, ?string): QueryBuilder}
+     */
+    private function filtroHistorial(Reproductor $reproductor, Request $request, BusquedaListado $busqueda): array
+    {
+        $periodo = $request->query->getString('periodo', '7d');
+        $tipo    = $request->query->getString('tipo');
+        $nivel   = $request->query->getString('nivel');
+        $filtro  = [
+            'periodo' => isset(self::PERIODOS_HISTORIAL[$periodo]) ? $periodo : '7d',
+            'tipo'    => isset(EventoReproductor::TIPOS[$tipo]) ? $tipo : null,
+            'nivel'   => isset(EventoReproductor::NIVELES[$nivel]) ? $nivel : null,
+            'q'       => $busqueda->texto($request),
+        ];
+        $consulta = function (string $periodo, ?string $tipo, ?string $nivel) use ($reproductor, $filtro): QueryBuilder {
+            $horas = self::PERIODOS_HISTORIAL[$periodo][1];
+            $desde = $horas !== null ? new DateTimeImmutable(sprintf('-%d hours', $horas)) : null;
+            return $this->eventoRepo->consulta($reproductor, $desde, $tipo, $nivel, $filtro['q']);
+        };
+
+        return [$filtro, $consulta];
+    }
+
+    /**
+     * Los chips de la barra (_partials/filtros.html.twig), cada uno con sus
+     * cantidades respetando los otros filtros. Un tipo o nivel sin eventos no
+     * se ofrece, salvo que sea el elegido.
+     *
+     * @param array{periodo: string, tipo: ?string, nivel: ?string, q: string} $filtro
+     * @return list<array<string, mixed>>
+     */
+    private function gruposFiltroHistorial(array $filtro, \Closure $consulta): array
+    {
+        $periodo = ['param' => 'periodo', 'etiqueta' => 'Período', 'actual' => $filtro['periodo'] === '7d' ? '' : $filtro['periodo'], 'opciones' => []];
+        foreach (self::PERIODOS_HISTORIAL as $valor => [$etiqueta]) {
+            $periodo['opciones'][] = [
+                'valor'    => $valor === '7d' ? '' : $valor,
+                'etiqueta' => $etiqueta,
+                'cuenta'   => (int) $consulta($valor, $filtro['tipo'], $filtro['nivel'])->select('COUNT(e.id)')->resetDQLPart('orderBy')->getQuery()->getSingleScalarResult(),
+            ];
+        }
+
+        $grupos = [$periodo];
+        foreach (['tipo' => [EventoReproductor::TIPOS, 'Tipo', 'Todos'], 'nivel' => [EventoReproductor::NIVELES, 'Nivel', 'Todos']] as $campo => [$valores, $etiqueta, $todos]) {
+            $cuentas = $this->eventoRepo->cuentas($consulta($filtro['periodo'], $campo === 'tipo' ? null : $filtro['tipo'], $campo === 'nivel' ? null : $filtro['nivel']), $campo);
+            $grupo = ['param' => $campo, 'etiqueta' => $etiqueta, 'actual' => $filtro[$campo] ?? '', 'opciones' => [
+                ['valor' => '', 'etiqueta' => $todos, 'cuenta' => array_sum($cuentas)],
+            ]];
+            foreach ($valores as $valor => $texto) {
+                if (($cuentas[$valor] ?? 0) > 0 || $filtro[$campo] === $valor) {
+                    $grupo['opciones'][] = ['valor' => $valor, 'etiqueta' => $texto, 'cuenta' => $cuentas[$valor] ?? 0];
+                }
+            }
+            $grupos[] = $grupo;
+        }
+
+        return $grupos;
+    }
+
+    /**
+     * Los eventos de la página agrupados por día, para la línea de tiempo:
+     * "Hoy", "Ayer" o "lunes 14/12".
+     *
+     * @param list<EventoReproductor> $eventos (ya ordenados del más nuevo al más viejo)
+     * @return list<array{etiqueta: string, eventos: list<EventoReproductor>}>
+     */
+    private function agruparPorDia(array $eventos, DateTimeImmutable $ahora): array
+    {
+        static $dias = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+        $hoy = $ahora->format('Y-m-d');
+        $ayer = $ahora->modify('-1 day')->format('Y-m-d');
+        $grupos = [];
+        foreach ($eventos as $e) {
+            $t = $e->getOcurridoEn();
+            $clave = $t->format('Y-m-d');
+            if (!isset($grupos[$clave])) {
+                $fecha = $dias[(int) $t->format('w')] . ' ' . $t->format('d/m') . ($t->format('Y') !== $ahora->format('Y') ? '/' . $t->format('Y') : '');
+                $grupos[$clave] = [
+                    'etiqueta' => match ($clave) { $hoy => 'Hoy · ' . $fecha, $ayer => 'Ayer · ' . $fecha, default => ucfirst($fecha) },
+                    'eventos'  => [],
+                ];
+            }
+            $grupos[$clave]['eventos'][] = $e;
+        }
+
+        return array_values($grupos);
+    }
+
     #[Route('/{id}/ver', name: 'spui_cms_reproductores_ver', methods: ['GET'], requirements: ['id' => '\d+'])]
     public function ver(int $id, Request $request): Response
     {
@@ -588,6 +788,11 @@ class ReproductorCmsController extends AbstractController
             return $r;
         }
 
+        // Al Historial del equipo: quién la regeneró. Va en el mismo flush.
+        $this->historial->registrar($reproductor, 'clave', 'info', 'Se regeneró la clave'
+            . ($this->getUser() ? ' (' . $this->getUser()->getUserIdentifier() . ')' : '')
+            . '. Hasta que se cargue la nueva en la Pi, no puede sincronizar.');
+
         // Se guarda ANTES de pisarla: tarea 1.4, para poder distinguir en el
         // dashboard un intento con esta clave vieja (la Pi real, con el .env
         // sin actualizar) de un intento genuinamente desconocido.
@@ -602,6 +807,7 @@ class ReproductorCmsController extends AbstractController
         // bien por HTTP pero rechazado en MQTT — se quedaría sin alertas sin
         // ningún error visible en el CMS.
         $mqttOk = $this->mqttSecurity->sincronizar($reproductor, $rawKey);
+        $this->historial->avisar([(int) $reproductor->getId()]);
 
         // La clave nueva se muestra una única vez, en el modal (showApiKeyModal).
         return $this->json([

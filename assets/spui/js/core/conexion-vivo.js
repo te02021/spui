@@ -52,7 +52,8 @@
     function conectar(el) {
         if (typeof mqtt === 'undefined') return;
 
-        var topic = el.dataset.spuiMqttTopic;
+        // Uno o varios, separados por espacio (el Historial escucha dos).
+        var topics = (el.dataset.spuiMqttTopic || '').split(/\s+/).filter(Boolean);
         var cliente = mqtt.connect(el.dataset.spuiMqttUrl, {
             username: el.dataset.spuiMqttUsuario,
             password: el.dataset.spuiMqttPassword,
@@ -66,7 +67,7 @@
 
         var yaConecto = false;
         cliente.on('connect', function () {
-            cliente.subscribe(topic);
+            cliente.subscribe(topics);
             // Si el socket se cortó y volvió, pudo haberse perdido un aviso en
             // el medio (se publican sin retain): una vuelta a pedir la tabla
             // lo cubre. La primera conexión no lo necesita, la página es nueva.

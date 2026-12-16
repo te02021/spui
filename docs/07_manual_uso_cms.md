@@ -119,6 +119,21 @@ En el listado, la columna **Última actividad** muestra el último heartbeat y e
 
 **Botón Telemetría:** abre el histórico de ese reproductor (ver 5).
 
+**Botón Historial** (en **Más**, desde el 16/12/2026): lo que le pasó al reproductor, en una página propia (`/spui/reproductores/{id}/historial`). Sirve para saber qué pasó sin ir hasta la Pi ni leer su journal.
+
+- **Arriba, un resumen de las últimas 24 h y de los últimos 7 días:**
+  - **Conectado:** cuánto tiempo, y qué parte del período. Sale de los avisos de conexión del CMS, así que cuenta desde que existe el Historial; antes de eso dice «Sin datos».
+  - **Cortes:** cuántos, y cuánto duró el más largo.
+  - **Reinicios:** inesperados (el programa se cerró por un fallo, o la Pi se apagó sin cerrar: un corte de luz), pedidos (desde el CMS, cuando exista esa acción) y ordenados (una actualización, un reinicio del equipo).
+  - **Problemas abiertos:** los que la Pi informa ahora en su diagnóstico.
+- **Abajo, la línea de tiempo**, agrupada por día y con lo más nuevo arriba. Cada evento dice la hora, qué pasó, de qué tipo es y quién lo anotó: **la Pi** (arrancó, perdió la red o volvió, dejó de sincronizar con el servidor o volvió, encendió o apagó la pantalla, detectó la pantalla, descartó un archivo dañado, se cerró mostrando un contenido, pasó los 80 °C, recibió una alerta y cuánto tardó, apareció o se resolvió un problema) o **el CMS** (se conectó, se desconectó, se regeneró la clave). Lo que requiere atención tiene una franja ámbar.
+- **Hora con ≈:** la Pi lo anotó antes de poder confirmar su reloj (por ejemplo, arrancó sin red y se reinició antes de recuperarla). Es aproximada.
+- **Filtros:** **Período** (últimas 24 h, 7 días —el de entrada—, 30 días o todo), **Tipo** y **Nivel**, y un buscador en el texto. Cada opción dice cuántos eventos hay.
+- **Exportar CSV:** baja lo que se está viendo, con los mismos filtros, para abrir en Excel.
+- **Lo que pasa sin red llega después:** la Pi lo guarda (hasta 5000 eventos) y lo manda cuando vuelve, con la hora en que pasó. Por eso, después de un corte, aparecen de golpe varios eventos con horas anteriores.
+- **Se actualiza sola,** sin recargar, cuando llegan eventos nuevos o el equipo se conecta o se desconecta.
+- **Se guardan 90 días** (`SPUI_HISTORIAL_DIAS`); después se borran solos.
+
 **Editar**, **Sincronizar** y **Regenerar clave** quedan bloqueados mientras el reproductor esté desconectado (ver 6). **Eliminar no**, a propósito: dar de baja un equipo es justamente lo que se hace cuando se rompió y no va a volver. Al eliminarlo se revoca también su usuario del broker MQTT.
 
 **Configurar la Pi** — en `/etc/spui/spui.env`:

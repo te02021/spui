@@ -29,7 +29,19 @@ import os
 import threading
 import time
 
+from spui import eventos
+
 logger = logging.getLogger('spui.telemetria')
+
+# Historial (diciembre 2026): se anota al pasar TEMP_ALTA y al volver bajo
+# TEMP_NORMAL. 80 °C es también el umbral por defecto del CMS
+# (spui_temp_alerta_default); el margen evita anotar ida y vuelta.
+TEMP_ALTA = 80.0
+TEMP_NORMAL = 75.0
+
+
+def _grados(celsius: float) -> str:
+    return f'{celsius:.1f}'.replace('.', ',') + ' °C'
 
 try:
     import psutil
@@ -338,9 +350,11 @@ class TelemetriaPublisher(threading.Thread):
     # ── Recopilación de métricas ──────────────────────────────────────────────
 
     def _recopilar(self) -> dict:
+        temperatura = self._leer_temperatura()
+        self._vigilar_temperatura(temperatura)
         return {
             'reproductor_id':         self._reproductor_id,
-            'temperatura_soc_celsius': self._leer_temperatura(),
+            'temperatura_soc_celsius': temperatura,
             # Promedio desde la publicación anterior (un minuto). Opcional:
             # un CMS viejo lo ignora.
             'uso_cpu_porcentaje':     self._cpu.leer(),
@@ -351,6 +365,20 @@ class TelemetriaPublisher(threading.Thread):
             'espacio_disco_total_mb': self._leer_disco_total(),
             'latencia_red_ms':        self._network.medir_latencia_ms() if self._network else None,
         }
+
+    def _vigilar_temperatura(self, temperatura: float | None) -> None:
+        """Al Historial al pasar TEMP_ALTA y al volver bajo TEMP_NORMAL."""
+        if temperatura is None:
+            return
+        alta = getattr(self, '_temp_alta', False)
+        if not alta and temperatura >= TEMP_ALTA:
+            self._temp_alta = True
+            eventos.registrar('temperatura', 'atencion', f'Pasó los {TEMP_ALTA:.0f} °C ({_grados(temperatura)}).',
+                              {'celsius': temperatura})
+        elif alta and temperatura < TEMP_NORMAL:
+            self._temp_alta = False
+            eventos.registrar('temperatura', 'info', f'Volvió a lo normal ({_grados(temperatura)}).',
+                              {'celsius': temperatura})
 
     def _leer_temperatura(self) -> float | None:
         # Pi: sensor térmico expuesto como archivo de texto (mili-°C)

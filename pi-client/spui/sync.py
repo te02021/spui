@@ -17,6 +17,8 @@ from datetime import datetime
 
 import requests
 
+from spui import eventos
+
 logger = logging.getLogger(__name__)
 
 # El CMS acepta hasta 4 syncs por minuto por reproductor (antes 2): por debajo de 30 s
@@ -151,6 +153,33 @@ class SyncClient:
             logger.warning('Heartbeat falló: %s', exc)
             return False
 
+    def enviar_eventos(self, eventos: list[dict]) -> list[str] | None:
+        """
+        Manda un lote del Historial (spui/eventos.py) a POST /reproductores/eventos.
+        Devuelve los uid que el CMS confirmó (se pueden borrar), o None si no
+        se pudo: sin red, un 429 o un CMS anterior a diciembre 2026 (404), y
+        los eventos quedan para la próxima vuelta. Nunca lanza.
+        """
+        try:
+            resp = self._session.post(f'{self._base}/reproductores/eventos', json={'eventos': eventos}, timeout=10)
+        except Exception as exc:
+            logger.debug('Eventos sin enviar (%s): quedan para la próxima vuelta.', exc)
+            return None
+        if resp.status_code == 429:
+            return None
+        if not resp.ok:
+            # Una vez por código: un CMS viejo daría 404 en cada vuelta.
+            avisados = self.__dict__.setdefault('_eventos_avisados', set())
+            if resp.status_code not in avisados:
+                avisados.add(resp.status_code)
+                logger.warning('El CMS rechazó los eventos del historial (HTTP %s): quedan guardados en la Pi.', resp.status_code)
+            return None
+        try:
+            recibidos = resp.json().get('recibidos')
+        except (ValueError, AttributeError):
+            return None
+        return [str(u) for u in recibidos] if isinstance(recibidos, list) else None
+
     def _hora_del_cms(self, data, ida_y_vuelta: float) -> None:
         if self._reloj is not None and isinstance(data, dict):
             self._reloj.registrar_servidor(data.get('servidor_ts'), ida_y_vuelta)
@@ -225,6 +254,8 @@ class SyncClient:
                 os.fsync(fh.fileno())  # que un corte de luz no deje el archivo vacío tras el replace
 
             if hash_esperado and not self._hash_ok(parcial, hash_esperado):
+                eventos.registrar('reproduccion', 'atencion', f'Se descartó la descarga de «{nombre}»: llegó distinta de la del CMS.',
+                                  {'archivo': nombre}, clave='descarga:' + nombre)
                 raise ValueError(f'Hash SHA-256 incorrecto para {nombre}: se descarta la descarga')
             if os.path.getsize(parcial) == 0:
                 raise ValueError(f'{nombre} llegó vacío: se descarta la descarga')
@@ -276,6 +307,9 @@ class SyncClient:
             return True
 
         logger.warning('Archivo del caché alterado o incompleto (hash distinto): %s — se descarta.', os.path.basename(ruta))
+        eventos.registrar('reproduccion', 'atencion',
+                          f'Se descartó «{os.path.basename(ruta)}» de lo guardado: estaba dañado. Se vuelve a bajar del CMS.',
+                          {'archivo': os.path.basename(ruta)})
         with self._lock_validos:
             self._validos.pop(ruta, None)
         try:
