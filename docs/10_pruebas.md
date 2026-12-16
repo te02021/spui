@@ -32,7 +32,6 @@ Todo lo que se podía probar con una Pi, el monitor Philips y la PC ya está hec
 |---|---|---|---|
 | **CP02** — segmentación | Un **segundo reproductor real** (otra Pi con su pantalla), dado de alta en otra pantalla, y si se puede, en otra ubicación o edificio | Tres reglas de Programación con playlists distintas: una por pantalla, una por ubicación y una por edificio, más una global de menor prioridad. Cada Pi tiene que mostrar sólo lo suyo; se mira en el journal de cada una (`Sync OK … programacion=`) y en la pantalla. Detalle en §3, CP02 | Por cada regla: qué reproductor la recibió y cuál no. 1 vuelta por nivel de alcance |
 | **CP10 con Smart TV** — apagado por CEC y oscurecido por software | Un **TV con HDMI-CEC** (Anynet+, Bravia Sync, SimpLink…) activado en su menú | `cec-client -l` en la Pi tiene que listarlo. Misma regla energética que con el Philips (5 min, brillo 30 %): el TV tiene que apagarse en standby por CEC (no por corte de señal) y la imagen verse oscurecida por VLC, porque un TV no expone DDC/CI | Si apagó por CEC o cayó a corte de señal (lo dice el log), si volvió a la hora y cómo se vio el brillo |
-| **Complementaria QR** (RF10) | Un celular que llegue al servidor del código | Pasos de "Complementaria QR" (§3): 3 escaneos con contador en vivo, cambio de destino sin rehacer el código, vencido | Contador, destino abierto en cada paso y si el vencido redirige o no |
 
 Lo que no es una prueba está en `README.md` §6, ordenado según el Informe.
 
@@ -423,7 +422,7 @@ Con el CMS en la PC de desarrollo en lugar de la VM: el celular en la misma red 
 
 | Fecha | Escaneos contados en vivo (1) | Destino nuevo sin rehacer (2–3) | Vencido (4–5) | Observaciones |
 |---|---|---|---|---|
-| | | | | |
+| 15/12/2026 | ✅ | ✅ | ✅ | VM de ensayo por Tailscale, escaneando desde el TV con la Pi del banco. Lo hizo Mateo siguiendo esta guía |
 
 ### CP11 y CP12 — Carga y alerta simultánea
 
