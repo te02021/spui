@@ -192,6 +192,7 @@ Una fila por intervención, la más nueva arriba. Si algo falló, se anota igual
 
 | Fecha | Dónde | Qué se hizo | Quién | Resultado |
 |---|---|---|---|---|
+| 15/12/2026 | VM de ensayo y Pi del banco | Código a `a45527f` en la VM (§1.1) y en la Pi (`deploy.ps1`, §3): Programación a horario | Mateo | ✅ Regla de prueba de 21:00 a 21:02: la Pi anotó «Cambio de programación en 1 min», entró a las 21:00:01 y salió a las 21:02:01 (sync periódico en 5 min). El listado pasó a «En horario» y volvió a «Fuera de horario» a esas horas |
 | 15/12/2026 | VM de ensayo (`spui-vm`) | Código a `8b8fa59` (§1.1): Energía con «Apagada todo el día» e íconos. Horario del piloto cargado: lunes a viernes de 8 a 15, sábado y domingo apagada todo el día | Mateo | ✅ Versión y assets verificados; `spui-telemetria` activo |
 | 15/12/2026 | Pi del banco (`spui-pi-01`), por la red local | Actualizaciones del sistema (§4): 107, 82 de seguridad; reinicio por kernel (6.12.96 → 6.12.119), firmware y programa de arranque | Mateo | ✅ Arrancó con el kernel nuevo, endurecimiento intacto, `Sync OK` y MQTT `online`, cronograma en pantalla. `estado` seguía diciendo «falta reiniciar» después del reinicio: corregido en `endurecer.sh`, llega a la Pi con el próximo `deploy.ps1` |
 | 15/12/2026 | Pi del banco (`spui-pi-01`), por la red local | `deploy.ps1` (§3), versión `f5eb594`, para llevar el `endurecer.sh` nuevo antes de las actualizaciones (§4) | Mateo | ✅ Endurecimiento intacto, corre como `spui`, permisos de `spui.env` y `/opt/spui` correctos, `Sync OK` y MQTT `online` contra la VM de ensayo |

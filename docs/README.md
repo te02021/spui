@@ -120,6 +120,8 @@ Verificados contra código. Si algo "deja de andar", empezar por acá.
 
 23. **No hay tipo de contenido YouTube** (desde el 28/10/2026): VLC no abre el link y YouTube frena las descargas desde la Pi ("confirmá que no sos un bot"). Un video de YouTube se baja desde la PC y se sube como video. Ver `06` §5. Si una Pi tiene instalados Deno, ffmpeg o `yt-dlp` de la prueba de ese día, no molestan: el cliente ya no los usa.
 
+24. **La Pi no conoce los horarios de Programación; el CMS le avisa cuándo cambian** (desde el 15/12/2026). Qué regla vale lo decide el CMS en cada sync (`HorarioProgramacionService`), y el sync manda `proximo_cambio_seg`: cuánto falta para que empiece o termine la próxima regla de esa pantalla, o para la medianoche. La Pi vuelve a sincronizar en ese momento aunque falte para su intervalo. Un cliente anterior a esa fecha ignora el dato y cambia recién en su sync periódico (hasta 5 minutos tarde). El **horario energético**, en cambio, la Pi lo tiene de la semana entera y lo aplica sola. En el CMS, la etiqueta de cada regla dice **En horario** o **Fuera de horario**, no sólo si está activa.
+
 ---
 
 ## 4. Convención de placeholders — no escribir IPs concretas
