@@ -343,27 +343,83 @@ timedatectl   # "System clock synchronized: yes"
 - el destino se cambia sin rehacer el código: el mismo código, ya impreso o en pantalla, lleva al destino nuevo;
 - un código vencido no redirige a ningún lado.
 
-**Necesita:** un celular y que ese celular llegue al servidor que figura en el código.
-- **Con el CMS en la PC de desarrollo:** el celular en la misma red y el 80 abierto con `config/servicios/abrir-firewall-desarrollo.ps1` (al terminar, `-Quitar`).
-- **Con el CMS en la VM de ensayo:** el celular con Tailscale.
-- **En producción:** cualquier celular con internet.
+Se escanea **desde la pantalla del TV**, así se prueba también que la Pi lo dibuja legible. Lleva unos 20 minutos.
 
-**Preparación:** un contenido QR nuevo, con destino A (por ejemplo, la web de la UNRaf) y sin vencimiento, en la playlist de la Pi, para escanearlo **desde la pantalla**. Así se prueba también que la Pi lo dibuja legible. En el panel, el modal **Ver** de ese contenido queda abierto con el contador en 0.
+#### Antes de empezar: cómo funciona el código y qué hace falta
 
-**Pasos:**
-1. Escanear 3 veces desde la pantalla, cerrando la página entre escaneo y escaneo.
-2. Editar el contenido: destino B (otra página cualquiera). Guardar, sin tocar la pantalla ni rehacer nada.
-3. Escanear 1 vez el mismo código.
-4. Editar: vencimiento en el pasado (o ayer). Guardar.
-5. Escanear 1 vez más.
+El QR **no** guarda el destino (la web de la UNRaf, por ejemplo): guarda una dirección del propio CMS, `…/api/spui/qr/<número>/r`, que cuenta el escaneo y recién ahí manda al destino. Por eso el destino se puede cambiar sin rehacer el código. Consecuencias:
 
-**Qué tiene que pasar:**
+1. **El celular tiene que llegar al CMS**, no sólo a internet. Con el CMS en la VM de ensayo, el CMS sólo se alcanza por Tailscale:
+   - instalar la app **Tailscale** en el celular (Play Store o App Store);
+   - abrirla e iniciar sesión **con la misma cuenta** que la VM y la Pi;
+   - dejarla **conectada** (el interruptor de la app en *Connected* / *Conectado*) durante toda la prueba.
+2. **El código guarda la dirección por la que estás entrando al panel al crearlo.** Hay que crearlo entrando por la dirección de Tailscale, `https://<nombre_vm>.<tailnet>.ts.net/Intranet/public/spui` (la misma que figura en el journal de la Pi como `API: https://…`, cambiando `api/spui` por `spui`). **No** por `spui-vm.mshome.net`: esa dirección sólo existe en la PC de la VM, y un QR creado desde ahí no abre en ningún celular.
+3. **Para el contador en vivo,** el panel tiene que estar abierto en una computadora (no en el mismo celular con el que se escanea), en el modal **Ver** del contenido.
+
+Con el CMS en la PC de desarrollo en lugar de la VM: el celular en la misma red Wi-Fi que la PC y el puerto 80 abierto con `config/servicios/abrir-firewall-desarrollo.ps1` (al terminar, el mismo script con `-Quitar`). En producción alcanza cualquier celular con internet.
+
+#### Preparación (en el panel, desde una computadora, por la dirección de Tailscale)
+
+1. **Crear el código:** **Contenidos → + Nuevo contenido**.
+   - Tipo: **QR**.
+   - Título: `Prueba QR`.
+   - Enlace de destino: `https://www.unraf.edu.ar` (destino **A**).
+   - Vence el: **vacío**.
+   - Guardar.
+2. **Una playlist sólo con ese código:** **Playlists → + Nueva playlist**.
+   - Nombre: `Prueba QR`.
+   - **Editar ítems** → en la lista de abajo, agregar `Prueba QR` → **Guardar** de esa ventana → **Guardar** de la playlist.
+   - Con un solo ítem, la pantalla lo muestra fijo (sin pasar a otro contenido).
+3. **Ponerla en la pantalla con una regla temporal:** **Programación → + Nueva regla**.
+   - Playlist: `Prueba QR`.
+   - Pantallas: **Una pantalla** → la del TV.
+   - Horario: **Todo el día**.
+   - Vigente desde: hoy. Hasta: **hoy** (así, si te olvidás de borrarla, deja de valer a la medianoche).
+   - Días: todos.
+   - Prioridad: **100** (más que cualquier otra regla).
+   - Guardar. En unos segundos el TV muestra el código, y la regla dice **En horario**.
+4. **Abrir el contador:** **Contenidos** → en la tarjeta `Prueba QR`, **Ver**. Abajo dice **Escaneos: 0**. Dejar este modal abierto.
+
+#### Pasos
+
+1. **Tres escaneos.** Con la cámara del celular apuntando al TV:
+   - el celular muestra un enlace antes de abrirlo: tiene que empezar con `https://<nombre_vm>.<tailnet>.ts.net/` y terminar en `/r`. Si empieza con otra cosa, el código se creó desde otra dirección: ver «Si algo no anda»;
+   - abrirlo: tiene que llegar a la web de la UNRaf (destino A);
+   - mirar el modal Ver en la computadora: **Escaneos** sube a 1 sin tocar nada;
+   - cerrar la pestaña en el celular y repetir dos veces más (2, 3).
+2. **Cambiar el destino sin tocar el código:** en **Contenidos**, tarjeta `Prueba QR` → **Más → Editar**.
+   - Enlace de destino: `https://www.google.com` (destino **B**).
+   - Guardar. El TV sigue mostrando **el mismo código**: no hay que hacer nada en la pantalla.
+3. **Un escaneo:** el mismo código ahora abre **Google** (B). Volver a abrir **Ver**: Escaneos en **4**.
+4. **Hacerlo vencer:** **Más → Editar** del contenido.
+   - Vence el: la hora actual **más 2 minutos** (el formulario no acepta una fecha pasada).
+   - Guardar y **esperar a que pase esa hora**.
+5. **Un escaneo más,** desde el TV: el código vencido sigue en pantalla, y al abrirlo tiene que aparecer una página de la UNRaf que dice **«Este código venció»**, sin llevar ni a A ni a B. En **Ver**: Escaneos sigue en **4**, y Vigencia dice **«Vencido: ya no redirige»**.
+
+#### Qué tiene que pasar
 
 | Paso | Esperado |
 |---|---|
 | 1 | Cada escaneo abre A, y el contador del modal sube 1, 2, 3 **sin recargar la página** |
 | 2–3 | El mismo código abre **B**. Contador en 4 |
-| 4–5 | Aparece la página de "no disponible" de la UNRaf, no A ni B, y el contador **no** sube |
+| 4–5 | Aparece «Este código venció», no A ni B, y el contador **no** sube |
+
+#### Al terminar: dejar todo como estaba
+
+1. **Programación** → tarjeta de la regla `Prueba QR` → **Más → Eliminar**. El TV vuelve a su playlist en segundos.
+2. **Playlists** → `Prueba QR` → **Más → Eliminar**.
+3. **Contenidos** → `Prueba QR` → **Más → Eliminar** (se borra también su código).
+
+#### Si algo no anda
+
+| Síntoma | Causa | Qué hacer |
+|---|---|---|
+| El celular dice que no encuentra el sitio | Tailscale apagado en el celular, o con otra cuenta | Abrir la app Tailscale, conectarla con la misma cuenta y volver a escanear |
+| El enlace no empieza con `https://<nombre_vm>.<tailnet>.ts.net/` | El código se creó entrando al panel por otra dirección | Entrar al panel por la dirección de Tailscale y abrir **Contenidos**: el panel nota que esa dirección es mejor que la guardada, rehace el código solo y le avisa al TV, que lo muestra en segundos. No hay un botón para esto. Si sigue igual, eliminar el contenido y crearlo de nuevo por esa dirección |
+| El celular abre el destino, pero el contador no se mueve | El canal en vivo del panel no está conectado | Cerrar y volver a abrir **Ver**: si el número subió, el escaneo se contó y lo que falla es sólo el aviso en vivo. Anotarlo en Observaciones |
+| El TV no muestra el código | La regla no está **En horario**, o el reproductor está desconectado | Revisar la regla en Programación y el estado del reproductor en el Dashboard |
+
+#### Registro
 
 | Fecha | Escaneos contados en vivo (1) | Destino nuevo sin rehacer (2–3) | Vencido (4–5) | Observaciones |
 |---|---|---|---|---|
