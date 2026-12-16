@@ -1022,7 +1022,7 @@ Qué buscar:
 
 | Fecha | Servidor disponible | Pantalla con contenido en horario | Encendido y apagado a la hora | Incidentes | Observaciones |
 |---|---|---|---|---|---|
-| 16/12 | | | | | |
+| 16/12 |Funciona |funciona |funciona |el brillo  se cambio varias veces y en pocas ocasiones el monitor por señal respondia correctamente, se bajo a 3% y quedo alli, no hubo forma de subirlo al 100% |asegurar que el cambio de brillo funciona sea cual sea la situacion de la pantalla |
 | 17/12 | No (paro) | | | | |
 | 18/12 | | | | | |
 | 19–20/12 | No (fin de semana) | Apagada por horario | | | |
