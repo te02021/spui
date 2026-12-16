@@ -105,7 +105,7 @@ class PantallaCmsController extends AbstractController
             $this->em()->persist($pantalla);
             $this->em()->flush();
             $this->comandoPublisher->pedirSyncAhora($reproductores, 'pantalla');
-            $msg = 'Pantalla "' . $pantalla->getNombre() . '" creada correctamente.';
+            $msg = 'Pantalla «' . $pantalla->getNombre() . '» creada correctamente.';
             if ($request->isXmlHttpRequest()) {
                 return $this->json(['success' => true, 'message' => $msg]);
             }
@@ -144,7 +144,7 @@ class PantallaCmsController extends AbstractController
 
             $this->em()->flush();
             $this->comandoPublisher->pedirSyncAhora($reproductores, 'pantalla');
-            $msg = 'Pantalla "' . $pantalla->getNombre() . '" actualizada.';
+            $msg = 'Pantalla «' . $pantalla->getNombre() . '» actualizada.';
             if ($request->isXmlHttpRequest()) {
                 return $this->json(['success' => true, 'message' => $msg]);
             }
@@ -183,7 +183,7 @@ class PantallaCmsController extends AbstractController
         $pantalla->setActiva(!$pantalla->isActiva());
         $this->em()->flush();
         $this->comandoPublisher->pedirSyncAhora($reproductores, 'pantalla');
-        $msg = 'Pantalla "' . $pantalla->getNombre() . '" ' . ($pantalla->isActiva() ? 'activada' : 'desactivada') . '.';
+        $msg = 'Pantalla «' . $pantalla->getNombre() . '» ' . ($pantalla->isActiva() ? 'activada' : 'desactivada') . '.';
         if ($request->isXmlHttpRequest()) {
             return $this->json(['success' => true, 'message' => $msg]);
         }
@@ -220,7 +220,7 @@ class PantallaCmsController extends AbstractController
         $nombre = $pantalla->getNombre();
         $this->em()->remove($pantalla);
         $this->em()->flush();
-        $msg = 'Pantalla "' . $nombre . '" eliminada.';
+        $msg = 'Pantalla «' . $nombre . '» eliminada.';
         if ($request->isXmlHttpRequest()) {
             return $this->json(['success' => true, 'message' => $msg]);
         }

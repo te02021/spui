@@ -112,6 +112,16 @@ class MonitorSinCecTest(unittest.TestCase):
         self.assertTrue(g.esta_apagada())
         self.assertIn(['--output', 'HDMI-1', '--off'], p.xrandr_args())
 
+    def test_apagada_todo_el_dia(self):
+        # "Apagada todo el día" del CMS (15/12/2026) llega como 00:00 a 00:00:
+        # apagada a cualquier hora de ese día, también a la medianoche.
+        p = _Pantalla(cec=False)
+        g = gestor(p)
+        g.actualizar_reglas([{'dia_semana': 1, 'hora_encendido': '00:00', 'hora_apagado': '00:00', 'nivel_brillo': 100}])
+        for hora in (0, 8, 12, 23):
+            g.aplicar(ahora=datetime(2026, 10, 12, hora, 0))
+            self.assertTrue(g.esta_apagada(), f'encendida a las {hora}:00')
+
     def test_al_reencender_restablece_la_senal_y_xrandr_no_toca_el_brillo(self):
         p = _Pantalla(cec=False)
         g = gestor(p)

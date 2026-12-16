@@ -71,7 +71,7 @@ class CronogramaCmsController extends AbstractController
         }
 
         return $this->json([
-            'title' => 'Ítems de «' . $contenido->getTitulo() . '»',
+            'title' => 'Editar ítems de «' . $contenido->getTitulo() . '»',
             'html'  => $this->renderView('@SPUI/cronograma/_items.html.twig', [
                 'contenido'   => $contenido,
                 'items'       => $this->itemRepo->findAllByContenidoOrdenado($contenido),

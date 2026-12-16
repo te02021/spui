@@ -65,6 +65,11 @@
         // nodo, asi que se reemplaza el bloque entero.
         if (viejo.children.length !== nuevo.children.length) {
             viejo.innerHTML = nuevo.innerHTML;
+            // Y la clase y los data-* del propio elemento: una etiqueta que
+            // pasa de "Fuera de horario" a "En horario" suma el punto que late
+            // (un hijo más) y cambia de color; sin esto quedaba con el texto
+            // nuevo y el color viejo (15/12/2026).
+            copiarAtributos(viejo, nuevo);
             return 1;
         }
 

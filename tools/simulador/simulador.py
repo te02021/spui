@@ -26,6 +26,15 @@ Uso (desde apps/spui):
   D:\\tools\\spui-python\\Scripts\\python.exe tools/simulador/simulador.py carga -n 50 --minutos 10
   ... simulador.py rafaga -n 50 -r 5
   ... simulador.py alerta -n 100 -r 10
+
+Contra un servidor Linux (la VM local o la de la intranet), el simulador sigue
+en esta PC y el servidor es otro equipo, como con Pi reales. sim.php, la sesión
+de prueba y la medición de CPU y RAM corren allá por SSH (clave, sin contraseña):
+  ... simulador.py carga --ssh mateo@spui-vm.mshome.net --mqtt-ca sistema
+      --api https://<nombre_vm>.<tailnet>.ts.net/Intranet/public/api/spui
+      --mqtt-host <nombre_vm>.<tailnet>.ts.net
+La sesión de prueba corre como www-data con `sudo -n`: hace falta la regla de
+sudoers de docs/08_pendientes_vm.md.
 """
 
 import argparse
@@ -34,6 +43,7 @@ import os
 import platform
 import random
 import re
+import shlex
 import statistics
 import subprocess
 import sys
@@ -43,7 +53,11 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+import ssl
+
+import certifi
 import requests
+from requests.adapters import HTTPAdapter
 
 # Se importan módulos de pi-client/: sin esto Python dejaría .pyc ahí y
 # deploy.ps1 los copiaría a la Pi.
@@ -110,6 +124,29 @@ class SesionMedida(requests.Session):
         return r
 
 
+class AdaptadorTLS(HTTPAdapter):
+    """
+    HTTPS con las CA cargadas una sola vez para todo el proceso.
+
+    requests carga el paquete de CA en cada conexión nueva: ~210 ms en esta PC
+    (04/12/2026). Contra un servidor por HTTPS, con un pedido por minuto,
+    Apache ya cerró la conexión anterior y CADA pedido lo pagaba: el p95 medía
+    al cliente, no al CMS (213 ms un heartbeat que el servidor contesta en 20).
+    El certificado se sigue validando igual: CERT_REQUIRED y el nombre del host.
+    """
+    _contexto = None
+
+    def init_poolmanager(self, *args, **kwargs):
+        if AdaptadorTLS._contexto is None:
+            AdaptadorTLS._contexto = ssl.create_default_context(cafile=certifi.where())
+        kwargs['ssl_context'] = AdaptadorTLS._contexto
+        return super().init_poolmanager(*args, **kwargs)
+
+    def cert_verify(self, conn, url, verify, cert):
+        # No le pasa las CA a cada conexión: ya las tiene el contexto compartido.
+        pass
+
+
 def _endpoint(url: str) -> str:
     return re.sub(r'/\d+', '/{id}', url.split('/api/spui', 1)[-1].split('?')[0]) or url
 
@@ -133,6 +170,7 @@ class ReproductorSimulado:
         self._args = args
         self.cliente = SyncClient(args.api, datos['api_key'], carpeta_media)
         sesion = SesionMedida(medidor, self.id)
+        sesion.mount('https://', AdaptadorTLS())
         sesion.headers.update(self.cliente._session.headers)
         self.cliente._session = sesion
         self.mqtt = None
@@ -244,12 +282,104 @@ class MuestreadorServidor(threading.Thread):
         self._fin.set()
 
 
+# Con --ssh, el servidor es otro equipo: lo que corría acá corre allá.
+REMOTO: str | None = None
+RAIZ_REMOTA = '/var/www/html/Intranet/apps/spui'
+
+
+def ssh(comando: str) -> subprocess.CompletedProcess:
+    """Un comando en el servidor. BatchMode: si la clave no alcanza, falla en vez de quedarse esperando."""
+    return subprocess.run(['ssh', '-o', 'BatchMode=yes', REMOTO, comando], capture_output=True, text=True,
+                          encoding='utf-8')
+
+
+# Muestreador del servidor remoto: sólo la biblioteca estándar y /proc, para
+# no instalarle nada. Mismas medidas que MuestreadorServidor (el % de CPU de
+# un proceso es sobre un núcleo). La primera línea describe el equipo.
+SCRIPT_MUESTREO = r'''
+import json, os, sys, time
+TCK, PAG = os.sysconf('SC_CLK_TCK'), os.sysconf('SC_PAGE_SIZE')
+NOMBRES = {'apache2': 'Apache', 'php-fpm8.4': 'PHP', 'php': 'PHP', 'mysqld': 'MySQL', 'mosquitto': 'Mosquitto'}
+def cpu():
+    v = list(map(int, open('/proc/stat').readline().split()[1:]))
+    return sum(v), v[3] + v[4]
+def mem():
+    d = {l.split(':')[0]: int(l.split()[1]) for l in open('/proc/meminfo')}
+    return d['MemTotal'], d['MemAvailable']
+def procs():
+    r = {}
+    for p in os.listdir('/proc'):
+        if not p.isdigit():
+            continue
+        try:
+            s = open('/proc/%s/stat' % p).read()
+        except OSError:
+            continue
+        n = NOMBRES.get(s[s.index('(') + 1:s.rindex(')')])
+        if n:
+            f = s[s.rindex(')') + 2:].split()
+            r[int(p)] = (n, int(f[11]) + int(f[12]), int(f[21]) * PAG)
+    return r
+u = os.uname()
+print(json.dumps({'equipo': {'nombre': u.nodename, 'so': u.sysname + ' ' + u.release, 'nucleos': os.cpu_count(),
+                             'ram_gb': round(mem()[0] / 1048576, 1)}}), flush=True)
+cada = float(sys.argv[1])
+t0, i0 = cpu(); p0 = procs(); ts = time.time()
+while True:
+    time.sleep(cada)
+    t1, i1 = cpu(); p1 = procs(); ahora = time.time(); total, libre = mem()
+    por = {}
+    for pid, (n, ticks, rss) in p1.items():
+        acc = por.setdefault(n, {'cpu': 0.0, 'ram_mb': 0.0})
+        if pid in p0:
+            acc['cpu'] += 100 * (ticks - p0[pid][1]) / TCK / (ahora - ts)
+        acc['ram_mb'] += rss / 1048576
+    print(json.dumps({'t': ahora, 'cpu_total': 100 * (1 - (i1 - i0) / max(1, t1 - t0)),
+                      'ram_total_pct': 100 * (1 - libre / total), 'procesos': por}), flush=True)
+    t0, i0, p0, ts = t1, i1, p1, ahora
+'''
+
+
+class MuestreadorRemoto(threading.Thread):
+    """Lo mismo que MuestreadorServidor, medido en el servidor por SSH."""
+
+    def __init__(self, cada_seg=5):
+        super().__init__(daemon=True)
+        self._cada = cada_seg
+        self._proc = None
+        self.muestras: list[dict] = []
+        self.equipo: dict | None = None
+
+    def run(self):
+        self._proc = subprocess.Popen(['ssh', '-o', 'BatchMode=yes', REMOTO, 'python3', '-u', '-', str(self._cada)],
+                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                      text=True, encoding='utf-8')
+        self._proc.stdin.write(SCRIPT_MUESTREO)
+        self._proc.stdin.close()
+        for linea in self._proc.stdout:
+            try:
+                dato = json.loads(linea)
+            except ValueError:
+                continue
+            if 'equipo' in dato:
+                self.equipo = dato['equipo']
+            else:
+                self.muestras.append(dato)
+
+    def detener(self):
+        if self._proc is not None and self._proc.poll() is None:
+            self._proc.terminate()
+
+
 # ── Helpers del CMS (sim.php) ───────────────────────────────────────────────
 
 def sim_php(*args, tolerar_error: bool = False) -> dict:
     """Corre sim.php; si termina con error, corta la corrida con el motivo (nunca sigue de largo)."""
-    r = subprocess.run(['php', str(AQUI / 'sim.php'), *map(str, args)], capture_output=True, text=True,
-                       encoding='utf-8', cwd=str(SPUI))
+    if REMOTO:
+        r = ssh(f'cd {shlex.quote(RAIZ_REMOTA)} && php tools/simulador/sim.php ' + ' '.join(shlex.quote(str(a)) for a in args))
+    else:
+        r = subprocess.run(['php', str(AQUI / 'sim.php'), *map(str, args)], capture_output=True, text=True,
+                           encoding='utf-8', cwd=str(SPUI))
     try:
         datos = json.loads(r.stdout)
     except ValueError:
@@ -260,15 +390,28 @@ def sim_php(*args, tolerar_error: bool = False) -> dict:
     return datos
 
 
-def sesion_cms() -> tuple[requests.Session, str]:
+def url_cms(args) -> str:
+    """El panel, a partir de la API: lo que está antes de /api/spui, más /spui (con el prefijo que tenga)."""
+    return args.api.rsplit('/api/spui', 1)[0] + '/spui'
+
+
+def sesion_cms(args) -> tuple[requests.Session, str]:
     """Sesión del panel (la misma de tools/verificacion) y el token CSRF de las acciones."""
-    salida = subprocess.run(['php', str(SPUI / 'tools/verificacion/sesion.php')], capture_output=True, text=True,
-                            cwd=str(SPUI)).stdout.strip().splitlines()
+    if REMOTO:
+        # Como www-data: la sesión la lee PHP-FPM, que corre con ese usuario.
+        r = ssh(f'sudo -n -u www-data php {shlex.quote(RAIZ_REMOTA)}/tools/verificacion/sesion.php')
+        if r.returncode != 0:
+            raise RuntimeError('No se pudo crear la sesión de prueba en el servidor. ¿Está la regla de sudoers '
+                               f'para sesion.php (docs/08_pendientes_vm.md)? {r.stderr.strip()}')
+        salida = r.stdout.strip().splitlines()
+    else:
+        salida = subprocess.run(['php', str(SPUI / 'tools/verificacion/sesion.php')], capture_output=True, text=True,
+                                cwd=str(SPUI)).stdout.strip().splitlines()
     s = requests.Session()
     # Como cabecera y no con s.cookies.set(): el cookiejar de Python no asocia
     # una cookie a un host sin punto ("intranet") y no la mandaba.
     s.headers['Cookie'] = f'PHPSESSID={salida[-1]}'
-    r = s.get('http://intranet/spui/alertas', timeout=30, allow_redirects=False)
+    r = s.get(f'{url_cms(args)}/alertas', timeout=30, allow_redirects=False)
     if r.status_code in (301, 302, 303):
         raise RuntimeError(f'El CMS redirigió al login ({r.headers.get("Location")}): la sesión de prueba no sirvió.')
     html = r.text
@@ -283,7 +426,11 @@ def sesion_cms() -> tuple[requests.Session, str]:
 def preparar(args, n, medidor):
     print(f'Preparando {n} reproductores [SIM]…', flush=True)
     resumen = sim_php('preparar', n, *([f'--playlist={args.playlist}'] if args.playlist else []))
-    estado = json.loads((AQUI / '.sim' / 'estado.json').read_text(encoding='utf-8'))
+    if REMOTO:
+        # sim.php lo escribió allá: claves de los [SIM], se leen por SSH y no se copian acá.
+        estado = json.loads(ssh(f'cat {shlex.quote(RAIZ_REMOTA)}/tools/simulador/.sim/estado.json').stdout)
+    else:
+        estado = json.loads((AQUI / '.sim' / 'estado.json').read_text(encoding='utf-8'))
     carpeta = tempfile.mkdtemp(prefix='spui-sim-')
     reps = [ReproductorSimulado(d, args, medidor, os.path.join(carpeta, d['hostname'])) for d in estado['reproductores']]
     return reps, resumen
@@ -383,7 +530,7 @@ def escenario_alerta(args, reps, medidor):
 
     threading.Thread(target=latir, daemon=True).start()
     alerta_id = sim_php('alerta')['alerta_id']
-    cms, token = sesion_cms()
+    cms, token = sesion_cms(args)
     cabeceras = {'X-Requested-With': 'XMLHttpRequest'}
     rondas = []
     try:
@@ -392,7 +539,7 @@ def escenario_alerta(args, reps, medidor):
                 r.alertas_recibidas.pop(alerta_id, None)
             print(f'Alerta {ronda}/{args.repeticiones} a {len(reps)} reproductores…', flush=True)
             t0 = time.time()
-            resp = cms.post(f'http://intranet/spui/alertas/{alerta_id}/activar', data={'_token': token}, headers=cabeceras, timeout=120, allow_redirects=False)
+            resp = cms.post(f'{url_cms(args)}/alertas/{alerta_id}/activar', data={'_token': token}, headers=cabeceras, timeout=120, allow_redirects=False)
             t_resp = time.time()
             try:
                 cuerpo = resp.json()
@@ -407,7 +554,7 @@ def escenario_alerta(args, reps, medidor):
                            'recibieron': len(llegadas), 'no_recibieron': len(reps) - len(llegadas),
                            'primera_s': min(llegadas) if llegadas else None, 'p50_s': percentil(llegadas, 50),
                            'p95_s': percentil(llegadas, 95), 'ultima_s': max(llegadas) if llegadas else None})
-            cms.post(f'http://intranet/spui/alertas/{alerta_id}/desactivar', data={'_token': token}, headers=cabeceras, timeout=120, allow_redirects=False)
+            cms.post(f'{url_cms(args)}/alertas/{alerta_id}/desactivar', data={'_token': token}, headers=cabeceras, timeout=120, allow_redirects=False)
             time.sleep(3)
     finally:
         latido_fin.set()
@@ -453,11 +600,15 @@ def _f(v, d=0):
     return '—' if v is None else f'{v:,.{d}f}'.replace(',', 'X').replace('.', ',').replace('X', '.')
 
 
-def escribir_informe(escenario, args, n, preparacion, resultado, http, servidor, integridad, inicio, fin):
+def escribir_informe(escenario, args, n, preparacion, resultado, http, servidor, integridad, inicio, fin, equipo=None):
     carpeta = SPUI / 'docs' / 'pruebas'
     carpeta.mkdir(parents=True, exist_ok=True)
     base = carpeta / f'{inicio:%Y-%m-%d_%H%M}_{escenario}'
-    commit = subprocess.run(['git', 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True, cwd=str(SPUI)).stdout.strip()
+    if REMOTO:
+        # El código que se midió es el del servidor, no el de esta PC.
+        commit = ssh(f'git -C {shlex.quote(RAIZ_REMOTA)} rev-parse --short HEAD').stdout.strip()
+    else:
+        commit = subprocess.run(['git', 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True, cwd=str(SPUI)).stdout.strip()
 
     veredictos = []
     if escenario == 'carga':
@@ -491,9 +642,15 @@ def escribir_informe(escenario, args, n, preparacion, resultado, http, servidor,
         L.append(f'- **Rondas:** {args.repeticiones}, todos los reproductores piden sync en el mismo instante; 35 s entre rondas (límite de syncs por minuto por reproductor).')
     else:
         L.append(f'- **Rondas:** {args.repeticiones}. La alerta se activa con el mismo POST del botón Activar del CMS (sesión, CSRF, chequeo de conectados), dirigida sólo a las pantallas [SIM]; timeout {args.timeout_alerta} s por ronda.')
+    if args.api.startswith('https://'):
+        L.append('- **HTTPS:** el simulador carga las CA una sola vez por proceso y valida el certificado en cada conexión. '
+                 'Sin eso, cada conexión nueva sumaba ~210 ms del lado del cliente, no del servidor.')
     L += [f'- **CMS:** `{args.api}` · broker `{args.mqtt_host}:{args.mqtt_port}` ({"TLS" if args.mqtt_port != 1883 else "sin TLS"}) · commit `{commit}`.',
-          f'- **Equipo:** {platform.node()}, {platform.system()} {platform.release()}, {os.cpu_count()} núcleos'
-          + (f', {psutil.virtual_memory().total / 1073741824:.1f} GB de RAM' if psutil else '') + '. El simulador corre en el mismo equipo que el servidor, así que compite con él por CPU.',
+          (f'- **Servidor:** {equipo["nombre"]}, {equipo["so"]}, {equipo["nucleos"]} núcleos, {equipo["ram_gb"]} GB de RAM '
+           f'(consumo medido allá, por SSH). **Simulador:** {platform.node()}, otro equipo: no le quita CPU al servidor.'
+           if equipo else
+           f'- **Equipo:** {platform.node()}, {platform.system()} {platform.release()}, {os.cpu_count()} núcleos'
+           + (f', {psutil.virtual_memory().total / 1073741824:.1f} GB de RAM' if psutil else '') + '. El simulador corre en el mismo equipo que el servidor, así que compite con él por CPU.'),
           f'- **Inicio / fin:** {inicio:%H:%M:%S} – {fin:%H:%M:%S} ({_f((fin - inicio).total_seconds() / 60, 1)} min).', '']
 
     if http:
@@ -539,7 +696,7 @@ def escribir_informe(escenario, args, n, preparacion, resultado, http, servidor,
               f'- Telemetría huérfana en toda la base: {integridad.get("telemetria_huerfana_en_toda_la_base")}.',
               f'- Reproductores [SIM] con diagnóstico informado: {integridad.get("reproductores_con_diagnostico")}.']
         errores = integridad.get('errores_del_cms_en_el_log') or {}
-        L.append(f'- Errores del CMS en `var/log/spui/dev.log` durante la corrida: {sum(errores.values())}.')
+        L.append(f'- Errores del CMS en el log de la app (`var/log/spui/`) durante la corrida: {sum(errores.values())}.')
         L += [f'  - {k} — {v} vez/veces' for k, v in errores.items()]
         L.append('')
 
@@ -564,7 +721,7 @@ def correr(escenario, args):
     n = args.n or DEFECTOS_N[escenario]
     inicio = datetime.now()
     reps, preparacion = [], None
-    servidor = MuestreadorServidor()
+    servidor = MuestreadorRemoto() if REMOTO else MuestreadorServidor()
     try:
         reps, preparacion = preparar(args, n, medidor_global)
         servidor.start()
@@ -584,7 +741,8 @@ def correr(escenario, args):
                 print('ATENCIÓN: no se revocaron todas las credenciales MQTT [SIM]; correr `php tools/simulador/sim.php limpiar` de nuevo.')
     fin = datetime.now()
     base = escribir_informe(escenario, args, n, preparacion, resultado, resumir_http(medidor_global.pedidos),
-                            resumir_servidor(servidor.muestras), integridad, inicio, fin)
+                            resumir_servidor(servidor.muestras), integridad, inicio, fin,
+                            equipo=getattr(servidor, 'equipo', None))
     print(f'Informe: {base.with_suffix(".md")}')
     datos = json.loads(base.with_suffix('.json').read_text(encoding='utf-8'))
     no_cumplen = [v['criterio'] for v in datos['veredictos'] if not v['cumple']]
@@ -594,6 +752,7 @@ def correr(escenario, args):
 
 
 def main():
+    global REMOTO, RAIZ_REMOTA
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('escenario', choices=[*ESCENARIOS, 'todo'])
     ap.add_argument('-n', type=int, help='reproductores simulados (por defecto: carga 50, ráfaga 50, alerta 100)')
@@ -608,11 +767,19 @@ def main():
     ap.add_argument('--mqtt-port', type=int, default=8883)
     ap.add_argument('--playlist', type=int, help='id de la playlist que muestran las pantallas [SIM] (por defecto, la de una pantalla real)')
     ap.add_argument('--conservar', action='store_true', help='no borrar la estructura [SIM] al terminar')
+    ap.add_argument('--ssh', help='servidor Linux al que entrar por SSH (usuario@equipo): sim.php, la sesión y el '
+                                  'consumo se toman allá')
+    ap.add_argument('--raiz-remota', default=RAIZ_REMOTA, help='apps/spui en el servidor (con --ssh)')
+    ap.add_argument('--mqtt-ca', default='desarrollo',
+                    help='cómo validar el certificado del broker: "desarrollo" (la CA de config/mosquitto/certs), '
+                         '"sistema" (las del sistema, como una Pi contra un certificado de Let\'s Encrypt) o la ruta a un ca.crt')
     args = ap.parse_args()
+    REMOTO, RAIZ_REMOTA = args.ssh, args.raiz_remota
     # Se ajusta el módulo y no el entorno: sim.php heredaría las variables (ver arriba).
     # Sin esto el cliente intentaba TLS contra el 1883 y nadie conectaba (04/11/2026).
     config_cliente.MQTT_TLS = args.mqtt_port != 1883
-    config_cliente.MQTT_CA_CERT = str(SPUI / 'config' / 'mosquitto' / 'certs' / 'ca.crt') if config_cliente.MQTT_TLS else ''
+    ca = {'desarrollo': str(SPUI / 'config' / 'mosquitto' / 'certs' / 'ca.crt'), 'sistema': ''}.get(args.mqtt_ca, args.mqtt_ca)
+    config_cliente.MQTT_CA_CERT = ca if config_cliente.MQTT_TLS else ''
     fallas = 0
     for esc in (ESCENARIOS if args.escenario == 'todo' else [args.escenario]):
         a = argparse.Namespace(**vars(args))

@@ -23,12 +23,16 @@
         <div class="spui-ver-cabecera">
             <h5 class="spui-ver-titulo" id="spui-ver-detalles">Detalles</h5>
             {% if contenido.esCronograma %}
-                {# data-spui-abrir: reemplaza este modal por el listado de ítems (modal.js). #}
+                {# data-spui-abrir: reemplaza este modal por el listado de ítems (modal.js).
+                   data-spui-volver: el listado muestra "Volver" para regresar a este Ver (15/12/2026).
+                   Abierto desde el botón del listado de contenidos, no lo muestra. #}
                 <button type="button" class="unraf-btn spui-btn-items unraf-btn-sm"
+                        data-spui-volver
                         data-spui-abrir="{{ path('spui_cms_cronograma_items', {id: contenido.id}) }}"
-                        data-spui-title="Ítems de «{{ contenido.titulo }}»"
+                        data-spui-title="Editar ítems de «{{ contenido.titulo }}»"
                         data-spui-size="modal-lg">
-                    <img src="{{ asset('unraf-ui/icons/calendar-dots.svg') }}" class="spui-action-icon" alt=""> Ver ítems
+                    {# Los ítems del cronograma se editan en esa ventana también desde Ver: el texto lo dice (H7). #}
+                    <img src="{{ asset('unraf-ui/icons/list-bullets.svg') }}" class="spui-action-icon" alt=""> Editar ítems
                 </button>
             {% endif %}
         </div>

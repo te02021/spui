@@ -6,9 +6,12 @@ namespace SPUI\Form;
 
 use SPUI\Entity\ProgramacionEnergetica;
 use Symfony\Component\Form\AbstractType;
+use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\RangeType;
 use Symfony\Component\Form\Extension\Core\Type\TimeType;
 use Symfony\Component\Form\FormBuilderInterface;
+use Symfony\Component\Form\FormEvent;
+use Symfony\Component\Form\FormEvents;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Component\Validator\Constraints\NotBlank;
 use Symfony\Component\Validator\Constraints\Range;
@@ -25,6 +28,18 @@ class ProgramacionEnergeticaType extends AbstractType
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         $builder
+            // "Encendida en un horario" o "Apagada todo el día" (15/12/2026): un día sin
+            // regla queda siempre encendido, así que no había forma de apagar un fin de
+            // semana entero. No se guarda aparte: apagada son las horas 00:00 a 00:00
+            // (ProgramacionEnergetica::estaApagadaTodoElDia), puestas en PRE_SUBMIT.
+            // Mismo criterio que "Todo el día" de ProgramacionType.
+            ->add('estado', ChoiceType::class, [
+                'label'       => 'Ese día',
+                'mapped'      => false,
+                'expanded'    => true,
+                'placeholder' => false,
+                'choices'     => ['Encendida en un horario' => 'horario', 'Apagada todo el día' => 'apagada'],
+            ])
             ->add('horaEncendido', TimeType::class, [
                 'label'       => 'Hora de encendido',
                 'label_attr'  => ['class' => 'unraf-form-label'],
@@ -60,7 +75,27 @@ class ProgramacionEnergeticaType extends AbstractType
                     new Range(notInRangeMessage: 'El brillo debe estar entre {{ min }} y {{ max }}.', min: 0, max: 100),
                 ],
             ]);
+
+        // Apagada todo el día: las horas no se ven en el formulario, así que se
+        // completan acá, antes de validar (las dos son obligatorias).
+        $builder->addEventListener(FormEvents::PRE_SUBMIT, function (FormEvent $e): void {
+            $datos = $e->getData();
+            if (is_array($datos) && ($datos['estado'] ?? '') === self::ESTADO_APAGADA) {
+                $datos['horaEncendido'] = '00:00';
+                $datos['horaApagado']   = '00:00';
+                $e->setData($datos);
+            }
+        });
+
+        // Al abrir, el estado sale de las horas guardadas.
+        $builder->addEventListener(FormEvents::POST_SET_DATA, function (FormEvent $e): void {
+            $regla = $e->getData();
+            $apagada = $regla instanceof ProgramacionEnergetica && $regla->estaApagadaTodoElDia();
+            $e->getForm()->get('estado')->setData($apagada ? self::ESTADO_APAGADA : 'horario');
+        });
     }
+
+    public const ESTADO_APAGADA = 'apagada';
 
     public function configureOptions(OptionsResolver $resolver): void
     {

@@ -57,6 +57,36 @@ class AlertaCmsController extends AbstractController
     }
 
     /**
+     * Activa la alerta y la publica a sus pantallas: lo mismo para el botón
+     * Activar del listado y para "Guardar y activar" del alta.
+     *
+     * @return string|null Por qué no se activó, en palabras del operador, o null si se activó.
+     */
+    private function activarYPublicar(AlertaEmergencia $alerta): ?string
+    {
+        if ($alerta->haExpirado()) {
+            return 'Su fecha de vencimiento ya pasó.';
+        }
+        if ($motivo = $this->alcance->bloqueoPara($this->alcance->deAlerta($alerta))) {
+            return $motivo;
+        }
+        $alerta->activar();
+        $this->em()->flush();
+        $this->publisher->publicarActivacion($alerta);
+        return null;
+    }
+
+    /** "todas las pantallas" o "3 pantallas", para los avisos. */
+    private function destinoTexto(AlertaEmergencia $alerta): string
+    {
+        if ($alerta->esGlobal()) {
+            return 'todas las pantallas';
+        }
+        $n = $alerta->getPantallas()->count();
+        return $n === 1 ? '1 pantalla' : $n . ' pantallas';
+    }
+
+    /**
      * HTML del formulario de alerta (alta si $alerta es null).
      *
      * Le pasa siempre el peso máximo real del sonido, para que
@@ -212,11 +242,27 @@ class AlertaCmsController extends AbstractController
             $alerta->setCreadoPorId((int) $this->getUser()->getId());
             $this->em()->persist($alerta);
             $this->em()->flush();
-            $msg = 'Alerta "' . $alerta->getTitulo() . '" creada.';
-            if ($request->isXmlHttpRequest()) {
-                return $this->json(['success' => true, 'message' => $msg]);
+
+            // "Guardar y activar" (sólo en el alta): primero se guarda, como
+            // "Solo guardar", y después se activa igual que con el botón Activar
+            // del listado. Si no se puede activar (un reproductor del destino
+            // desconectado, o la alerta ya vencida), queda guardada e inactiva,
+            // y el aviso lo dice. Evaluación heurística H1, 15/12/2026.
+            if ($request->request->getString('accion') === 'activar') {
+                $noActivada = $this->activarYPublicar($alerta);
+                $msg = $noActivada === null
+                    ? 'Alerta «' . $alerta->getTitulo() . '» guardada y activada: ya se muestra en ' . $this->destinoTexto($alerta) . '.'
+                    : 'Alerta «' . $alerta->getTitulo() . '» guardada, pero no se activó. ' . $noActivada;
+                $tipo = $noActivada === null ? 'success' : 'warning';
+            } else {
+                $msg  = 'Alerta «' . $alerta->getTitulo() . '» guardada. Todavía no se muestra en ninguna pantalla: '
+                    . 'activala desde el listado cuando corresponda.';
+                $tipo = 'success';
             }
-            $this->addFlash('success', $msg);
+            if ($request->isXmlHttpRequest()) {
+                return $this->json(['success' => true, 'message' => $msg, 'type' => $tipo]);
+            }
+            $this->addFlash($tipo, $msg);
             return $this->redirectToRoute('spui_cms_alertas_index');
         }
 
@@ -303,7 +349,7 @@ class AlertaCmsController extends AbstractController
             }
 
             $this->em()->flush();
-            $msg = 'Alerta "' . $alerta->getTitulo() . '" actualizada.';
+            $msg = 'Alerta «' . $alerta->getTitulo() . '» actualizada.';
             if ($request->isXmlHttpRequest()) {
                 return $this->json(['success' => true, 'message' => $msg]);
             }
@@ -349,10 +395,8 @@ class AlertaCmsController extends AbstractController
             return $r;
         }
 
-        $alerta->activar();
-        $this->em()->flush();
-        $this->publisher->publicarActivacion($alerta, $request->getSchemeAndHttpHost());
-        $msg = 'Alerta "' . $alerta->getTitulo() . '" ACTIVADA. Reproductores notificados vía MQTT.';
+        $this->activarYPublicar($alerta);
+        $msg = 'Alerta «' . $alerta->getTitulo() . '» activada: ya se muestra en ' . $this->destinoTexto($alerta) . '.';
         if ($request->isXmlHttpRequest()) {
             return $this->json(['success' => true, 'message' => $msg]);
         }
@@ -383,7 +427,7 @@ class AlertaCmsController extends AbstractController
         $alerta->desactivar();
         $this->em()->flush();
         $this->publisher->publicarDesactivacion($alerta);
-        $msg = 'Alerta "' . $alerta->getTitulo() . '" desactivada.';
+        $msg = 'Alerta «' . $alerta->getTitulo() . '» desactivada.';
         if ($request->isXmlHttpRequest()) {
             return $this->json(['success' => true, 'message' => $msg]);
         }
@@ -411,7 +455,7 @@ class AlertaCmsController extends AbstractController
         $this->borrarSonido($alerta->getSonidoArchivo());
         $this->em()->remove($alerta);
         $this->em()->flush();
-        $msg = 'Alerta "' . $titulo . '" eliminada.';
+        $msg = 'Alerta «' . $titulo . '» eliminada.';
         if ($request->isXmlHttpRequest()) {
             return $this->json(['success' => true, 'message' => $msg]);
         }

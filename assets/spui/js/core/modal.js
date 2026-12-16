@@ -10,7 +10,17 @@
         var titleEl = document.getElementById('spuiAbmTitle');
         var bodyEl  = document.getElementById('spuiAbmBody');
         var closeEl = document.getElementById('spuiAbmClose');
+        var volverEl = document.getElementById('spuiAbmVolver');
         var closeTimer = null;
+
+        // A qué vista vuelve el botón "Volver" del encabezado: sólo cuando esta vista
+        // reemplazó a otra desde un botón con data-spui-volver (los ítems de un cronograma
+        // abiertos desde su modal Ver). Abierta de cualquier otra forma, no hay Volver.
+        var volverA = null;
+        function mostrarVolver(destino) {
+            volverA = destino || null;
+            if (volverEl) volverEl.hidden = !volverA;
+        }
 
         // Token CSRF para los POST de un solo botón (activar/eliminar/toggle/etc.)
         // que arman su propio FormData acá mismo, sin pasar por un <form> de
@@ -51,6 +61,8 @@
             overlay.setAttribute('aria-hidden', 'true');
             liberarScroll();
             nivel1Url = null;
+            nivel1Size = null;
+            mostrarVolver(null);
             // Para quien haya postergado algo mientras el modal estaba abierto
             // (conexion-vivo.js no refresca la tabla de atrás con un modal
             // encima, y la refresca al cerrarlo).
@@ -88,6 +100,12 @@
                     if (fresh) {
                         tableEl.innerHTML = fresh.innerHTML;
                         bindTableButtons();
+                        // El mismo aviso que el refresco automático: sin él, las
+                        // tarjetas nuevas no se acomodaban (lista-acciones.js centra
+                        // los botones que bajan de renglón) hasta el próximo
+                        // refresco, unos 20 s después, y en celular se veían
+                        // saltar de la izquierda al centro (15/12/2026).
+                        document.dispatchEvent(new CustomEvent('spui:refrescado'));
                     }
                 })
                 .catch(function () { /* silent */ })
@@ -98,10 +116,13 @@
         // refrescar la capa de abajo después de guardar (ver
         // closeModal2YRefrescaNivel1).
         var nivel1Url = null;
+        var nivel1Size = null;
 
         // ── Abrir formulario en modal ──
-        function openFormModal(url, title, size) {
+        function openFormModal(url, title, size, volver) {
             nivel1Url = url;
+            nivel1Size = size || null;
+            mostrarVolver(volver);
             showSpinner(title);
             if (size) modal.classList.add(size);
             openModal();
@@ -137,8 +158,21 @@
                 btn.addEventListener('click', function (e) {
                     e.preventDefault();
                     if (bloqueado(btn)) return;
-                    openFormModal(btn.dataset.spuiAbrir, btn.dataset.spuiTitle, btn.dataset.spuiSize || null);
+                    var volver = btn.hasAttribute('data-spui-volver')
+                        ? { url: nivel1Url, title: titleEl.textContent, size: nivel1Size }
+                        : null;
+                    openFormModal(btn.dataset.spuiAbrir, btn.dataset.spuiTitle, btn.dataset.spuiSize || null, volver);
                 });
+            });
+        }
+
+        // Volver a la vista anterior, con su tamaño: el modal de ítems es más ancho que el Ver.
+        if (volverEl) {
+            volverEl.addEventListener('click', function () {
+                if (!volverA) return;
+                var destino = volverA;
+                modal.className = 'spui-abm-modal';
+                openFormModal(destino.url, destino.title, destino.size);
             });
         }
 
@@ -202,12 +236,23 @@
             return window.spui.formatearTamano ? window.spui.formatearTamano(bytes) : Math.round(bytes / 1048576) + ' MB';
         }
 
+        /**
+         * Los datos del form, más el botón con el que se envió si tiene name:
+         * así el servidor distingue, por ejemplo, "Solo guardar" de "Guardar y
+         * activar" en el alta de una alerta. new FormData(form) solo no lo incluye.
+         */
+        function datosDe(form, boton) {
+            var fd = new FormData(form);
+            if (boton && boton.name) fd.append(boton.name, boton.value || '');
+            return fd;
+        }
+
         /** Envía el form y resuelve con el JSON de respuesta. */
-        function enviarFormulario(form, url) {
+        function enviarFormulario(form, url, boton) {
             if (!tieneArchivo(form)) {
                 return fetch(url, {
                     method: 'POST',
-                    body: new FormData(form),
+                    body: datosDe(form, boton),
                     headers: { 'X-Requested-With': 'XMLHttpRequest' },
                 }).then(function (r) { return r.json(); });
             }
@@ -237,7 +282,100 @@
                     try { resolve(JSON.parse(xhr.responseText)); } catch (e) { reject(e); }
                 };
                 xhr.onerror = xhr.onabort = function () { barra.remove(); reject(new Error('red')); };
-                xhr.send(new FormData(form));
+                xhr.send(datosDe(form, boton));
+            });
+        }
+
+        /**
+         * A quién llega lo que se va a activar, para el texto de la confirmación:
+         * "todas las pantallas", "la pantalla X" o "3 pantallas: A, B y C". Lo lee
+         * del selector de alcance ([data-spui-alcance]) del mismo form.
+         */
+        function resumenDestino(form) {
+            var esc = window.spui.escHtml;
+            var alcance = form.querySelector('[data-spui-alcance] input[type="radio"]:checked');
+            if (alcance && alcance.value === 'todas') return '<strong>todas las pantallas</strong>';
+            var nombres = Array.prototype.map.call(
+                form.querySelectorAll('[data-spui-si-alcance="elegir"] input[type="checkbox"]:checked'),
+                function (c) {
+                    var l = form.querySelector('label[for="' + c.id + '"]');
+                    var n = l && (l.querySelector('[data-spui-nombre]') || l);
+                    return n ? n.textContent.trim() : '';
+                });
+            if (!nombres.length) return 'las pantallas elegidas';
+            var marcadas = nombres.map(function (n) { return '<strong>' + esc(n) + '</strong>'; });
+            if (marcadas.length === 1) return 'la pantalla ' + marcadas[0];
+            if (marcadas.length <= 3) return 'las pantallas ' + marcadas.slice(0, -1).join(', ') + ' y ' + marcadas[marcadas.length - 1];
+            return '<strong>' + marcadas.length + ' pantallas</strong>: ' + marcadas.slice(0, 3).join(', ') + ' y ' + (marcadas.length - 3) + ' más';
+        }
+
+        /**
+         * Un botón de envío con data-spui-confirmar pide confirmación antes de
+         * mandar el form, en un modal propio con el fondo desenfocado, encima del
+         * formulario (15/12/2026; antes era una franja en el pie). Llega acá sólo
+         * con el form válido: validacion-vivo.js frena el envío antes, en fase de
+         * captura, así que los errores aparecen bajo cada campo y no después de
+         * confirmar. Al aceptar se vuelve a enviar con ese mismo botón.
+         *
+         *   data-spui-confirmar="…{destino}…"   el texto; {destino} = resumenDestino()
+         *   data-spui-confirm-titulo="…"        el título
+         *   data-spui-confirm-label="…"         el botón que confirma
+         *   data-spui-variant="activar"         su color (spui-btn-<variante>)
+         *
+         * Hoy lo usa "Guardar y activar" del alta de una alerta.
+         */
+        function pedirConfirmacion(form, boton) {
+            var esc = window.spui.escHtml;
+            var anterior = document.querySelector('.spui-confirmar-overlay');
+            if (anterior) anterior.remove();
+
+            var texto = esc(boton.dataset.spuiConfirmar || '¿Confirmás?')
+                .replace('{destino}', resumenDestino(form));
+            var icono = boton.querySelector('img');
+            var btnCls = boton.dataset.spuiVariant ? 'spui-btn-' + boton.dataset.spuiVariant : 'spui-btn-crear';
+
+            var capa = document.createElement('div');
+            capa.className = 'spui-confirmar-overlay';
+            capa.innerHTML =
+                '<div class="spui-confirmar-caja" role="alertdialog" aria-modal="true" aria-labelledby="spuiConfirmarTitulo" aria-describedby="spuiConfirmarTexto">' +
+                (icono ? '<span class="spui-confirmar-icono spui-confirmar-icono-' + esc(boton.dataset.spuiVariant || 'crear') + '"><img src="' + esc(icono.getAttribute('src')) + '" alt=""></span>' : '') +
+                '<h4 class="spui-confirmar-titulo" id="spuiConfirmarTitulo">' + esc(boton.dataset.spuiConfirmTitulo || 'Confirmar') + '</h4>' +
+                '<p class="spui-confirmar-texto" id="spuiConfirmarTexto">' + texto + '</p>' +
+                '<div class="spui-confirmar-botones">' +
+                '<button type="button" class="unraf-btn spui-btn-back" data-confirm-no>Cancelar</button>' +
+                '<button type="button" class="unraf-btn ' + btnCls + '" data-confirm-si>' +
+                (icono ? '<img src="' + esc(icono.getAttribute('src')) + '" class="spui-action-icon" alt=""> ' : '') +
+                esc(boton.dataset.spuiConfirmLabel || 'Confirmar') + '</button>' +
+                '</div></div>';
+            document.body.appendChild(capa);
+            requestAnimationFrame(function () { capa.classList.add('is-open'); });
+
+            function cerrar(volverFoco) {
+                document.removeEventListener('keydown', porTeclado, true);
+                capa.classList.remove('is-open');
+                setTimeout(function () { capa.remove(); }, 200);
+                if (volverFoco) boton.focus();
+            }
+            // Esc cancela; Tab no sale de la caja (es modal).
+            function porTeclado(e) {
+                if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cerrar(true); }
+                else if (e.key === 'Tab') {
+                    var bs = capa.querySelectorAll('button');
+                    var primero = bs[0], ultimo = bs[bs.length - 1];
+                    if (e.shiftKey && document.activeElement === primero) { e.preventDefault(); ultimo.focus(); }
+                    else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primero.focus(); }
+                }
+            }
+            document.addEventListener('keydown', porTeclado, true);
+            capa.addEventListener('mousedown', function (e) { if (e.target === capa) cerrar(true); });
+            capa.querySelector('[data-confirm-no]').addEventListener('click', function () { cerrar(true); });
+            var si = capa.querySelector('[data-confirm-si]');
+            si.focus();
+            si.addEventListener('click', function () {
+                cerrar(false);
+                form._spuiConfirmado = true;
+                if (form.requestSubmit) { form.requestSubmit(boton); }
+                else { boton.click(); }
             });
         }
 
@@ -256,19 +394,25 @@
             if (!form) return;
             form.addEventListener('submit', function (e) {
                 e.preventDefault();
-                var btn = form.querySelector('[type=submit]');
+                // El botón con el que se envió (con Enter, el primero del form).
+                var btn = e.submitter || form.querySelector('[type=submit]');
+                if (btn && btn.dataset.spuiConfirmar && !form._spuiConfirmado) {
+                    pedirConfirmacion(form, btn);
+                    return;
+                }
+                form._spuiConfirmado = false;
                 if (btn) btn.classList.add('spui-btn-submitting');
-                enviarFormulario(form, form.getAttribute('action') || location.href)
+                enviarFormulario(form, form.getAttribute('action') || location.href, btn)
                 .then(function (data) {
                     if (data.success && data.abrir) {
                         // Guardado, y el servidor pide seguir en otra vista del
                         // mismo modal (ej: crear un cronograma → sus ítems).
-                        if (data.message) window.spui.showFlash(data.message, 'success');
+                        if (data.message) window.spui.showFlash(data.message, data.type || 'success');
                         refreshTable();
                         openFormModal(data.abrir.url, data.abrir.title, data.abrir.size || null);
                     } else if (data.success) {
                         closeModal();
-                        if (data.message) window.spui.showFlash(data.message, 'success');
+                        if (data.message) window.spui.showFlash(data.message, data.type || 'success');
                         if (data.redirect) { window.location.href = data.redirect; }
                         else if (data.apiKey) { showApiKeyModal(data.apiKey, data.hostname || ''); }
                         else { refreshTable(); }
@@ -297,20 +441,21 @@
         // dejó de servir y hay que actualizar la Pi para que vuelva a sincronizar.
         function showApiKeyModal(key, hostname, regenerada) {
             modal.className = 'spui-abm-modal';
-            setTitle('API Key — ' + hostname);
+            setTitle('Clave del reproductor — ' + hostname);
             var esc = window.spui.escHtml;
             var aviso = regenerada
                 ? '<strong>¡Guardá esta clave ahora!</strong> No volverá a mostrarse. ' +
-                  'La clave anterior dejó de funcionar: hasta que actualices la Raspberry Pi, ' +
-                  'ese reproductor no va a poder sincronizar.'
+                  'La clave anterior dejó de funcionar: hasta que la cambies en la Raspberry Pi, ' +
+                  'ese reproductor no va a recibir cambios.'
                 : '<strong>¡Guardá esta clave ahora!</strong> No volverá a mostrarse.';
+            // Sin nombres de archivos ni comandos: el paso a paso está en las guías.
             var instruccion = regenerada
-                ? 'Actualizá <code>API_KEY=' + esc(key) + '</code> en <code>/etc/spui/spui.env</code> ' +
-                  'y reiniciá el servicio con <code>sudo systemctl restart spui</code>.'
-                : 'Configurá <code>API_KEY=' + esc(key) + '</code> en el cliente Pi.';
+                ? 'Cargala en la configuración de la Raspberry Pi en lugar de la anterior y reiniciá el reproductor. ' +
+                  'El paso a paso está en la guía de mantenimiento, «Cambiar la clave de un reproductor».'
+                : 'Va en la configuración de la Raspberry Pi al instalarla: guía de instalación, «Configurar la conexión al CMS».';
             bodyEl.innerHTML =
                 '<div class="alert alert-warning">' + aviso + '</div>' +
-                '<label class="unraf-form-label">API Key</label>' +
+                '<label class="unraf-form-label">Clave</label>' +
                 '<div class="d-flex gap-2 mb-3">' +
                 '<input type="text" class="unraf-form-control font-monospace" id="spuiApiKeyDisplay" readonly value="' + esc(key) + '">' +
                 '<button type="button" class="unraf-btn unraf-btn-light" id="spuiApiKeyCopy" style="min-width:5.5rem;text-align:center">Copiar</button>' +
@@ -863,7 +1008,7 @@
                 if (b.querySelector('img')) return;
                 var texto = b.textContent.trim();
                 var src = b.getAttribute('data-spui-icono')
-                    || (texto === 'Guardar' || texto === 'Listo' ? iconos.check : null)
+                    || (texto === 'Guardar' || texto === 'Solo guardar' || texto === 'Listo' ? iconos.check : null)
                     || (texto === 'Cancelar' ? iconos.x : null);
                 if (!src) return;
                 var img = document.createElement('img');

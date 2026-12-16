@@ -60,7 +60,10 @@ ip_tailscale() {
 instalar() {
     [ "$(whoami)" != root ] || error "correlo sin sudo: ./espejo.sh instalar"
     local usuario hdmi
-    usuario=$(whoami)
+    # Las unidades corren con el usuario del reproductor (dueño de la pantalla X):
+    # "spui" en una Pi endurecida (hardening/endurecer.sh usuario), si no quien instala.
+    usuario=$(systemctl show spui -p User --value 2>/dev/null || true)
+    [ -n "$usuario" ] || usuario=$(whoami)
     hdmi=$(dispositivo_hdmi)
     command -v alsaloop >/dev/null || error "falta alsaloop (paquete alsa-utils)"
 

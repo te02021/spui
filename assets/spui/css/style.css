@@ -117,7 +117,9 @@ textarea.is-invalid,
     display: inline-block;
     font-weight: 600;
 }
-.spui-badge-borrador {
+/* Gris: también un día de Energía "Apagada todo el día" (15/12/2026). */
+.spui-badge-borrador,
+.spui-badge-apagada {
     background-color: #6c757d;
     color: #fff;
     font-size: .75rem;
@@ -3225,3 +3227,232 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
     .spui-ver-enlaces { grid-template-columns: minmax(0, 1fr); }
     .spui-ver-icono-btn { width: 2.375rem; height: 2.375rem; }
 }
+
+/* ---- Formulario de alertas y campos numéricos (04/12/2026) ---- */
+
+/* Números con botones − y + (core/numero.js), en vez de las flechitas del navegador.
+   Los botones van dentro del campo: el borde, el foco y el rojo de error siguen siendo los del input. */
+.spui-numero { position: relative; min-width: 0; }
+.spui-input-with-addon > .spui-numero { flex: 1 1 auto; }
+.spui-form .spui-numero > input { padding-inline: 2.85rem; text-align: center; font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; }
+.spui-form .spui-numero > input.is-invalid { padding-right: 2.85rem; background-image: none; }
+.spui-numero > input::-webkit-outer-spin-button,
+.spui-numero > input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.spui-numero-btn {
+    position: absolute; top: .3rem; bottom: .3rem; display: grid; place-items: center; width: 2.25rem; padding: 0;
+    color: #2b3a4a; background: #eef2f6; border: 0; border-radius: .3rem; cursor: pointer;
+    touch-action: manipulation; transition: background-color .15s ease, color .15s ease;
+}
+.spui-numero-menos { left: .3rem; }
+.spui-numero-mas { right: .3rem; }
+.spui-numero-btn svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.spui-numero-btn:hover:not(:disabled) { color: var(--unraf-azul, #446687); background: #dde5ee; }
+.spui-numero-btn:active:not(:disabled) { background: #cfd9e4; }
+.spui-numero-btn:disabled { opacity: .35; cursor: default; }
+
+/* Las filas que se acomodan al ancho de su bloque, no al de la pantalla. */
+.spui-form-medido { container-type: inline-size; }
+
+/* Título, prioridad y vencimiento. Cada campo tiene un mínimo en el que entra completo
+   (fecha con hora y su etiqueta en una línea). Si los tres no entran, el título va arriba
+   y los otros dos abajo; si tampoco entran esos dos, uno debajo del otro. */
+.spui-form-fila-alerta { display: grid; grid-template-columns: minmax(15rem, 1fr) 10rem 13rem; gap: .85rem 1.25rem; align-items: start; }
+.spui-form-fila-alerta > div { min-width: 0; }
+@container (max-width: 40.5rem) {
+    .spui-form-fila-alerta { grid-template-columns: 10rem minmax(0, 1fr); }
+    .spui-form-fila-alerta > :first-child { grid-column: 1 / -1; }
+}
+@container (max-width: 24.5rem) {
+    .spui-form-fila-alerta { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Adjuntos: el contenido, el sonido cargado (si hay) y el botón, en una fila. */
+.spui-form-adjuntos { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .85rem 1.25rem; align-items: start; }
+.spui-form-adjuntos > div { min-width: 0; }
+.spui-form-adjuntos:has([data-spui-sonido-row]:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); }
+/* Sin sonido, el botón ocupa el ancho de su columna (la del texto de ayuda). */
+.spui-form-adjuntos:not(:has([data-spui-sonido-row]:not([hidden]))) .spui-sonido-btn { flex: 1 1 auto; }
+/* Uno debajo del otro cuando no entran: antes si hay un sonido cargado, porque ocupa más. */
+@container (max-width: 36rem) {
+    .spui-form-adjuntos { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 46rem) {
+    .spui-form-adjuntos:has([data-spui-sonido-row]:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
+}
+.spui-sonido-linea { display: flex; align-items: stretch; gap: .6rem; }
+.spui-form .spui-sonido-linea .spui-sonido-row { flex: 1 1 auto; min-width: 0; min-height: var(--spui-campo-alto); margin: 0; padding: .2rem .35rem .2rem .5rem; background: #fff; border-color: #cfd8e1; }
+.spui-sonido-linea .spui-sonido-row[hidden] { display: none; }
+.spui-sonido-linea .spui-sonido-row audio { height: 2rem; min-width: 7rem; }
+.spui-sonido-linea .spui-sonido-row .spui-sonido-nombre { flex: 0 1 auto; max-width: 40%; }
+
+/* El botón de elegir sonido: del alto de los campos y con fondo suave, como la zona
+   para elegir imágenes y videos de Contenidos. */
+.spui-sonido-btn {
+    display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: .5rem; margin: 0;
+    min-height: var(--spui-campo-alto); padding: 0 1.1rem; font-size: .95rem; font-weight: 600; white-space: nowrap;
+    color: var(--unraf-azul, #446687); background: #eef4fa; border: 1px solid #b8c7d6; border-radius: .375rem;
+    cursor: pointer; user-select: none; transition: background-color .15s ease, border-color .15s ease;
+}
+.spui-sonido-btn:hover { background: #e1ebf5; border-color: var(--unraf-azul, #446687); }
+.spui-sonido-btn:focus-within { outline: 3px solid rgba(51, 135, 239, .45); outline-offset: 1px; }
+.spui-sonido-btn img { width: 1.15rem; height: 1.15rem; opacity: .8; }
+
+@media (min-width: 576px) {
+    /* A qué pantallas llega: las dos opciones del mismo ancho, centradas, y lo que explica la elegida también. */
+    .spui-form-alcance-apilado > .spui-opciones { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; align-self: center; }
+    .spui-form-alcance-apilado > .spui-opciones .spui-opcion { padding: .5rem 1.5rem; text-align: center; }
+    .spui-form-alcance-apilado > .spui-ver-texto { text-align: center; }
+}
+@media (max-width: 575.98px) {
+    /* En celular, el botón arriba y el sonido cargado debajo, cada uno a lo ancho. */
+    .spui-sonido-linea { flex-direction: column-reverse; }
+}
+
+/* ---- Alta de alerta: Cancelar, Solo guardar y Guardar y activar (15/12/2026) ----
+   La confirmación de "Guardar y activar" es un modal propio (abajo, .spui-confirmar-*).
+   En celular, "Guardar y activar" va en su propia fila, arriba: los tres juntos no entran. */
+.spui-form-pie-alerta { flex-wrap: wrap; }
+@media (max-width: 575.98px) {
+    .spui-form-pie-alerta .spui-btn-activar { flex: 1 1 100%; order: -1; }
+}
+
+/* ---- Programación, "¿Cuándo?" (15/12/2026) ----
+   Primera fila: Horario ("Todo el día" / "Un horario") y, con un horario, las dos horas.
+   Segunda fila: las fechas, en las mismas columnas. Con "Todo el día", el texto ocupa
+   el lugar de las horas. En celular, de a dos, con el selector a lo ancho. */
+.spui-form-fila-cuando { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.spui-form-fila-fechas { margin-top: .85rem; }
+.spui-form-todo-el-dia { grid-column: span 2; align-self: end; margin: 0 0 .7rem; }
+@media (max-width: 575.98px) {
+    .spui-form-fila-cuando { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .spui-form-fila-cuando:not(.spui-form-fila-fechas) > :first-child { grid-column: 1 / -1; }
+    .spui-form-todo-el-dia { grid-column: 1 / -1; margin: 0; }
+    .spui-form-fila-cuando input[type="date"] { padding-inline: .6rem; }
+    .spui-form-fila-cuando input::-webkit-datetime-edit { justify-content: flex-start; }
+    .spui-form-fila-cuando input::-webkit-calendar-picker-indicator { right: .5rem; }
+}
+
+/* ---- "Volver" en el encabezado del modal (15/12/2026) ----
+   Sólo aparece cuando la vista reemplazó a otra con data-spui-volver (modal.js). El título
+   ocupa el resto, así la X queda siempre a la derecha, haya o no Volver. */
+.spui-abm-modal-title { flex: 1 1 auto; min-width: 0; }
+.spui-abm-modal-volver {
+    display: inline-flex; align-items: center; gap: .35rem; flex-shrink: 0; margin-right: .75rem;
+    padding: .3rem .65rem; border: 1px solid #cfd8e1; border-radius: .5rem; background: #fff;
+    color: var(--unraf-azul, #446687); font-size: .85rem; font-weight: 600; cursor: pointer;
+    transition: background .15s, border-color .15s;
+}
+.spui-abm-modal-volver:hover { background: #f1f5f9; border-color: #b6c3d1; }
+.spui-abm-modal-volver:focus-visible { outline: 3px solid rgba(51, 135, 239, .45); outline-offset: 1px; }
+.spui-abm-modal-volver[hidden] { display: none; }
+.spui-abm-modal-volver img { width: 1rem; height: 1rem; }
+
+/* Histórico de Telemetría sin lecturas en el período que se mira (evaluación
+   heurística N3, 15/12/2026). Lo agrega telemetria.js. Deja pasar el mouse: el
+   gráfico de abajo se sigue arrastrando para ir a las lecturas anteriores. */
+.spui-tel-sin-lecturas-host { position: relative; }
+.spui-tel-sin-lecturas {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2;
+    width: max-content; max-width: calc(100% - 2rem); margin: 0;
+    padding: .45rem .8rem; border-radius: .5rem;
+    background: rgba(255, 255, 255, .92); box-shadow: 0 1px 3px rgba(0, 0, 0, .08);
+    color: #495057; font-size: .85rem; line-height: 1.4; text-align: center;
+    pointer-events: none;
+}
+.spui-tel-sin-lecturas[hidden] { display: none; }
+
+/* ---- A qué pantallas llega una alerta: fichas (15/12/2026, pedido de Mateo) ----
+   El alcance en dos fichas; con "Elegir pantallas", una ficha de ancho fijo por
+   pantalla, una al lado de la otra, con desplazamiento horizontal cuando no entran.
+   El input real (radio o casilla) va oculto (.spui-opcion-input) y la ficha es su
+   <label>. Reemplaza la lista estirada a todo el ancho. Todo va bajo
+   .spui-alerta-alcance: .spui-chips/.spui-chip son también los datos de las
+   tarjetas de los listados, y sin acotarlas se les cambiaba el estilo. */
+.spui-alerta-alcance { display: flex; flex-direction: column; gap: .85rem; }
+.spui-alerta-alcance > [hidden] { display: none; }
+.spui-alerta-alcance .spui-chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+.spui-alerta-alcance .spui-chip {
+    display: inline-flex; align-items: center; gap: .45rem; margin: 0; padding: .5rem 1.05rem;
+    font-size: .9rem; font-weight: 600; color: #2b3a4a; background: #fff;
+    border: 1px solid #cfd8e1; border-radius: 999px; cursor: pointer; user-select: none;
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+.spui-alerta-alcance .spui-chip img { width: 1.05rem; height: 1.05rem; opacity: .7; }
+.spui-alerta-alcance .spui-chip:hover { background: #f4f8fc; border-color: var(--unraf-azul, #446687); }
+.spui-alerta-alcance .spui-opcion-input:checked + .spui-chip { color: #fff; background: var(--unraf-azul, #446687); border-color: var(--unraf-azul, #446687); }
+.spui-alerta-alcance .spui-opcion-input:checked + .spui-chip img { filter: brightness(0) invert(1); opacity: 1; }
+.spui-alerta-alcance .spui-opcion-input:focus-visible + .spui-chip,
+.spui-opcion-input:focus-visible + .spui-chip-pantalla { outline: 3px solid rgba(51, 135, 239, .45); outline-offset: 2px; }
+.spui-alerta-alcance .spui-chips.is-invalid .spui-chip { border-color: var(--unraf-error, #FF223D); }
+
+.spui-alerta-alcance .spui-alerta-destinos {
+    display: flex; flex-direction: row; flex-wrap: nowrap; align-items: stretch; gap: .5rem; max-height: none; margin: 0;
+    padding: .2rem .15rem .65rem; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity; scrollbar-width: thin; background: transparent; border: 0; border-radius: 0;
+}
+.spui-chip-pantalla {
+    position: relative; flex: 0 0 13rem; width: 13rem; min-width: 0; margin: 0;
+    display: flex; flex-direction: column; justify-content: center; gap: .1rem;
+    padding: .55rem .8rem .55rem 2.35rem; background: #fff;
+    border: 1px solid #cfd8e1; border-radius: .6rem; cursor: pointer; user-select: none; scroll-snap-align: start;
+    transition: background-color .15s ease, border-color .15s ease;
+}
+.spui-chip-pantalla:hover { border-color: var(--unraf-azul, #446687); }
+.spui-chip-pantalla-nombre, .spui-chip-pantalla-lugar { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spui-chip-pantalla-nombre { font-size: .9rem; font-weight: 600; color: #2b3a4a; }
+.spui-chip-pantalla-lugar { font-size: .78rem; color: #5f6b76; }
+/* La casilla dibujada: un cuadrado a la izquierda, con la tilde al marcarla. */
+.spui-chip-pantalla::before {
+    content: ''; position: absolute; left: .8rem; top: 50%; width: 1.05rem; height: 1.05rem; transform: translateY(-50%);
+    border: 1.5px solid #9aa8b6; border-radius: .3rem; background: #fff; transition: background-color .15s ease, border-color .15s ease;
+}
+.spui-chip-pantalla::after {
+    content: ''; position: absolute; left: 1.15rem; top: 50%; width: .32rem; height: .6rem; margin-top: -.38rem;
+    border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); opacity: 0;
+}
+.spui-opcion-input:checked + .spui-chip-pantalla { background: #eef4fa; border-color: var(--unraf-azul, #446687); }
+.spui-opcion-input:checked + .spui-chip-pantalla::before { background: var(--unraf-azul, #446687); border-color: var(--unraf-azul, #446687); }
+.spui-opcion-input:checked + .spui-chip-pantalla::after { opacity: 1; }
+.spui-alerta-destinos.is-invalid .spui-chip-pantalla { border-color: var(--unraf-error, #FF223D); }
+@media (max-width: 575.98px) {
+    .spui-alerta-alcance .spui-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .spui-alerta-alcance .spui-chip { justify-content: center; gap: .35rem; padding-inline: .45rem; font-size: .85rem; }
+    .spui-alerta-alcance .spui-chip img { width: .95rem; height: .95rem; }
+    .spui-chip-pantalla { flex-basis: 11rem; width: 11rem; }
+}
+
+/* ---- Confirmación en un modal propio (modal.js, pedirConfirmacion; 15/12/2026) ----
+   Encima del formulario, con el fondo desenfocado. La usa "Guardar y activar". */
+.spui-confirmar-overlay {
+    position: fixed; inset: 0; z-index: 10015; display: flex; align-items: center; justify-content: center;
+    padding: 1rem; background: rgba(15, 23, 42, .38);
+    backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
+    opacity: 0; transition: opacity .2s ease;
+}
+.spui-confirmar-overlay.is-open { opacity: 1; }
+.spui-confirmar-caja {
+    width: min(27rem, 100%); padding: 1.6rem 1.5rem 1.3rem; text-align: center; background: #fff; border-radius: .875rem;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, .24), 0 8px 24px rgba(0, 0, 0, .12), 0 0 0 1px rgba(0, 0, 0, .05);
+    transform: translateY(-12px) scale(.97); transition: transform .22s cubic-bezier(.34, 1.56, .64, 1);
+}
+.spui-confirmar-overlay.is-open .spui-confirmar-caja { transform: none; }
+.spui-confirmar-icono {
+    display: inline-flex; align-items: center; justify-content: center; width: 3rem; height: 3rem; margin-bottom: .7rem;
+    border-radius: 50%; background: #eef4fa;
+}
+.spui-confirmar-icono img { width: 1.5rem; height: 1.5rem; }
+.spui-confirmar-icono-activar { background: #f0e9fb; }
+.spui-confirmar-icono-activar img { filter: invert(27%) sepia(52%) saturate(2300%) hue-rotate(252deg) brightness(85%); }
+.spui-confirmar-titulo { margin: 0 0 .45rem; font-size: 1.15rem; font-weight: 700; color: #2b3a4a; }
+.spui-confirmar-texto { margin: 0 0 1.25rem; font-size: .95rem; line-height: 1.5; color: #495057; }
+.spui-confirmar-botones { display: flex; justify-content: center; gap: .5rem; }
+.spui-confirmar-botones .spui-action-icon { filter: brightness(0) invert(1); }
+@media (max-width: 575.98px) {
+    .spui-confirmar-botones { flex-direction: column-reverse; }
+    .spui-confirmar-botones .unraf-btn { width: 100%; justify-content: center; }
+}
+/* El grupo con error no lleva el recuadro de los campos (.is-invalid genérico):
+   alcanza con el borde rojo de cada ficha y el mensaje debajo. !important porque
+   la regla genérica de arriba (.is-invalid) también lo lleva. */
+.spui-form .spui-alerta-alcance .spui-chips.is-invalid,
+.spui-form .spui-alerta-destinos.is-invalid { border-color: transparent !important; box-shadow: none !important; }

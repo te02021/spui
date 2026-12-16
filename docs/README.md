@@ -6,7 +6,7 @@
 
 ## 1. Qué documento manda sobre qué
 
-La documentación del repo sostiene al **Informe del Proyecto Final** (`Proyecto Final Mateo Rivero - Version Reglamento v9.docx`, local, fuera de git), que es la referencia del proyecto.
+La documentación del repo sostiene al **Informe del Proyecto Final** (se redacta en una sesión aparte; al 15/12/2026 va por la v10 y empieza la v11; en `docs/` quedan la v8 y la v9, locales y fuera de git), que es la referencia del proyecto.
 
 | Documento | Alcance | En el Informe |
 |---|---|---|
@@ -14,7 +14,8 @@ La documentación del repo sostiene al **Informe del Proyecto Final** (`Proyecto
 | `07_manual_uso_cms.md` | **Uso del panel, pantalla por pantalla.** Autoridad, verificado contra el código | Manual de uso (Tabla 3) |
 | `08_pendientes_vm.md` | **Servidor:** qué pide SPUI a la VM de la intranet y entorno de desarrollo | §9.3, §9.9 |
 | `09_instalacion_raspberry.md` | Instalación de la Pi desde cero | Anexo A |
-| `10_pruebas.md` y `pruebas/` | **Protocolo y registro de CP01 a CP13**, e informes medidos del simulador | §9.11, Anexo B |
+| `10_pruebas.md` y `pruebas/` | **Protocolo y registro de CP01 a CP13, y el piloto** (§5), con los informes del simulador y la evaluación heurística | §9.11, Anexo B |
+| `11_mantenimiento.md` | **Después de instalar:** actualizar SPUI en producción, certificado del broker, parches y cambio de las Pi, respaldo, diagnóstico, y la **bitácora** de intervenciones | §9.9 (actualizaciones manuales) |
 | `archivo/auditorias.md` | Historial de decisiones y causas de bugs (§3.1 a §3.6) | — |
 
 `archivo/` guarda además, sólo en esta PC y sin versionar, lo que el Informe ya cubre: `00` investigación (§6 y §7), `01` modelo de datos (§9.6), `02` casos de uso (Tabla 4), `03` diagramas (figuras), `04` Gantt (§9.13), `05` arquitectura (§9.3), los tips de conectividad, el contexto inicial y `ESTADO_DESARROLLO.md`. No se mantienen al día.
@@ -119,6 +120,8 @@ Verificados contra código. Si algo "deja de andar", empezar por acá.
 
 23. **No hay tipo de contenido YouTube** (desde el 28/10/2026): VLC no abre el link y YouTube frena las descargas desde la Pi ("confirmá que no sos un bot"). Un video de YouTube se baja desde la PC y se sube como video. Ver `06` §5. Si una Pi tiene instalados Deno, ffmpeg o `yt-dlp` de la prueba de ese día, no molestan: el cliente ya no los usa.
 
+24. **La Pi no conoce los horarios de Programación; el CMS le avisa cuándo cambian** (desde el 15/12/2026). Qué regla vale lo decide el CMS en cada sync (`HorarioProgramacionService`), y el sync manda `proximo_cambio_seg`: cuánto falta para que empiece o termine la próxima regla de esa pantalla, o para la medianoche. La Pi vuelve a sincronizar en ese momento aunque falte para su intervalo. Un cliente anterior a esa fecha ignora el dato y cambia recién en su sync periódico (hasta 5 minutos tarde). El **horario energético**, en cambio, la Pi lo tiene de la semana entera y lo aplica sola. En el CMS, la etiqueta de cada regla dice **En horario** o **Fuera de horario**, no sólo si está activa.
+
 ---
 
 ## 4. Convención de placeholders — no escribir IPs concretas
@@ -148,6 +151,8 @@ Las direcciones IP de este sistema **no son estables**: host del CMS y reproduct
 - Cuando se modifique el código, actualizar el documento con autoridad sobre ese tema (§1) **y** esta tabla de nomenclatura si cambió algún nombre.
 - Antes de escribir un paso operativo (rutas, menús de `raspi-config`, nombres de campos de formulario), **verificarlo contra el código o contra la pantalla real** — no de memoria. Los menús de herramientas externas cambian entre versiones.
 - Si un documento queda superado por otro, marcarlo en §1 como obsoleto en vez de dejar dos versiones compitiendo.
+- **Toda intervención de operación** (actualizar el servidor o una Pi, renovar algo, arreglar un problema en producción) se anota en la bitácora de `11_mantenimiento.md` §10. Si es algo que se va a repetir y no está escrito, se agrega ahí como procedimiento en el momento, no después.
+- Un documento nuevo con autoridad va en esta tabla **y** como excepción en `.gitignore`, que por defecto ignora todos los `.md`.
 
 ---
 
@@ -157,15 +162,18 @@ Lo que falta para cerrar el Proyecto Final, con la sección del Informe que comp
 
 | Pendiente | Sección | Depende de |
 |---|---|---|
-| Repetir las pruebas sobre la versión final del reproductor (`10_pruebas.md` §1.2) | §9.11 | Mateo, por log |
-| Simulador con 10, 25, 50 y 100: gráfico de latencia, recursos y ancho de banda por escenario | §9.11 (a, b) | Se puede en desarrollo; después en la VM |
-| CP02, segmentación | Tabla 7 | Segundo reproductor real |
-| CP10 con la pantalla del piloto | §9.5, Tabla 7 | Alguien mirando la pantalla |
-| Hardening de la Pi: cortafuegos, SSH con clave, actualizaciones, usuario sin `sudo` | §9.9 | Mateo, con vuelta atrás si se corta el SSH |
+| ~~Repetir las pruebas sobre la versión final del reproductor~~ **Hecho** (27/11 y R1 el 04/12, `10_pruebas.md`) | §9.11 | — |
+| ~~Simulador con 10, 25, 50 y 100~~ **Hecho en la VM local** el 04/12 (`pruebas/2026-12-04_analisis.md`). No se repite en la VM real (decisión del 15/12) | §9.11 (a, b) | — |
+| Informe v11: aplicar las decisiones sobre los indicadores (OE1, OE3) y las correcciones de hecho del inventario de compromisos del 15/12 (`archivo/COMPROMISOS_INFORME.md`, local) | Todo el Informe | Sesión del Informe |
+| ~~Consultas a la VM de la intranet~~ **Hecho** (04/12 y 09/12: requisitos, NTP y redes del campus, `08_pendientes_vm.md` §1 y §2). S3 y certbot relevados el 15/12 | §9.3 | — |
+| Subidas con archivos reales: foto de celular, video con saltos en la barra, un video que no cumpla y su llegada a la Pi | §9.11 | Mateo |
+| CP02, segmentación. Sin segundo reproductor real, con el simulador como segundo (se comprueba qué le manda el servidor a cada uno) | Tabla 7 | Segundo reproductor, o el simulador |
+| CP10 con un TV con HDMI-CEC (cualquiera, no hace falta el del piloto) | §9.5, Tabla 7 | Un TV y alguien mirando la pantalla |
+| ~~Hardening de la Pi~~ **Hecho** el 04/12 (`09` §18). Falta corregir en el §9.9 que las actualizaciones son manuales | §9.9 | — |
 | Migración a la VM con HTTPS, y CP11 y CP12 ahí (`08_pendientes_vm.md` §3) | §9.3, §9.9, §9.11 | Fecha que define Mateo en el trabajo |
-| Piloto: espacios, instalación, período de operación y disponibilidad ≥ 99 % | §8.3, §9.11 (c), Anexo C | Migración |
-| CP13, cuestionario SUS | §9.11 (d), Anexo D | Piloto y participantes |
-| Medir consumo con vatímetro; costos reales | §11.6, §12.3 | Piloto |
+| **Piloto en la UNRaf, del 16 al 23/12/2026** (`10_pruebas.md` §5): un TV en la oficina, por Wi-Fi, con la VM de ensayo como servidor de 8 a 15. OE3 sin el 99 %: que la pantalla no pierda contenido, con los incidentes registrados | §8.3, §9.11 (c), Anexo C | La preparación de la noche del 15/12 |
+| ~~CP13~~ **Hecho** (15/12): **evaluación heurística en lugar de SUS**, `pruebas/2026-12-15_evaluacion_heuristica.md`. H1 se corrigió, y la segunda pasada no encontró ningún problema de severidad 3 o 4 | §9.11 (d), Anexo D | — |
+| ~~Medir el consumo con vatímetro~~ **No se mide** (15/12): los valores quedan como estimación citada, y se suma a las limitaciones. Los costos siguen como supuestos | §11.6, §12.3 | — |
 | Constancia escrita de la titularidad y licencia de la fuente Museo | §11.2 | Mateo |
 | Anexos A y B, a partir de `09` y `10` | §15 | Pruebas finales |
 | Análisis de resultados, conclusiones y resumen | §4, §13 | Todo lo anterior |

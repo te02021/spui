@@ -9,8 +9,24 @@
 
 <section class="spui-ver-seccion" aria-labelledby="spui-form-horario">
     <h5 class="spui-ver-titulo" id="spui-form-horario">Horario</h5>
-    <div class="spui-ver-bloque">
-        <div class="spui-form-fila spui-form-fila-2">
+    {# "Encendida en un horario" o "Apagada todo el día" (15/12/2026), con el mismo
+       selector que "Horario" de Programación (alcance-campo.js). Apagada se guarda como
+       00:00 a 00:00 (ProgramacionEnergeticaType, PRE_SUBMIT): las horas y el brillo no
+       se piden porque la pantalla no se enciende. #}
+    <div class="spui-ver-bloque" data-spui-alcance>
+        <span class="unraf-form-label d-block" id="spui-form-estado-lbl">{{ form.estado.vars.label }}</span>
+        <div class="spui-opciones spui-energia-estado" role="radiogroup" aria-labelledby="spui-form-estado-lbl">
+            {% for op in form.estado %}
+                <input type="radio" class="spui-opcion-input" name="{{ op.vars.full_name }}" id="{{ op.vars.id }}"
+                       value="{{ op.vars.value }}" {{ op.vars.checked ? 'checked' }}>
+                <label class="spui-opcion" for="{{ op.vars.id }}">{{ op.vars.label }}</label>
+            {% endfor %}
+            {% do form.estado.setRendered() %}
+        </div>
+        <p class="spui-ver-texto spui-form-separado" data-spui-si-alcance="apagada" hidden>
+            La pantalla no se enciende en todo el día. Una alerta la enciende igual.
+        </p>
+        <div class="spui-form-fila spui-form-fila-2 spui-form-separado" data-spui-si-alcance="horario">
             <div class="spui-fecha-field">{{ f.campo(form.horaEncendido) }}</div>
             <div class="spui-fecha-field">
                 {{ f.campo(form.horaApagado, {
@@ -19,7 +35,7 @@
                 }) }}
             </div>
         </div>
-        <div class="spui-form-separado">
+        <div class="spui-form-separado" data-spui-si-alcance="horario">
             {{ form_label(form.nivelBrillo) }}
             {# El addon muestra el valor mientras se arrastra: range-input.js lo busca por el id del input + _val. #}
             <div class="spui-input-with-addon">

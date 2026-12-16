@@ -11,6 +11,13 @@ Guía operativa para dejar una Raspberry Pi funcionando como **reproductor** SPU
 
 > **Nota:** `08_pendientes_vm.md` cubre el servidor, en desarrollo (§4) y en la VM de la intranet (§1 a §3).
 
+**Dos servidores posibles.** La Pi puede hablar con dos tipos de CMS, y los pasos 7, 11 y 16 tienen un camino para cada uno:
+
+- **Servidor:** la VM de la intranet, o la VM local que la ensaya (`08` §4.1). HTTPS con un certificado público, SPUI bajo `/Intranet/public/` y el broker en el puerto 8883 del mismo nombre. **Es el caso del piloto.**
+- **Desarrollo:** WAMP en una PC. HTTP sin prefijo, con el broker con su CA propia (`spui-broker.unraf.local`).
+
+> **Verificada contra la Pi del banco el 04/12/2026** (Raspberry Pi 4 Rev 1.5, Bookworm, kernel 6.12, cliente `2714363`). Lo que esa Pi tiene aplicado está en §17.
+
 ---
 
 ## 0. Datos de tu entorno — completar antes de empezar
@@ -24,6 +31,7 @@ Completá esta tabla una vez y usala como referencia cada vez que aparezca un pl
 | `<tu_usuario>` | Usuario del sistema de la Pi | El que definiste en el Imager (paso 5). Confirmar con `whoami` | |
 | `<ip_de_la_pi>` | IP de la Raspberry Pi | En la Pi: `hostname -I` · o escaneando la red con Fing | |
 | `<ip_del_host>` | IP de la PC donde corre WAMP (el CMS y Mosquitto) | En Windows: `ipconfig` → IPv4 de la interfaz activa | |
+| `<servidor>` | Nombre del servidor del CMS, tal como figura en su certificado (caso servidor) | La URL con la que se entra al panel, sin `https://` ni la ruta. Nunca una IP | |
 | `<mac_de_la_pi>` | MAC de la Pi (para reserva DHCP) | En la Pi: `cat /sys/class/net/wlan0/address` — devuelve solo la MAC, nada más. Si estás por cable, cambiar `wlan0` por `eth0` | |
 
 **Para obtener la MAC sin saber de antemano qué interfaz estás usando**, este comando lista todas las interfaces con su MAC:
@@ -36,7 +44,9 @@ Salida típica: `eth0: dc:a6:32:...`, `wlan0: dc:a6:32:...`, `lo: 00:00:00:00:00
 
 > **Ninguna de estas IPs es estable.** Si el sistema "deja de andar" sin haber tocado nada, lo primero a revisar es si alguna cambió — ver paso 11.1 (mapeo por nombre) y el troubleshooting del paso 14.
 
-**Estrategia para no depender de la IP del host:** en la Pi se mapea el nombre `intranet` a `<ip_del_host>` en `/etc/hosts` (paso 11.1). Así toda la configuración del cliente apunta a `intranet`, y cuando la IP cambie solo hay que corregir **una línea**, no la configuración entera. Lo definitivo en producción es un nombre DNS real resoluble en la red.
+**En el caso servidor** la Pi usa el nombre real del servidor (`<servidor>`) y no hace falta nada de esto.
+
+**En desarrollo, para no depender de la IP del host:** en la Pi se mapea el nombre `intranet` a `<ip_del_host>` en `/etc/hosts` (paso 11.1). Así toda la configuración del cliente apunta a `intranet`, y cuando la IP cambie solo hay que corregir **una línea**, no la configuración entera. Lo definitivo en producción es un nombre DNS real resoluble en la red.
 
 ---
 
@@ -62,7 +72,9 @@ Salida típica: `eth0: dc:a6:32:...`, `wlan0: dc:a6:32:...`, `lo: 00:00:00:00:00
 | X11 mínimo + Openbox | — | En la Pi (paso 8) — necesario para VLC |
 | Python | 3.11+ | Viene con Bookworm |
 | VLC | 3.x | Lo instala `install.sh` |
-| `requests`, `paho-mqtt`, `python-vlc`, `psutil` | ver `pi-client/requirements.txt` | Lo instala `install.sh` |
+| `requests`, `paho-mqtt`, `python-vlc`, `psutil`, `Pillow`, `pygame-ce` | ver `pi-client/requirements.txt` | Lo instala `install.sh`, en un entorno virtual |
+| `cec-utils`, `ddcutil` | — | Lo instala `install.sh`: apagar el TV por CEC y el brillo por DDC/CI |
+| `nftables` | — | **Sólo para las pruebas** de `10_pruebas.md` (cortan la red): `sudo apt install -y nftables` |
 | Raspberry Pi Imager | última | En tu PC Windows |
 
 ---
@@ -172,9 +184,41 @@ La Pi toma IP por DHCP. Para que no cambie: reserva DHCP por MAC si tenés acces
 
 Anotá la IP que quede — **la vas a necesitar en el paso 7** para abrirle el paso en el firewall del servidor.
 
+### 6.3. Dejar cargada la Wi-Fi del lugar donde va a quedar
+
+La Pi guarda varias redes y se conecta sola a la que tenga al alcance. Se puede preparar en casa o en el escritorio y llevarla ya lista: al enchufarla en el campus se conecta sin teclado ni monitor. Por SSH, en la red donde esté ahora:
+
+```bash
+# Pide la clave sin mostrarla ni dejarla en el historial
+read -rsp "Clave de la red: " CLAVE; echo
+sudo nmcli connection add type wifi ifname wlan0 con-name "<nombre_red>" ssid "<nombre_red>" \
+  wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$CLAVE" connection.autoconnect yes connection.autoconnect-priority 10
+unset CLAVE
+nmcli -f NAME,AUTOCONNECT,AUTOCONNECT-PRIORITY connection show   # tiene que aparecer junto a la de ahora
+```
+
+- No hace falta estar en esa red para cargarla. Con prioridad 10, si alcanza las dos, elige esa.
+- Las redes del campus relevadas (clave fija, sin portal) están en `08_pendientes_vm.md` §2. Con un portal de usuario y contraseña esto no alcanza.
+- Por cable no hace falta nada: toma IP sola.
+- **Al llegar**, sin SSH todavía: si el panel la muestra **Conectado**, entró. Si no, conectarle teclado y monitor y revisar con `nmcli device status`.
+
 ---
 
 ## 7. Abrirle el paso a la Pi en el servidor del CMS
+
+### 7.1. Caso servidor (VM de la intranet o VM de ensayo)
+
+**En el servidor no se agrega nada por cada Pi.** Apache no filtra por IP, y la Pi se identifica con su API key. Lo que tiene que estar, una sola vez, es el cortafuegos del servidor abierto al 443 (HTTPS) y al 8883 (MQTT con TLS) desde la red de las pantallas: `08_pendientes_vm.md` §3.
+
+**Verificar desde la Pi** (por SSH):
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' -X POST https://<servidor>/Intranet/public/api/spui/reproductores/sync
+```
+- **401** → ✅ llegó a Symfony y pide la API key.
+- **`SSL certificate problem`** → el reloj de la Pi está atrasado (§11.3) o el nombre no es el del certificado.
+- **Timeout** → el cortafuegos del servidor o la red no dejan pasar.
+
+### 7.2. Caso desarrollo (WAMP en una PC)
 
 **Esto se hace en la PC donde corre WAMP, no en la Pi.** Sin esto, la Pi no puede llegar al CMS ni al broker MQTT.
 
@@ -554,7 +598,7 @@ chmod +x install.sh
 > **No usar `sudo ./install.sh`.** El script detecta tu usuario con `whoami` para configurar permisos y el servicio systemd; corriéndolo como root se configuraría mal. Pide `sudo` internamente donde hace falta.
 
 El script:
-1. Instala VLC, Python 3 y venv vía `apt`
+1. Instala vía `apt` VLC, Python 3 y venv, `cec-utils` y `ddcutil`. Deja cargado el módulo `i2c-dev` en cada arranque y suma tu usuario al grupo `i2c`, para que el cliente maneje el brillo del monitor
 2. Crea el entorno virtual e instala `requirements.txt` (entre otros, `pygame-ce`: la ventana donde se dibujan las plantillas y el cronograma; trae su propio SDL2, no necesita nada de `apt`)
 3. Copia el cliente a `/opt/spui`, dejándolo igual a la carpeta copiada: borra lo que ya no existe (salvo el `venv`), el caché de desarrollo `cache/` y los `__pycache__`
 4. Crea `/etc/spui/spui.env` con placeholders
@@ -566,7 +610,9 @@ El script:
 
 ### 11.1. Resolver el nombre del servidor
 
-La IP del host cambia (DHCP). Para no tener que editar la config cada vez, mapear un nombre en la Pi:
+**Caso servidor: no hay nada que hacer.** La Pi usa el nombre real del servidor (`<servidor>`), que resuelve el DNS (o Tailscale, en la VM de ensayo). Su certificado es público, así que la Pi lo valida con las autoridades certificantes del sistema: no se copia ningún `ca.crt`. Seguir en 11.2.
+
+**Caso desarrollo:** la IP del host cambia (DHCP). Para no tener que editar la config cada vez, mapear un nombre en la Pi:
 
 ```bash
 echo "<ip_del_host>  intranet spui-broker.unraf.local" | sudo tee -a /etc/hosts
@@ -598,7 +644,19 @@ sudo nano /etc/spui/spui.env
 
 `sudo` hace falta porque el archivo pertenece a root. `nano` es el editor de terminal: se mueve con las flechas, se borra con Backspace.
 
-Valores a completar:
+Valores a completar, **caso servidor**:
+
+```
+SPUI_API_URL=https://<servidor>/Intranet/public/api/spui
+SPUI_API_KEY=<la API key copiada en el paso 9>
+MQTT_HOST=<servidor>
+MQTT_PORT=8883
+MQTT_TLS=true
+MQTT_CA_CERT=
+SPUI_MQTT_SALT=<el mismo SPUI_MQTT_SALT que tiene el CMS>
+```
+
+**Caso desarrollo:**
 
 ```
 SPUI_API_URL=http://intranet/api/spui
@@ -610,13 +668,15 @@ MQTT_CA_CERT=/etc/spui/ca.crt
 SPUI_MQTT_SALT=<el mismo SPUI_MQTT_SALT que tiene el CMS>
 ```
 
-> ⚠️ **`SPUI_API_URL` termina en `/api/spui`, sin `/reproductores`** — el cliente concatena el resto solo (`sync.py`).
+> ⚠️ **`SPUI_API_URL` termina en `/api/spui`, sin `/reproductores`** — el cliente concatena el resto solo (`sync.py`). En el servidor lleva el prefijo `/Intranet/public/`: sin él, Apache devuelve 404.
 >
-> ⚠️ **`MQTT_HOST` es el nombre del broker que se agregó al `/etc/hosts` en el paso 11.1**, no `127.0.0.1` ni la IP. El default `127.0.0.1` apuntaría a la propia Pi, donde no hay broker, y una IP no coincide con el certificado.
+> ⚠️ **`MQTT_HOST` es un nombre, nunca una IP:** el del servidor, o en desarrollo el del broker que se agregó al `/etc/hosts` en el paso 11.1. Una IP no coincide con el certificado, y el default `127.0.0.1` apuntaría a la propia Pi, donde no hay broker.
+>
+> ⚠️ **`MQTT_CA_CERT` vacío** quiere decir "las autoridades certificantes del sistema": es lo correcto con un certificado público (Let's Encrypt). Sólo en desarrollo apunta al `ca.crt` propio del broker.
 >
 > ⚠️ **`SPUI_MQTT_SALT` tiene que ser idéntico al del CMS.** El broker no acepta conexiones anónimas: el usuario de la Pi es `spui-repro-<id>` y su contraseña se calcula sola a partir de la API key y este salt, así que no hay usuario ni contraseña MQTT para cargar a mano. Con el salt mal copiado, el broker la rechaza y la Pi sigue sincronizando por HTTP, pero **sin alertas instantáneas ni telemetría**. El valor lo tiene quien administra el CMS (está en su `.env.local.php`).
 >
-> 🔒 **MQTT va sólo por TLS** (puerto 8883). `MQTT_CA_CERT` es el `ca.crt` copiado en el paso 11.1. Si falta o no coincide con el del broker, la Pi sincroniza por HTTP pero no recibe alertas instantáneas. El 1883 sin cifrar no es una alternativa: el broker no lo escucha desde la red.
+> 🔒 **MQTT va sólo por TLS** (puerto 8883). Si el certificado no se puede validar (en desarrollo, `ca.crt` falta o no coincide con el del broker), la Pi sincroniza por HTTP pero no recibe alertas instantáneas. El 1883 sin cifrar no es una alternativa: el broker no lo escucha desde la red.
 >
 > 🔊 **Para que se escuchen las alertas sonoras** hace falta agregar acá `SPUI_AOUT_DEVICE` — ver §8.6, es un paso aparte porque necesita el TV ya conectado para identificar el dispositivo correcto.
 
@@ -628,11 +688,21 @@ Verificar:
 sudo cat /etc/spui/spui.env
 ```
 
+### 11.3. La hora
+
+Con HTTPS, **la Pi necesita la hora bien** para aceptar el certificado del servidor. No tiene reloj con pila: al arrancar vuelve a la hora con la que se apagó, y la corrige por NTP. Si esa hora quedó antes de la fecha de emisión del certificado (por ejemplo, estuvo apagada mientras se renovaba), rechaza al servidor con `certificate is not yet valid` y no sincroniza ni recibe alertas hasta que NTP la corrija. Mientras tanto sigue mostrando lo que tiene en caché (R1, `10_pruebas.md`, 04/12/2026). Un atraso de horas sí lo corrige el CMS solo (`06` §5).
+
+```bash
+timedatectl | grep -E 'synchronized|NTP service'
+```
+
+Tiene que decir `System clock synchronized: yes` y `NTP service: active`. Si la red no deja salir a NTP, la Pi tiene que usar un servidor de hora interno: `08_pendientes_vm.md` §2, "La hora (NTP)".
+
 ---
 
 ## 12. Levantar el consumidor de telemetría (en el servidor)
 
-**En la PC del CMS.** Si ya está instalado como servicio (`config/servicios/instalar-servicio-telemetria.ps1`, ver `08_pendientes_vm.md` §4), no hay nada que hacer. Si no, para probar alcanza con una consola aparte:
+**En el servidor del CMS.** En la VM es el servicio `spui-telemetria` de systemd (`08_pendientes_vm.md` §3). En la PC de desarrollo, si ya está instalado como servicio (`config/servicios/instalar-servicio-telemetria.ps1`, ver `08_pendientes_vm.md` §4), no hay nada que hacer. Si no, para probar alcanza con una consola aparte:
 
 ```
 cd c:\wamp64\www\intranet
@@ -686,7 +756,7 @@ No necesitan red ni pantalla, y no tocan el caché real (trabajan en una carpeta
 cd /opt/spui && /opt/spui/venv/bin/python3 -m unittest discover -s tests -v
 ```
 
-Tiene que terminar en `OK`. Hoy cubren el caché de media: una descarga cortada, un archivo con hash distinto o uno alterado en disco nunca se reproducen.
+Tiene que terminar en `OK`. Cubren el caché de media (una descarga cortada o un archivo alterado nunca se reproducen), la reproducción y las alertas, la resiliencia sin red, el horario energético y el brillo, la resolución, el dibujo del TV y el cronograma, y el intervalo de sync.
 
 ### Reinicio final
 
@@ -702,8 +772,10 @@ Confirmá que todo levanta solo: autologin → X11 → Openbox → servicio spui
 
 | Síntoma | Causa probable | Solución |
 |---|---|---|
-| `curl` al `/sync` da **timeout** | Firewall de Windows o Apache no acepta la IP de la Pi | Paso 7 (b) y (c) |
-| `curl` al `/sync` da **403** | Falta `Require ip <ip_de_la_pi>` en `httpd-vhosts.conf` | Paso 7 (b) + reiniciar Apache |
+| `curl` al `/sync` da **timeout** | Servidor: su cortafuegos o la red. Desarrollo: firewall de Windows o Apache no acepta la IP de la Pi | Servidor: §7.1. Desarrollo: §7.2 (b) y (c) |
+| `curl` al `/sync` da **403** | Desarrollo: falta `Require ip <ip_de_la_pi>` en `httpd-vhosts.conf` | §7.2 (b) + reiniciar Apache |
+| `curl` al `/sync` da **404** en el servidor | Falta el prefijo `/Intranet/public/` en la URL | §11.2 |
+| `certificate is not yet valid` en el log | El reloj de la Pi está antes de la fecha del certificado del servidor | §11.3: que NTP sincronice |
 | `curl` al `/sync` da **401** | Es lo esperado sin API key — no es un error | Seguir adelante |
 | **429** en los logs del cliente | Rate limit: 4 sync/min, 3 heartbeat/min por reproductor | Esperar; no lanzar `curl` repetidos mientras el servicio corre |
 | Servicio se reinicia en loop | `/etc/spui/spui.env` con placeholders sin completar | `sudo cat /etc/spui/spui.env` y completar (paso 11) |
@@ -823,13 +895,20 @@ HDMI en pleno funcionamiento — el patrón de un hotplug intermitente, no un ar
 |---|---|
 | `/opt/spui` | Código del cliente Python |
 | `/etc/spui/spui.env` | Configuración (API URL, API key, MQTT y su salt) |
+| `/etc/spui/spui.env.pc`, `/etc/spui/spui.env.vm` | Sólo en la Pi del banco: la configuración de cada servidor, para cambiar de uno a otro (§16.4) |
 | `/var/cache/spui` | Caché de media descargada |
 | `/var/cache/spui/spui.db` | SQLite: último sync (contenido, playlist, programación) |
 | `/var/log/spui-client.log` | Log del cliente |
 | `/etc/systemd/system/spui.service` | Unit de systemd |
 | `~/.xinitrc` | Qué ejecuta X11 al arrancar |
-| `/etc/hosts` | Mapeo `intranet` y `spui-broker.unraf.local` → IP del CMS (la de Tailscale, si se usa §16) |
-| `/etc/spui/ca.crt` | Certificado de la CA del broker (MQTT por TLS) |
+| `/etc/hosts` | Sólo desarrollo: `intranet` y `spui-broker.unraf.local` → IP del CMS (la de Tailscale, si se usa §16) |
+| `/etc/spui/ca.crt` | Sólo desarrollo: certificado de la CA propia del broker. En el caso servidor no se usa |
+| `/etc/modules-load.d/spui-i2c.conf` | Carga `i2c-dev` al arrancar, para el brillo por DDC/CI (lo crea `install.sh`) |
+| `/opt/spui/hardening/endurecer.sh` | Endurecimiento del reproductor (§18) |
+| `/var/lib/spui-endurecer/` | Qué pasos de §18 se aplicaron, sus respaldos y la vuelta atrás pendiente |
+| `/etc/spui/cortafuegos.nft`, `/usr/local/sbin/spui-endurecer` | El cortafuegos de §18 y la copia del script que lo mantiene al arrancar |
+| `/var/log/spui-actualizaciones.log` | Cada revisión de actualizaciones de §18.3 |
+| `/opt/spui/pruebas/` | Scripts de las pruebas de `10_pruebas.md` (CP05 a CP09, R1); necesitan `nftables` |
 | `/opt/spui/remoto/espejo.sh` | Espejo remoto de la pantalla, sólo desarrollo (§16.3) |
 
 ---
@@ -864,11 +943,13 @@ tailscale ping <ip_tailscale_del_host>
 
 En la consola web de Tailscale (*Machines*), desactivar **Key expiry** en los dos equipos. Si no, cada 180 días piden volver a iniciar sesión, y la Pi sin teclado queda afuera hasta volver.
 
-### 16.2. Apuntar la Pi al CMS por Tailscale
+### 16.2. Apuntar la Pi a la PC de desarrollo por Tailscale
+
+(Para la VM de ensayo no hace falta nada de esto: la Pi usa su nombre de Tailscale como `<servidor>`, §11.2, y para pasar de una a otra está §16.4.)
 
 **En la PC**, para que Apache y el firewall acepten a la Pi por su IP de Tailscale:
 
-1. En `httpd-vhosts.conf` (paso 7.b), agregar `Require ip <ip_tailscale_de_la_pi>` y reiniciar Apache: PowerShell como administrador → `Restart-Service wampapache64`. *Restart All Services* de WAMP puede no reiniciarlo (28/10/2026): si la Pi sigue recibiendo 403 y `apache_error.log` dice `client denied by server configuration` con su IP `100.x`, Apache sigue con la configuración vieja.
+1. En `httpd-vhosts.conf` (§7.2 b), agregar `Require ip <ip_tailscale_de_la_pi>` y reiniciar Apache: PowerShell como administrador → `Restart-Service wampapache64`. *Restart All Services* de WAMP puede no reiniciarlo (28/10/2026): si la Pi sigue recibiendo 403 y `apache_error.log` dice `client denied by server configuration` con su IP `100.x`, Apache sigue con la configuración vieja.
 2. PowerShell como administrador:
    ```powershell
    netsh advfirewall firewall add rule name="SPUI - Apache desde Pi (Tailscale)" dir=in action=allow protocol=TCP localport=80 remoteip=<ip_tailscale_de_la_pi>
@@ -928,3 +1009,131 @@ bash /opt/spui/remoto/espejo.sh off
 | Con el espejo prendido, el monitor dejó de sonar | Ídem | Ídem |
 | VLC no abre la dirección | La transmisión no está esperando | `espejo.sh estado` y `journalctl -u spui-espejo -n 30` |
 | Los videos de SPUI se traban con el espejo prendido | Falta de CPU | Apagarlo; con él apagado no hay ninguna carga |
+
+### 16.4. Cambiar la Pi de servidor: la PC o la VM de ensayo
+
+La Pi del banco guarda la configuración de cada servidor en un archivo aparte, y se cambia copiando el que corresponda. Desde el 04/12/2026 apunta a la VM.
+
+```bash
+# Una sola vez: guardar la configuración actual con su nombre
+sudo cp -p /etc/spui/spui.env /etc/spui/spui.env.vm      # si hoy apunta a la VM
+
+# Pasar a la PC de desarrollo
+sudo cp -p /etc/spui/spui.env.pc /etc/spui/spui.env && sudo systemctl restart spui
+
+# Pasar a la VM
+sudo cp -p /etc/spui/spui.env.vm /etc/spui/spui.env && sudo systemctl restart spui
+```
+
+- **El reproductor tiene que existir en los dos CMS con la misma API key.** En la VM de ensayo es así porque su base se copió de la de desarrollo. En un servidor con la base vacía, se lo da de alta ahí (§9) y se usa su API key nueva.
+- **Su usuario del broker también.** En un broker nuevo se crea a mano una vez: `08_pendientes_vm.md` §3, paso 3.
+- **Con el cortafuegos de §18**, la Pi sólo puede salir hacia el servidor que dice `spui.env`. El cambio lo toma sola en hasta 5 minutos; para que sea al instante: `sudo bash /opt/spui/hardening/endurecer.sh cortafuegos-refrescar`.
+- **Verificar** con `journalctl -u spui -n 30 --no-pager | grep -E 'Sync OK|MQTT listener conectado'`.
+
+---
+
+## 17. La Pi del banco hoy (04/12/2026)
+
+Lo que tiene aplicado la Pi de pruebas, además de lo que deja `install.sh`. Es la base contra la que se hace el hardening.
+
+| Qué | Estado | Dónde se explica |
+|---|---|---|
+| Sistema | Raspberry Pi OS Lite 64 bits (Bookworm), kernel 6.12, Pi 4 Rev 1.5 | §2 |
+| Usuario | El de login, en el grupo `sudo` **sin contraseña** (`/etc/sudoers.d/010_pi-nopasswd`, de fábrica), y en `i2c`, `video` y `audio`. El servicio corre con ese usuario | Hardening |
+| Arranque gráfico | Autologin en tty1, `startx` desde `~/.bashrc`, `~/.xinitrc` y `~/.config/openbox/rc.xml` como en §8 | §8.2 a §8.5 |
+| `config.txt` | `dtparam=audio` comentado, `hdmi_force_hotplug=1` | §8.6, §14.2 |
+| `cmdline.txt` | `video=HDMI-A-1:1920x1080M@60D` | §14 (TV sin EDID) |
+| `spui.env` | Caso servidor, apuntando a la VM de ensayo; `SPUI_AOUT_DEVICE=hdmi:CARD=vc4hdmi0,DEV=0`, `SPUI_RESOLUCION=1920x1080` | §11.2, §8.6, §14 |
+| Journal persistente | Sí | §6.1 |
+| Hora | NTP activo y sincronizado | §11.3 |
+| Paquetes sumados | `tailscale`, `nftables` | §16, §2 |
+| SSH | Puerto 22 en todas las interfaces, con contraseña. Sin llaves cargadas | Hardening |
+| Cortafuegos | Ninguno propio: sólo las reglas que pone Tailscale para su interfaz | Hardening |
+| Puertos que escuchan | SSH (22), mDNS de `avahi-daemon` (5353/udp) y Tailscale | Hardening |
+| Servicios de fábrica que SPUI no usa | `bluetooth`, `hciuart`, `avahi-daemon`, `ModemManager`, `triggerhappy` | Hardening |
+| Actualizaciones automáticas | No (`unattended-upgrades` no instalado) | Hardening |
+
+---
+
+## 18. Endurecimiento del reproductor (hardening)
+
+**Para qué.** La Pi queda en un pasillo, conectada a la red de la universidad, con la API key de su pantalla. Endurecerla es cerrarle lo que no usa y achicar el daño si alguien llega a entrar. Lo que se ve en la pantalla no cambia. Son las medidas que el Informe promete para el piloto (§9.9, citando a Scarfone et al., 2008).
+
+| Medida | Qué hace | Paso |
+|---|---|---|
+| Usuario de servicio sin `sudo` | El reproductor corre con el usuario `spui`: sin contraseña, sin `sudo` y sin SSH. Es el único que lee `spui.env`. El administrador sigue siendo `<tu_usuario>` | `usuario` |
+| `sudo` con contraseña | Se quita el `sudo` sin contraseña que trae Raspberry Pi OS | `sudo-clave` |
+| Cortafuegos | **Entra** sólo el SSH de gestión, desde la red local (y Tailscale, si está). **Sale** sólo hacia el servidor del CMS (443 y 8883), más DNS, DHCP y NTP | `cortafuegos` |
+| SSH sólo con llave pública | La contraseña deja de servir para entrar por SSH | `ssh-llave` |
+| Servicios que no se usan, apagados | Bluetooth, `avahi` (anuncia la Pi en la red), `ModemManager`, `triggerhappy` | `servicios` |
+| Actualizaciones de seguridad | **A mano**, con una rutina mensual (§18.3): no se aplican solas, para no dejar una pantalla sin servicio sin que nadie lo note | `actualizaciones` |
+
+Todo lo hace `pi-client/hardening/endurecer.sh`, que `install.sh` deja en `/opt/spui/hardening/`. Se corre **desde tu usuario, con sudo**, un paso por vez:
+
+```bash
+sudo bash /opt/spui/hardening/endurecer.sh <paso>
+sudo bash /opt/spui/hardening/endurecer.sh estado      # cómo está cada medida
+```
+
+### 18.1. La vuelta atrás automática
+
+La Pi no tiene teclado: un error en el SSH o en el cortafuegos la dejaría inaccesible. Por eso los pasos `usuario`, `sudo-clave`, `cortafuegos` y `ssh-llave` **programan su propia reversión a los 10 minutos** antes de cambiar nada:
+
+1. El paso se aplica y dice a qué hora se revierte.
+2. Abrís una **sesión SSH nueva** (sin cerrar la anterior) y comprobás lo que el paso pide: la pantalla, `sudo`, un `Sync OK`, la llave.
+3. Si anda: `sudo bash /opt/spui/hardening/endurecer.sh confirmar`.
+4. Si no anda, o te quedaste afuera: no hagas nada. A los 10 minutos todo vuelve a como estaba.
+
+No se puede empezar otro paso mientras uno espera confirmación. Un paso ya confirmado se deshace con `<paso>-deshacer`.
+
+### 18.2. El orden
+
+Con la Pi en la red local y el monitor a la vista. Cada paso, con su comprobación, antes de seguir:
+
+| # | Paso | Antes | Comprobar |
+|---|---|---|---|
+| 1 | `llaves` | Desde **cada PC** de la que vayas a entrar, y una llave de **respaldo** guardada aparte (pendrive): `type $env:USERPROFILE\.ssh\id_ed25519.pub \| ssh <tu_usuario>@<ip_de_la_pi> "mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys"` (sin llave en la PC: `ssh-keygen -t ed25519`) | `ssh <tu_usuario>@<ip_de_la_pi>` entra **sin pedir contraseña** |
+| 2 | `servicios` | — | `estado` dice "apagados" |
+| 3 | `usuario` | — | La pantalla se apaga unos segundos y vuelve con el contenido. `journalctl -u spui -f` sin errores |
+| 4 | `sudo-clave` | Saber la contraseña de `<tu_usuario>` (el paso la pide) | En la sesión nueva, `sudo -k; sudo true` pide la contraseña |
+| 5 | `cortafuegos` | `nftables` instalado | El paso muestra la API en **401** y otro sitio **bloqueado**. Un `Sync OK` nuevo en el log |
+| 6 | `ssh-llave` | El paso 1 comprobado | Con la llave entra; `ssh -o PubkeyAuthentication=no <tu_usuario>@<ip_de_la_pi>` da `Permission denied (publickey)` |
+
+**Qué cambia para el administrador:**
+- Entrás con tu usuario y tu llave, como siempre. Nadie entra como `spui`.
+- `sudo` pide tu contraseña.
+- `deploy.ps1` abre la terminal para que la escribas.
+- Los logs se ven igual: `journalctl -u spui -f`.
+- `install.sh` detecta el usuario `spui` y le deja el servicio a él.
+- `espejo.sh instalar` también lo detecta.
+
+**Si se pierden todas las llaves** después del paso 6, no se puede entrar por SSH. Queda conectar un teclado a la Pi y entrar por la consola, o reinstalar la Pi con esta guía. Por eso existe la llave de respaldo.
+
+### 18.3. Rutina de actualizaciones
+
+Una vez por mes, fuera del horario de uso:
+
+```bash
+sudo bash /opt/spui/hardening/endurecer.sh actualizaciones
+```
+
+**Qué hace, en orden:**
+1. Abre la salida a los repositorios. Con el cortafuegos la Pi no puede salir a internet. Si nadie la cierra, esa salida se cierra sola a los 30 minutos.
+2. Muestra qué hay para actualizar y cuántas son de seguridad.
+3. Si confirmás, las aplica **en un servicio aparte** (`spui-actualizar`) y te va mostrando el avance.
+   - **Si se corta la conexión SSH, sigue sola.** Pasa al actualizar `tailscale` si entraste por Tailscale. Sin esto, `apt` moriría a mitad de camino.
+   - Para volver a verla desde otra sesión: `sudo tail -f /var/log/spui-actualizaciones-detalle.log`.
+   - Mientras corre, la salida a internet queda abierta hasta 2 horas, por si la descarga es lenta. Al terminar la cierra el mismo servicio.
+4. Reinicia el reproductor y muestra sus últimas líneas.
+5. **Avisa si hace falta reiniciar la Pi:** si se instaló un kernel más nuevo que el que corre, o si cambió el firmware o el programa de arranque (`rpi-eeprom`, que se graba en ese reinicio). **Durante ese reinicio no hay que cortar la corriente.** Mientras falte, `estado` lo muestra en la línea `reinicio`.
+6. Deja cada revisión anotada en `/var/log/spui-actualizaciones.log`, con el reinicio pendiente si lo hay. El detalle completo de la última corrida queda en `/var/log/spui-actualizaciones-detalle.log`.
+
+Si `apt` falla, el resultado lo dice y sugiere `sudo dpkg --configure -a && sudo apt-get -f install`.
+
+**La primera vez, mejor por la red local que por Tailscale**, y con la pantalla a la vista para verla volver después del reinicio. Si se entró por Tailscale y se corta, se vuelve a entrar y se mira el detalle.
+
+Después, el checklist de §13. **Con varias Pi, actualizar primero una**, mirarla un día, y después el resto.
+
+### 18.4. En una Pi nueva
+
+Después de §13, con todo andando, se aplican los mismos seis pasos de §18.2. Si después se reinstala el cliente (`install.sh` o `deploy.ps1`), el endurecimiento se conserva.

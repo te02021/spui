@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SPUI\Controller\Cms;
 
+use SPUI\Form\Extension\CsrfMensajeExtension;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -41,7 +42,8 @@ trait CsrfProtegidoTrait
             return null;
         }
 
-        $mensaje = 'Token de seguridad inválido o vencido. Recargá la página e intentá de nuevo.';
+        // El mismo texto que un formulario de Symfony con el token vencido.
+        $mensaje = CsrfMensajeExtension::MENSAJE;
 
         if ($request->isXmlHttpRequest()) {
             return $this->json(
@@ -52,6 +54,6 @@ trait CsrfProtegidoTrait
 
         $this->addFlash('error', $mensaje);
 
-        return $this->redirect($request->headers->get('referer') ?: '/spui');
+        return $this->redirect($request->headers->get('referer') ?: $this->generateUrl('spui_cms_dashboard'));
     }
 }

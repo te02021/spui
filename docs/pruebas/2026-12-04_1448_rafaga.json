@@ -1,0 +1,1390 @@
+{
+ "escenario": "rafaga",
+ "inicio": "2026-12-04T14:48:52.831366",
+ "fin": "2026-12-04T14:51:19.947623",
+ "commit": "2b85f5c",
+ "n": 25,
+ "parametros": {
+  "escenario": "rafaga",
+  "n": 25,
+  "minutos": 10,
+  "intervalo_sync": 60,
+  "repeticiones": 5,
+  "timeout_alerta": 30,
+  "api": "https://<nombre_vm>.<tailnet>.ts.net/Intranet/public/api/spui",
+  "mqtt_host": "<nombre_vm>.<tailnet>.ts.net",
+  "mqtt_port": 8883,
+  "playlist": null,
+  "conservar": false,
+  "ssh": "mateo@spui-vm.mshome.net",
+  "raiz_remota": "/var/www/html/Intranet/apps/spui",
+  "mqtt_ca": "sistema"
+ },
+ "preparacion": {
+  "creados": 25,
+  "credenciales_mqtt_fallidas": 0,
+  "playlist": {
+   "id": 30,
+   "nombre": "Playlist temporal",
+   "items": 4
+  },
+  "estado": "/var/www/html/Intranet/apps/spui/tools/simulador/.sim/estado.json"
+ },
+ "resultado": {
+  "rondas": [
+   {
+    "ronda": 1,
+    "hasta_el_ultimo_ms": 509.8247999994783,
+    "ok": 25,
+    "fallidos": 0,
+    "p50_ms": 310.45789999188855,
+    "p95_ms": 477.51227999688126,
+    "max_ms": 502.2387999924831
+   },
+   {
+    "ronda": 2,
+    "hasta_el_ultimo_ms": 483.63219999009743,
+    "ok": 25,
+    "fallidos": 0,
+    "p50_ms": 301.32630000298377,
+    "p95_ms": 469.5756200089818,
+    "max_ms": 475.6742000026861
+   },
+   {
+    "ronda": 3,
+    "hasta_el_ultimo_ms": 553.904300002614,
+    "ok": 25,
+    "fallidos": 0,
+    "p50_ms": 284.56719999667257,
+    "p95_ms": 532.7880000026198,
+    "max_ms": 546.7687999916961
+   },
+   {
+    "ronda": 4,
+    "hasta_el_ultimo_ms": 494.4623000046704,
+    "ok": 25,
+    "fallidos": 0,
+    "p50_ms": 295.10519999894314,
+    "p95_ms": 476.8210399983218,
+    "max_ms": 485.62830001174007
+   },
+   {
+    "ronda": 5,
+    "hasta_el_ultimo_ms": 584.3470000108937,
+    "ok": 25,
+    "fallidos": 0,
+    "p50_ms": 383.5774000035599,
+    "p95_ms": 551.9359399972018,
+    "max_ms": 573.3990000007907
+   }
+  ]
+ },
+ "http_por_endpoint": [
+  {
+   "endpoint": "/reproductores/sync",
+   "pedidos": 125,
+   "errores": 0,
+   "error_pct": 0.0,
+   "http_429": 0,
+   "p50_ms": 314.19619999360293,
+   "p95_ms": 506.24929999758024,
+   "p99_ms": 553.793739998946,
+   "max_ms": 572.414000009303,
+   "bytes_resp_prom": 48724.64,
+   "estados": {
+    "200": 125
+   }
+  }
+ ],
+ "servidor": {
+  "muestras": 28,
+  "cpu_total_prom": 2.0422974342955547,
+  "cpu_total_max": 10.431293881644931,
+  "ram_total_max_pct": 26.892757070896568,
+  "procesos": {
+   "Apache": {
+    "cpu_prom": 0.11420599026697677,
+    "cpu_max": 0.799594283925283,
+    "ram_max_mb": 51.76953125
+   },
+   "Mosquitto": {
+    "cpu_prom": 0.0642461913742965,
+    "cpu_max": 0.1999322834487278,
+    "ram_max_mb": 13.73046875
+   },
+   "MySQL": {
+    "cpu_prom": 1.2706023516133695,
+    "cpu_max": 4.397459220248615,
+    "ram_max_mb": 461.234375
+   },
+   "PHP": {
+    "cpu_prom": 1.4919559620532434,
+    "cpu_max": 13.592146680768447,
+    "ram_max_mb": 346.4296875
+   }
+  }
+ },
+ "integridad": {
+  "reproductores": 25,
+  "telemetria_por_reproductor": [],
+  "reproductores_sin_sync_en_la_corrida": 0,
+  "reproductores_sin_heartbeat_en_la_corrida": 25,
+  "telemetria_huerfana_en_toda_la_base": 0,
+  "telemetria_con_valores_fuera_de_rango": 0,
+  "reproductores_con_diagnostico": 0,
+  "errores_del_cms_en_el_log": []
+ },
+ "veredictos": [],
+ "pedidos": [
+  {
+   "t": 1796406533.6647708,
+   "rep": 190,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 106.78679999546148,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406533.6650681,
+   "rep": 195,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 111.63670000678394,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406533.6646967,
+   "rep": 188,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 134.5967999950517,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406533.6648252,
+   "rep": 192,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 155.06119999918155,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406533.6644256,
+   "rep": 212,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 163.22579998814035,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406533.6652544,
+   "rep": 197,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 194.98939999903087,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406533.6651602,
+   "rep": 196,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 200.8029999997234,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406533.6653023,
+   "rep": 200,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 232.6312999939546,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406533.6651251,
+   "rep": 194,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 240.33219998818822,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406533.6650286,
+   "rep": 193,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 260.83359999756794,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406533.6653576,
+   "rep": 198,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 280.68250000069384,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406533.6649716,
+   "rep": 189,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 288.0680999951437,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406533.6649063,
+   "rep": 191,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 309.60700000287034,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406533.6653876,
+   "rep": 201,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 314.19619999360293,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406533.6656103,
+   "rep": 208,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 337.5845999980811,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406533.6657152,
+   "rep": 211,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 357.39509999984875,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406533.665553,
+   "rep": 207,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 364.3144000088796,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406533.6657867,
+   "rep": 206,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 382.90039999992587,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406533.6654909,
+   "rep": 204,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 411.8173000024399,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406533.66574,
+   "rep": 209,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 414.5896999980323,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406533.665421,
+   "rep": 203,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 419.2914000013843,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406533.6656854,
+   "rep": 205,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 455.1959000091301,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406533.665201,
+   "rep": 199,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 470.3583999944385,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406533.6658118,
+   "rep": 210,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 478.43770000326913,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406533.66545,
+   "rep": 202,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 501.6809000080684,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406569.1751983,
+   "rep": 192,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 117.05960000108462,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406569.1782126,
+   "rep": 199,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 114.8080000129994,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406569.178292,
+   "rep": 200,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 125.62089999846648,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406569.1767402,
+   "rep": 209,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 152.55319999414496,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406569.179178,
+   "rep": 210,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 168.73930000292603,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406569.1754928,
+   "rep": 196,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 173.4987999952864,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406569.1771805,
+   "rep": 190,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 198.24069998867344,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406569.176285,
+   "rep": 204,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 214.74850000231527,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406569.1789284,
+   "rep": 208,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 218.4201999916695,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406569.1753764,
+   "rep": 194,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 254.75489998643752,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406569.1783986,
+   "rep": 202,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 256.8352000089362,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406569.1746764,
+   "rep": 191,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 276.8679000000702,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406569.1756048,
+   "rep": 198,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 300.77869999513496,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406569.1790903,
+   "rep": 211,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 310.7095000013942,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406569.1754313,
+   "rep": 195,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 319.4920999958413,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406569.175097,
+   "rep": 188,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 350.013699993724,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406569.1752996,
+   "rep": 193,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 355.2785999927437,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406569.177242,
+   "rep": 189,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 368.88040001213085,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406569.1785562,
+   "rep": 206,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 394.4418999890331,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406569.1790016,
+   "rep": 207,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 398.5482999996748,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406569.175982,
+   "rep": 201,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 429.92679998860694,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406569.1880884,
+   "rep": 197,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 430.5144999962067,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406569.17848,
+   "rep": 203,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 452.3215999943204,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406569.1744916,
+   "rep": 212,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 473.09060000407044,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406569.1764088,
+   "rep": 205,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 474.9508000095375,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406604.6599839,
+   "rep": 206,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 107.82829999516252,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406604.659706,
+   "rep": 204,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 121.35090000811033,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406604.6610932,
+   "rep": 192,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 120.98629999672994,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406604.6601417,
+   "rep": 210,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 150.7162000052631,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406604.659849,
+   "rep": 196,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 180.74779999733437,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406604.6600714,
+   "rep": 207,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 181.57780000183266,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406604.6642547,
+   "rep": 197,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 195.85119999828748,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406604.6633327,
+   "rep": 191,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 214.84150001197122,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406604.659284,
+   "rep": 199,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 237.40069998893887,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406604.6585321,
+   "rep": 193,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 240.07789998722728,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406604.6629333,
+   "rep": 201,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 261.11419999506325,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406604.6579878,
+   "rep": 188,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 273.8095999957295,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406604.6609344,
+   "rep": 190,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 283.85989999515004,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406604.6630006,
+   "rep": 209,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 302.48939999728464,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406604.661033,
+   "rep": 198,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 311.7759000015212,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406604.6627595,
+   "rep": 208,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 338.5876999964239,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406604.6581059,
+   "rep": 189,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 347.121499988134,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406604.6593451,
+   "rep": 200,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 370.0047000020277,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406604.6630576,
+   "rep": 211,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 384.8244000109844,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406604.657823,
+   "rep": 212,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 396.23859999119304,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406604.6594293,
+   "rep": 202,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 425.3510999988066,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406604.658579,
+   "rep": 194,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 483.9991999906488,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406604.6596181,
+   "rep": 203,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 510.9759000042686,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406604.6597662,
+   "rep": 205,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 536.7666999954963,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406604.6595118,
+   "rep": 195,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 546.1470000009285,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406640.2180412,
+   "rep": 204,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 112.27869999129325,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406640.2165554,
+   "rep": 196,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 122.01269999786746,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406640.2169514,
+   "rep": 198,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 127.20850000914652,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406640.21786,
+   "rep": 191,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 148.01280001120176,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406640.2179196,
+   "rep": 207,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 160.53560000727884,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406640.2177424,
+   "rep": 209,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 188.83369999821298,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406640.217031,
+   "rep": 195,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 190.8945000031963,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406640.2175,
+   "rep": 208,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 213.34729999944102,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406640.2179792,
+   "rep": 194,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 239.18309999862686,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406640.2168243,
+   "rep": 199,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 243.98689999361522,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406640.2171295,
+   "rep": 200,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 260.32479999412317,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406640.216682,
+   "rep": 197,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 288.5493000067072,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406640.2173202,
+   "rep": 193,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 293.99320000084117,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406640.2176204,
+   "rep": 211,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 308.784699998796,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406640.2171826,
+   "rep": 192,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 343.50740000081714,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406640.2176788,
+   "rep": 206,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 345.4492000018945,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406640.2174425,
+   "rep": 202,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 350.6908999988809,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406640.217561,
+   "rep": 205,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 385.61689999187365,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406640.2178006,
+   "rep": 210,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 390.40440000826493,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406640.2170818,
+   "rep": 190,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 407.5319999974454,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406640.2173781,
+   "rep": 203,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 424.93280000053346,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406640.217252,
+   "rep": 201,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 437.94469999556895,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406640.2163572,
+   "rep": 188,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 459.79399999487214,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406640.2164261,
+   "rep": 189,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 480.16709998773877,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406640.216247,
+   "rep": 212,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 485.04299999331124,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406675.7141461,
+   "rep": 201,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 109.68169999250676,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406675.7137218,
+   "rep": 197,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 110.9769999893615,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406675.7193172,
+   "rep": 194,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 107.77050000615418,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406675.7190251,
+   "rep": 209,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 143.95490000606515,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406675.713818,
+   "rep": 199,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 155.58949999103788,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406675.7133877,
+   "rep": 198,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 157.38759998930618,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406675.7139375,
+   "rep": 200,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 314.6248999983072,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406675.7150874,
+   "rep": 210,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 315.49989999621175,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406675.7132003,
+   "rep": 193,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 320.03699999768287,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406675.7248406,
+   "rep": 207,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 337.300300001516,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406675.7129195,
+   "rep": 195,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 356.2445999996271,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406675.7125933,
+   "rep": 189,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 364.9657999922056,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406675.718189,
+   "rep": 206,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 382.91069999104366,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406675.71279,
+   "rep": 192,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 407.1741999941878,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406675.712328,
+   "rep": 212,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 413.19409999414347,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406675.7293396,
+   "rep": 204,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 413.66130000096746,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406675.7134771,
+   "rep": 190,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 447.23019999219105,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406675.7140505,
+   "rep": 203,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 468.5475000005681,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406675.7362514,
+   "rep": 211,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 448.5579000029247,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406675.7135699,
+   "rep": 196,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 499.7910999954911,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406675.7292688,
+   "rep": 202,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 491.66329999570735,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406675.7280781,
+   "rep": 208,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 507.3913999949582,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406675.7294242,
+   "rep": 205,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 531.6834000113886,
+   "bytes_resp": 48725,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406675.713083,
+   "rep": 191,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 556.2084999983199,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  },
+  {
+   "t": 1796406675.713304,
+   "rep": 188,
+   "endpoint": "/reproductores/sync",
+   "estado": 200,
+   "ms": 572.414000009303,
+   "bytes_resp": 48724,
+   "bytes_env": 0,
+   "error": null
+  }
+ ]
+}

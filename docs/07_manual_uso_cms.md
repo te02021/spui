@@ -113,7 +113,7 @@ Si se pierde, se usa **Regenerar clave** — eso invalida la anterior de inmedia
 
 - **Al instante**, cada vez que se guarda algo que afecta a sus pantallas (el CMS le avisa). Es lo normal.
 - **Con el botón Sincronizar** del listado, para pedirlo a mano. Queda bloqueado con el reproductor desconectado y, si se aprieta dos veces seguidas, pide esperar unos segundos (el CMS acepta hasta 2 syncs por minuto por reproductor).
-- **Cada cierto intervalo, por su cuenta**: el campo **Sincronizar cada** del formulario, en minutos enteros (1 o más, sin tope; 5 por defecto). Es el respaldo si el aviso instantáneo se pierde, y además fija cuánto puede tardar en arrancar una programación o un horario de energía, porque la Pi sólo sabe lo que va *ahora*. Al cambiarlo, la Pi lo toma en el momento.
+- **Cada cierto intervalo, por su cuenta**: el campo **Sincronizar cada** del formulario, en minutos enteros (1 o más, sin tope; 5 por defecto). Es el respaldo si el aviso instantáneo se pierde. **No atrasa los horarios:** desde el 15/12/2026 cada sincronización le dice a la Pi cuándo empieza o termina la próxima regla de Programación, y la Pi vuelve a preguntar justo a esa hora, aunque falten minutos para su intervalo. El horario de energía la Pi lo tiene de la semana entera y lo aplica sola. Al cambiar el intervalo, la Pi lo toma en el momento.
 
 En el listado, la columna **Última actividad** muestra el último heartbeat y el último sync (la hora exacta, al pasar el mouse); se marca en rojo si el sync lleva más del doble de su intervalo sin llegar. En **Ver** están el intervalo, el último sync y el próximo estimado.
 
@@ -173,7 +173,7 @@ El modal **Ver** del contenido muestra lo elegido.
   - Se actualiza solo con cada cambio: plantilla, tema, título, texto, segundos por página.
   - Una imagen o un video recién elegido se ve antes de guardarlo.
   - Así se puede comparar cada plantilla y tema antes de decidir.
-- **Modal Ver:** arriba, los **Detalles**; después el **Código QR**, si lo es, con **Copiar** y **Abrir** en cada enlace; **Dónde se usa**, y abajo la única vista previa, a todo el ancho. En un cronograma propio, **Ver ítems** está al lado del título **Detalles**.
+- **Modal Ver:** arriba, los **Detalles**; después el **Código QR**, si lo es, con **Copiar** y **Abrir** en cada enlace; **Dónde se usa**, y abajo la única vista previa, a todo el ancho. En un cronograma propio, **Editar ítems** está al lado del título **Detalles**: abre los ítems en la misma ventana, con **← Volver** arriba a la izquierda para regresar al detalle (desde el 15/12/2026). Abiertos desde el listado, los ítems no tienen **Volver**; la X cierra todo en los dos casos.
 - **Cronograma:**
   - Se ve con las actividades de hoy que todavía no terminaron, y las páginas pasan deslizándose cada los segundos elegidos.
 - **Junto al TV:** una línea dice a qué hora corresponde lo que se ve y qué tema tomó el automático. Va arriba del TV, debajo del título, con **Ampliar** a la altura del título; igual en el formulario y en el modal **Ver**.
@@ -216,8 +216,8 @@ Un contenido tipo cronograma es una tabla de horarios (materias, aulas, docentes
 Sus ítems se administran en una **ventana emergente**, como el resto del panel:
 
 - **Cómo se abre:**
-  - con el botón **Ítems** del listado de Contenidos;
-  - con **Ver ítems** desde el detalle o la edición del contenido;
+  - con **Editar ítems**, en el menú **Más** del listado de Contenidos;
+  - con **Editar ítems** desde el detalle (con **← Volver** al detalle) o la edición del contenido;
   - sola, apenas se crea un cronograma propio.
 - **Agregar ítem**, **Editar** y **Eliminar** se abren encima del listado. Agregar y Editar son el mismo formulario. Cada ítem pide:
   - **Tipo:**
@@ -312,15 +312,16 @@ Si un QR está vencido, quien lo escanee ve un aviso de no disponible y el conta
 > esta pantalla, el sistema nota que la dirección cambió y rehace los PNG viejos, sin perder el
 > contador de escaneos ni la URL destino. Puede tardar en notarlo si, por ejemplo, alguien entra por
 > una dirección menos "pública" que la habitual (una IP en vez del dominio) — en ese caso, para no
-> arriesgar que los códigos dejen de abrir por una entrada ocasional, no se actualizan solos. El botón
-> **"Actualizar direcciones de los QR"** de esta pantalla fuerza la corrección con la dirección
-> actual. No hace falta nada de esto para un cambio de destino: eso no toca la imagen.
+> arriesgar que los códigos dejen de abrir por una entrada ocasional, no se actualizan solos: hay que
+> entrar por la dirección habitual (el dominio, o en la VM de ensayo la de Tailscale). **No hay un botón
+> para forzarlo** (corregido el 15/12/2026: este manual nombraba uno que el panel no tiene). No hace
+> falta nada de esto para un cambio de destino: eso no toca la imagen.
 
 ### 3.4 Playlists — `/spui/playlists`
 
 Listas ordenadas que se reproducen en loop.
 
-- **Crear y editar:** nombre, descripción y sus ítems, todo desde el mismo formulario. El botón **Ver ítems · N** abre una segunda ventana, encima del formulario, con dos listas:
+- **Crear y editar:** nombre, descripción y sus ítems, todo desde el mismo formulario. El botón **Editar ítems · N** abre una segunda ventana, encima del formulario, con dos listas:
   - arriba, los ítems de la playlist: se **reordenan** arrastrando por el ícono de seis puntos y se **quitan** con el tacho;
   - abajo, todos los contenidos disponibles (los no archivados), para **agregar**. Un mismo contenido **se puede agregar más de una vez** (por ejemplo, para que un aviso salga más seguido dentro del loop); el catálogo indica "En la lista ×N".
 - **Guardar y Cancelar de la ventana de ítems aparecen sólo cuando cambiaste algo.** **Guardar** confirma la lista y cierra la ventana (al reabrirla, sigue ahí); **Cancelar** vuelve a lo que estaba y cierra.
@@ -329,7 +330,7 @@ Listas ordenadas que se reproducen en loop.
 - **Un contenido archivado sigue en la lista**, marcado "Archivado" y con la duración "No se muestra": no sale en pantalla, no cuenta para las duraciones de los demás y vuelve solo a su lugar al desarchivarlo. Si se lo quita de la lista, ya no vuelve.
 - **Si todos los contenidos de una playlist están archivados**, no hay nada que mostrar: una pantalla que la tenía por programación pasa a su playlist de respaldo, y si no tiene, a la pantalla de espera.
 - **No hay Activar/Desactivar** (se sacó el 29/10/2026: no frenaba la reproducción). Una playlist se muestra si está asignada a una pantalla como respaldo o a una regla de Programación vigente; para dejar de mostrarla, se la saca de ahí.
-- Desde **Ver** se consulta la lista de ítems en modo sólo lectura.
+- Desde **Ver**, el botón **Ver ítems** muestra la lista en modo sólo lectura. El texto sigue a la acción: **Editar ítems** donde se edita y **Ver ítems** donde sólo se mira.
 - **Eliminar** borra la playlist con sus ítems; los contenidos se conservan (desde el 03/11/2026 no hace falta quitar los ítems antes). No se puede eliminar mientras la use una regla de Programación o sea la playlist de respaldo de una pantalla: el aviso dice cuáles, y primero hay que cambiar eso.
 - Si alguna pantalla que usa la playlist tiene su reproductor **desconectado**, editarla y eliminarla quedan bloqueados (ver 6).
 
@@ -349,12 +350,27 @@ Al crear una regla:
   - *Un edificio:* todas las de todos sus sectores
   - *Una ubicación:* todas las de ese sector
   - *Una pantalla:* solo esa
-- **Horario:** hora de inicio y fin.
-- **Fechas:** desde (obligatoria) y hasta (opcional; vacío = sin vencimiento).
+- **Horario:** **Todo el día** o **Un horario** (desde el 15/12/2026). Con **Todo el día** las horas no se piden y la regla vale las 24 horas de cada día marcado; el listado y el detalle lo muestran así. Con **Un horario**, hora de inicio y fin.
+- **Fechas:** desde (obligatoria; en una regla nueva viene con la fecha de hoy) y hasta (opcional; vacío = sin vencimiento).
 - **Días:** los siete, con checkboxes. Hay que marcar **al menos uno**: si se desmarcan todos, el formulario lo avisa debajo y no guarda (antes se guardaba en silencio como "todos los días"). Para todos los días, marcar los siete.
 - **Prioridad:** un número. Si dos reglas aplican al mismo tiempo en la misma pantalla, **gana la de mayor prioridad**, sea cual sea su alcance: una regla de todas las pantallas con prioridad 10 le gana a una de esa pantalla con prioridad 5. Con la misma prioridad gana la más específica (pantalla, después ubicación, después edificio, después todas) y, entre iguales, la más nueva.
 
+**El fin tiene que ser posterior al inicio** (desde el 15/12/2026), con la misma regla que Energía: el aviso aparece debajo del campo mientras se escribe y el formulario no guarda.
+- Una hora de fin **00:00** vale como «hasta la medianoche»: de 18:00 a 00:00.
+- **Hasta** puede ser el mismo día que **Vigente desde** (una regla de un solo día), pero no anterior.
+
 Las reglas se pueden desactivar sin borrarlas, para pausarlas temporalmente.
+
+**Una regla empieza y termina a su hora** (desde el 15/12/2026), con unos segundos de diferencia, sin importar cada cuánto sincronice el reproductor. Antes entraba y salía con hasta un intervalo de atraso: con sincronización cada 5 minutos, una regla de 19:06 a 19:10 aparecía tarde y se iba a las 19:13. **Si el reproductor está sin conexión** a esa hora, sigue con lo que tenía y el cambio entra cuando vuelve.
+
+**La etiqueta de cada regla** dice si está en pantalla por horario, no sólo si está habilitada (desde el 15/12/2026; antes decía «Activa» aunque todavía no fuera su hora):
+- **En horario** (verde, con el punto que late): su horario incluye este momento. Si otra regla de más prioridad aplica a la misma pantalla, se muestra esa.
+- **Fuera de horario:** está activa y se va a mostrar en su horario.
+- **Desde el dd/mm:** está activa, pero su vigencia todavía no empezó.
+- **Vencida:** su vigencia ya terminó.
+- **Inactiva:** desactivada a mano.
+
+La etiqueta cambia sola a la hora justa, sin recargar la página. El filtro **Estado** del listado (Activas/Inactivas) sigue separando las habilitadas de las desactivadas.
 
 > Las alertas tienen prioridad absoluta sobre cualquier programación, sin importar el número.
 
@@ -362,11 +378,11 @@ Las reglas se pueden desactivar sin borrarlas, para pausarlas temporalmente.
 
 Se abre con el botón **Energía** del listado de pantallas, en una ventana emergente — no tiene pantalla propia. Es una grilla de los siete días. Mientras el reproductor de esa pantalla esté desconectado, el botón queda deshabilitado (ver 6).
 
-Para cada día se configura:
-- **Hora de encendido** y **hora de apagado** (el apagado tiene que ser posterior)
-- **Nivel de brillo** (0–100 %)
+Para cada día se elige **Ese día** (desde el 15/12/2026):
+- **Encendida en un horario:** **hora de encendido** y **hora de apagado** (el apagado tiene que ser posterior), y **nivel de brillo** (0–100 %).
+- **Apagada todo el día:** la pantalla no se enciende en todo el día, por ejemplo el fin de semana. No pide horas ni brillo. La grilla lo muestra como «Apagada todo el día». Una alerta la enciende igual.
 
-**Un día sin horario deja la pantalla siempre encendida.**
+**Un día sin horario deja la pantalla siempre encendida.** Para que quede apagada hay que elegir «Apagada todo el día».
 
 El botón **Copiar a L-V** replica el horario de ese día al resto de los días hábiles, que es el caso más común: mismo horario de lunes a viernes y algo distinto el fin de semana.
 
@@ -390,11 +406,18 @@ El listado muestra arriba cuántas hay activas, listas para activar y expiradas,
 
 **Ver** abre el detalle y, abajo, una vista previa con **Ampliar**, con el mismo diseño que dibuja el reproductor (banda oscura con el título, adjunto de imagen estirado debajo, mensaje centrado y pie institucional). Es aproximada: el reproductor ajusta el tamaño del mensaje para que entre y la vista previa lo imita por tramos de largo. Un video adjunto se indica con una etiqueta, no se reproduce.
 
-- **Crear:** título, mensaje, prioridad, vencimiento opcional, contenido multimedia opcional para acompañar, y **sonido de alerta opcional** (MP3 o WAV, hasta 5 MB) — se puede escuchar antes de guardar con el reproductor que aparece al elegir el archivo.
+- **Crear:** título, mensaje, prioridad, vencimiento opcional, contenido multimedia opcional para acompañar, y **sonido de alerta opcional** (MP3 o WAV, hasta 5 MB) — se puede escuchar antes de guardar con el reproductor que aparece al elegir el archivo, en la misma fila que el contenido adjunto y el botón (que pasa a decir **Cambiar**). **¿A qué pantallas llega?** se elige con dos fichas, **Todas las pantallas** o **Elegir pantallas** (desde el 15/12/2026). Con la segunda aparece una ficha por pantalla, con su nombre y su edificio, todas del mismo ancho y una al lado de la otra. Si no entran, la fila se desplaza de costado. Se marcan tocándolas.
 - **Editar:** solo si está inactiva. Una alerta activa no se puede editar — hay que desactivarla primero, porque el aviso que ya salió a las pantallas no coincidiría con lo que muestra el panel. Desde acá también se reemplaza o se quita el sonido personalizado (casilla "Quitar sonido personalizado").
+- **Al crear, tres botones** (desde el 15/12/2026):
+  - **Guardar y activar** (violeta, con el rayo): primero revisa el formulario, y si falta algo lo dice debajo de cada campo sin preguntar nada. Con todo completo, abre una confirmación encima del formulario, con el fondo desenfocado, que nombra a qué pantallas va a llegar. Al confirmar, la deja en las pantallas en el momento. El aviso dice a cuántas llega; si alguna tiene el reproductor desconectado o el vencimiento ya pasó, la alerta queda guardada pero inactiva, y el aviso (amarillo) dice por qué.
+  - **Solo guardar** (lo que hace Enter): la deja lista para activar desde el listado. El aviso aclara que todavía no se muestra en ninguna pantalla.
+  - **Cancelar**.
+  
+  Al editar, como en el resto del panel: **Guardar** y **Cancelar**.
 - **Activar:** el aviso llega a todas las pantallas **en segundos**, interrumpiendo lo que estén mostrando. También aparece arriba de todo en el Dashboard, en rojo.
 - **Desactivar:** los reproductores vuelven a su programación normal (y el sonido se corta al instante).
 - **Eliminar:** solo alertas inactivas.
+- **En la tarjeta,** **Activar** (o **Desactivar**, si está en curso) queda a la vista junto a **Ver**, fuera de **Más** (desde el 15/12/2026). Una alerta en curso no tiene **Más**: no se edita ni se borra mientras está en las pantallas.
 - **Activar** y **Desactivar** quedan bloqueados si alguna pantalla a la que va la alerta tiene su reproductor desconectado (ver 6).
 
 **Un reproductor que estaba apagado recibe la alerta apenas se enciende** — el broker guarda el último aviso. Y si MQTT no está disponible, llega igual en la próxima sincronización (tarda más, pero no se pierde).
@@ -414,6 +437,7 @@ Se entra con el botón **Telemetría** del listado de reproductores.
 - **Histórico por hora:** tres gráficos con escala fija: temperatura (con la línea roja del umbral), RAM y disco en uso (con la línea roja de la capacidad). Al pasar el cursor se ve el valor exacto y la hora.
   - **Últimas 24 h / 7 días / 30 días** eligen cuánto se ve a la vez.
   - **Arrastrar** el gráfico hacia la derecha muestra las horas anteriores, hasta 60 días atrás; hacia la izquierda se vuelve, hasta el momento actual (no más).
+  - Si en lo que se está mirando no hay lecturas (por ejemplo, el reproductor estuvo apagado), el gráfico lo dice en el centro: «Sin lecturas en este período». El cartel no impide arrastrar el gráfico (desde el 15/12/2026).
   - **La rueda del mouse** sobre un gráfico acerca o aleja, centrado en donde está el puntero. Los botones de cada gráfico hacen lo mismo (lupa + / −), **↺** vuelve al período elegido y **⤓** lo descarga como imagen.
   - Todo movimiento es suave. Cada gráfico es independiente: el zoom, el arrastre y sus botones afectan sólo a ese gráfico; los botones de período (24 h, 7 días, 30 días) cambian los cuatro (temperatura, CPU, RAM y disco). En vivo pasa lo mismo con temperatura, CPU y RAM: cada uno tiene sus botones y deja de seguir los datos nuevos por su cuenta.
 - **Exportar** (botón al lado de En vivo): se abre una ventana para elegir el formato y el período, y **Descargar**.
@@ -430,7 +454,7 @@ Los datos se agrupan por hora: con una lectura por minuto, 7 días serían unos 
 
 ## 6. Cosas que conviene saber
 
-**Todos los listados son tarjetas** (desde el 30/10/2026, el estilo que estrenó Alertas): una por registro, con una franja de color por estado (verde activo/conectado, rojo desconectado o alerta en curso, ámbar algo a revisar, gris inactivo, sin atenuar el contenido: una tarjeta inactiva se puede usar igual), el título, los datos en chips y las acciones a la derecha. Algunos chips se tocan y abren una lista corta encima (los sectores de un edificio, las pantallas de una ubicación, los ítems de una playlist, los días de una regla); se cierra tocando afuera o con Esc. Cada ítem de una playlist trae un botón 👁 que lo muestra sin salir del listado: una imagen, un video o un QR en el visor de pantalla completa; un texto o un cronograma, en su detalle. Si una búsqueda o un filtro no encuentran nada, el listado lo dice y ofrece **Limpiar búsqueda** o **Quitar filtros**. En **Reproductores**, el último chip de cada tarjeta abre su diagnóstico (ámbar con la cantidad de problemas, verde si no hay); al lado, **Última señal** (el aviso de vida que manda cada 60 s) y **Sincronizado** (la última vez que bajó su programación). En **Programación**, el chip de días resume la semana ("Lun a vie", "Todos los días") y al tocarlo la muestra completa.
+**Todos los listados son tarjetas** (desde el 30/10/2026, el estilo que estrenó Alertas): una por registro, con una franja de color por estado (verde activo/conectado —en Programación, sólo la regla que está en horario—, rojo desconectado o alerta en curso, ámbar algo a revisar, gris inactivo, sin atenuar el contenido: una tarjeta inactiva se puede usar igual), el título, los datos en chips y las acciones a la derecha. Algunos chips se tocan y abren una lista corta encima (los sectores de un edificio, las pantallas de una ubicación, los ítems de una playlist, los días de una regla); se cierra tocando afuera o con Esc. Cada ítem de una playlist trae un botón 👁 que lo muestra sin salir del listado: una imagen, un video o un QR en el visor de pantalla completa; un texto o un cronograma, en su detalle. Si una búsqueda o un filtro no encuentran nada, el listado lo dice y ofrece **Limpiar búsqueda** o **Quitar filtros**. En **Reproductores**, el último chip de cada tarjeta abre su diagnóstico (ámbar con la cantidad de problemas, verde si no hay); al lado, **Última señal** (el aviso de vida que manda cada 60 s) y **Sincronizado** (la última vez que bajó su programación). En **Programación**, el chip de días resume la semana ("Lun a vie", "Todos los días") y al tocarlo la muestra completa.
 
 **Buscador:** arriba a la izquierda de cada listado. Filtra a medida que se escribe, sin botón (la × lo limpia, también Esc), y se combina con los chips y la paginación. Busca en: Edificios, nombre y descripción; Ubicaciones, sector, edificio y descripción; Reproductores, nombre y el de sus pantallas; Pantallas, nombre, ubicación y reproductor; Contenidos, título y texto; Playlists, nombre y descripción; Programación, playlist y destino; Alertas, título y mensaje. Las cantidades de los chips cuentan sólo lo que coincide con la búsqueda. Va en la dirección (`?q=`), como los filtros.
 
@@ -438,9 +462,9 @@ Los datos se agrupan por hora: con una lectura por minuto, 7 días serían unos 
 
 **El modal Ver** (desde el 05/11/2026) es igual en todas las secciones: el título es el del modal; cada sección es un bloque a todo el ancho, con los datos repartidos en columnas según cuántos hay; y las listas (sectores, pantallas, reglas, horarios) son filas con el nombre a la izquierda y el dato a la derecha.
 
-**Los formularios** (desde el 05/11/2026) tienen el mismo estilo en todas las secciones: bloques con título, listas con buscador cuando son largas, Estado en dos opciones y **Cancelar** y **Guardar** siempre a la vista. Sólo dicen `(opcional)` los campos que lo son. En una **alerta**, a qué pantallas llega es una elección obligatoria: en el alta no viene nada marcado, para que nadie la mande a todo el campus por olvidarse.
+**Los formularios** (desde el 05/11/2026) tienen el mismo estilo en todas las secciones: bloques con título, listas con buscador cuando son largas, Estado en dos opciones y **Cancelar** y **Guardar** siempre a la vista. Sólo dicen `(opcional)` los campos que lo son. En una **alerta**, a qué pantallas llega es una elección obligatoria: en el alta no viene nada marcado, para que nadie la mande a todo el campus por olvidarse. **Los números** (prioridad, duración, intervalo de sincronización…) se cambian con los botones **−** y **+** a los costados del campo (mantenerlos apretados repite) o escribiéndolos; nunca salen del rango permitido. Desde el 04/12/2026, las filas de campos se acomodan al lugar que tienen: si no entran completos en una fila, pasan a dos, sin cortar ni deformar ninguno.
 
-**Acciones de cada tarjeta** (desde el 03/11/2026): queda a la vista **Ver** y el resto está en el botón **⋮ Más**, que abre una lista: Editar, Activar o Desactivar, Ítems, Energía, Telemetría, Sincronizar, Clave, según la sección, y **Eliminar** al final, en rojo.
+**Acciones de cada tarjeta** (desde el 03/11/2026): queda a la vista **Ver** (en Alertas, también **Activar** o **Desactivar**) y el resto está en el botón **⋮ Más**, que abre una lista: Editar, Activar o Desactivar, Ítems, Energía, Telemetría, Sincronizar, Clave, según la sección, y **Eliminar** al final, en rojo.
 - **Al elegir una acción**, el menú se cierra y la acción sigue como siempre: su confirmación o su ventana.
 - **Una acción bloqueada** porque el reproductor está desconectado se ve atenuada y dice el motivo debajo.
 - **El menú se cierra** tocando afuera o con Esc.
@@ -499,6 +523,7 @@ El bloqueo lo decide el servidor, no sólo el botón: si el equipo se cae entre 
 | Un contenido no aparece al armar la playlist | Está archivado: hay que desarchivarlo desde Contenidos |
 | Un contenido dejó de verse en las pantallas pero sigue en la playlist | Está archivado (la ventana de ítems lo marca): desarchivarlo |
 | La alerta tarda en llegar | MQTT no disponible; llega igual en el próximo sync (según el intervalo del reproductor, 5 min por defecto) |
+| Una regla de Programación entra o sale tarde | El reproductor estaba sin conexión a esa hora (sigue con lo que tenía y cambia al volver), o tiene un cliente anterior al 15/12/2026, que sólo cambia en su sync periódico: actualizarlo con `deploy.ps1` (`11_mantenimiento.md` §3) |
 | No hay datos de telemetría | Falta el daemon `spui:mqtt:subscribe --id=spui` |
 | El QR no cuenta escaneos | Se cargó la URL como contenido de tipo texto en vez de crear un contenido de tipo **QR** |
 | Un comando de consola falla con un error sobre `apps/guess` | Falta el flag `--id=spui` |

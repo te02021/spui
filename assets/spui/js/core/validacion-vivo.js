@@ -18,6 +18,8 @@
 //                                                 HH:MM o fechas Y-m-d, se
 //                                                 comparan como texto)
 //   data-spui-permitir-igual                      (opcional) también vale igual
+//   data-spui-permitir-medianoche                 (opcional) 00:00 vale como fin
+//                                                 ("hasta la medianoche")
 //
 //   data-spui-max-bytes="N"                       el archivo elegido no puede
 //                                                 pesar más de N bytes
@@ -31,7 +33,8 @@
 //                                                 por debajo de min
 //
 //   data-spui-requiere-alguno="..."               en el CONTENEDOR de un grupo de
-//                                                 casillas (ej. días de la semana):
+//                                                 casillas u opciones de radio
+//                                                 (ej. días de la semana):
 //                                                 al menos una tiene que quedar
 //                                                 marcada. Se avisa al desmarcar la
 //                                                 última y al guardar
@@ -52,11 +55,16 @@
     }
 
     /** Los errores que se muestran hoy para este campo (del servidor o en vivo). */
+    /** Después de qué va el error: el campo, o lo que lo envuelve (unidad al costado, botones − y + de numero.js). */
+    function anclaDe(campo) {
+        return campo.closest('.spui-input-with-addon') || campo.closest('.spui-numero') || campo;
+    }
+
     function erroresDe(campo) {
         var cont = contenedor(campo);
         if (cont) return Array.from(cont.querySelectorAll('.spui-campo-error'));
 
-        var ancla = campo.closest('.spui-input-with-addon') || campo;
+        var ancla = anclaDe(campo);
         var out = [];
         for (var el = ancla.nextElementSibling; el && el.classList.contains('spui-campo-error'); el = el.nextElementSibling) {
             out.push(el);
@@ -80,8 +88,7 @@
         if (cont) {
             cont.appendChild(p);
         } else {
-            var ancla = campo.closest('.spui-input-with-addon') || campo;
-            ancla.insertAdjacentElement('afterend', p);
+            anclaDe(campo).insertAdjacentElement('afterend', p);
         }
         campo.classList.add('is-invalid');
     }
@@ -122,6 +129,10 @@
         // Sin los dos valores no hay nada que comparar: que falte uno lo dice
         // la regla de obligatorio, no ésta.
         if (!otro || !campo.value || !otro.value) return true;
+
+        // data-spui-permitir-medianoche: 00:00 de fin es "hasta la medianoche"
+        // (una regla de Programación de 18:00 a 00:00), no un horario anterior.
+        if (campo.hasAttribute('data-spui-permitir-medianoche') && campo.value.slice(0, 5) === '00:00') return true;
 
         // data-spui-permitir-igual: el mismo valor también vale (una vigencia
         // de un solo día), sólo uno anterior es error.
@@ -167,7 +178,9 @@
     // El error va donde van todos (al final del [data-spui-campo] del grupo) y
     // se marca el contenedor del grupo, no una casilla suelta.
     function validarGrupo(grupo) {
-        var cajas = grupo.querySelectorAll('input[type="checkbox"]');
+        // Casillas (los días, las pantallas) u opciones de radio (a qué pantallas
+        // llega una alerta: sin ninguna elegida, que lo diga antes de confirmar).
+        var cajas = grupo.querySelectorAll('input[type="checkbox"], input[type="radio"]');
         if (!cajas.length || !grupo.getClientRects().length) return true;
         var cont = contenedor(grupo);
         if (cont) cont.querySelectorAll('.spui-campo-error').forEach(function (e) { e.remove(); });
@@ -258,7 +271,7 @@
     function alCambiar(e) {
         var t = e.target;
         if (!(t instanceof Element) || !t.matches('input, select, textarea')) return;
-        var grupo = t.type === 'checkbox' && t.closest('[data-spui-requiere-alguno]');
+        var grupo = (t.type === 'checkbox' || t.type === 'radio') && t.closest('[data-spui-requiere-alguno]');
         if (grupo) { validarGrupo(grupo); return; }
         // Un select o un archivo "se completa" al elegir: cuenta como salir.
         revisar(t, e.type === 'change' && (t.tagName === 'SELECT' || t.type === 'file'), e.spuiRestaurado === true);
@@ -337,7 +350,7 @@
             // Un grupo oculto no se pide (los días de un evento especial, que
             // usa una fecha): mismo criterio que con los campos sueltos.
             if (g.closest('[hidden]')) return;
-            if (!validarGrupo(g)) malos.push(g.querySelector('input[type="checkbox"]'));
+            if (!validarGrupo(g)) malos.push(g.querySelector('input[type="checkbox"], input[type="radio"]'));
         });
         if (malos.length) {
             e.preventDefault();

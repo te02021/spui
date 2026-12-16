@@ -67,14 +67,12 @@ final class AlertaPublisherService
      * agregarlo también del lado REST o el cliente se comportará distinto
      * según por dónde le llegó la alerta.
      *
-     * $baseUrl: host absoluto (scheme + host) para construir sonido_url y
-     * contenido_url. Lo pasa el controller ($request->getSchemeAndHttpHost())
-     * porque este servicio no tiene Request propio — se llama también desde
-     * el daemon MQTT cuando una alerta se auto-desactiva por vencida
-     * (revisarAlertasVencidas), pero esa rama es publicarDesactivacion(), que
-     * no necesita ni sonido ni contenido.
+     * sonido_url y contenido_url salen de MediaStorageService::urlDescarga(),
+     * con el host y el prefijo del request en curso: se llama sólo desde el
+     * CMS. El daemon MQTT, que no tiene request, sólo usa
+     * publicarDesactivacion(), que no lleva archivos.
      */
-    public function publicarActivacion(AlertaEmergencia $alerta, ?string $baseUrl = null): void
+    public function publicarActivacion(AlertaEmergencia $alerta): void
     {
         $contenido = $alerta->getContenido();
 
@@ -85,14 +83,10 @@ final class AlertaPublisherService
             'mensaje'        => $alerta->getMensaje(),
             'prioridad'      => $alerta->getPrioridad(),
             'expira_en'      => $alerta->getExpiraEn()?->format('c'),
-            'sonido_url'     => ($baseUrl !== null && $this->media->rutaParaUrl($alerta->getSonidoArchivo()) !== null)
-                ? $baseUrl . '/api/spui/media/' . $this->media->rutaParaUrl($alerta->getSonidoArchivo())
-                : null,
+            'sonido_url'     => $this->media->urlDescarga($alerta->getSonidoArchivo()),
             'sonido_hash'    => $alerta->getSonidoHashArchivo(),
             'contenido_tipo' => $contenido?->getTipo()->value,
-            'contenido_url'  => ($baseUrl !== null && $contenido !== null && $this->media->rutaParaUrl($contenido->getRutaArchivo()) !== null)
-                ? $baseUrl . '/api/spui/media/' . $this->media->rutaParaUrl($contenido->getRutaArchivo())
-                : null,
+            'contenido_url'  => $this->media->urlDescarga($contenido?->getRutaArchivo()),
             'contenido_hash' => $contenido?->getHashArchivo(),
         ];
 

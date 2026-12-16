@@ -136,9 +136,9 @@
                     {# data-spui-abrir: reemplaza este modal por el listado de ítems (modal.js). #}
                     <button type="button" class="unraf-btn spui-btn-items unraf-btn-sm"
                             data-spui-abrir="{{ path('spui_cms_cronograma_items', {id: contenido.id}) }}"
-                            data-spui-title="Ítems de «{{ contenido.titulo }}»"
+                            data-spui-title="Editar ítems de «{{ contenido.titulo }}»"
                             data-spui-size="modal-lg">
-                        <img src="{{ asset('unraf-ui/icons/calendar-dots.svg') }}" class="spui-action-icon" alt=""> Ver ítems
+                        <img src="{{ asset('unraf-ui/icons/list-bullets.svg') }}" class="spui-action-icon" alt=""> Editar ítems
                     </button>
                 </div>
             {% endif %}

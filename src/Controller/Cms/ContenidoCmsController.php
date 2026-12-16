@@ -552,14 +552,14 @@ class ContenidoCmsController extends AbstractController
             if ($tipo === TipoContenido::Cronograma) {
                 // Recién creado está vacío: se sigue directo en el listado de
                 // sus ítems, en el mismo modal (modal.js, data.abrir).
-                $msg = 'Cronograma "' . $contenido->getTitulo() . '" creado. Ahora agregá los ítems.';
+                $msg = 'Cronograma «' . $contenido->getTitulo() . '» creado. Ahora agregá los ítems.';
                 if ($request->isXmlHttpRequest()) {
                     return $this->json([
                         'success' => true,
                         'message' => $msg,
                         'abrir'   => [
                             'url'   => $this->generateUrl('spui_cms_cronograma_items', ['id' => $contenido->getId()]),
-                            'title' => 'Ítems de «' . $contenido->getTitulo() . '»',
+                            'title' => 'Editar ítems de «' . $contenido->getTitulo() . '»',
                             'size'  => 'modal-lg',
                         ],
                     ]);
@@ -568,7 +568,7 @@ class ContenidoCmsController extends AbstractController
                 return $this->redirectToRoute('spui_cms_contenidos_index');
             }
 
-            $msg = 'Contenido "' . $contenido->getTitulo() . '" creado correctamente.';
+            $msg = 'Contenido «' . $contenido->getTitulo() . '» creado correctamente.';
             if ($request->isXmlHttpRequest()) {
                 return $this->json(['success' => true, 'message' => $msg]);
             }

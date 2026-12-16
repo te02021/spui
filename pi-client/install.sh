@@ -24,13 +24,24 @@ SERVICE_SRC="$(dirname "$0")/spui.service"
 # Usuario/grupo real que va a ejecutar el servicio. Bookworm ya no crea
 # un usuario "pi" fijo — es el que se configuró al grabar la SD (Imager).
 RUN_USER="$(whoami)"
-RUN_GROUP="$(id -gn "$RUN_USER")"
 
 if [ "$RUN_USER" = "root" ]; then
     echo "ERROR: no ejecutes este script con sudo/como root."
     echo "Corré: ./install.sh (sin sudo) — el script pide sudo cuando lo necesita."
     exit 1
 fi
+
+# Pi endurecida (hardening/endurecer.sh usuario, docs/09 §18): el reproductor
+# corre con su propio usuario "spui", sin sudo, y quien instala es el
+# administrador. Sin esto, reinstalar le devolvería el servicio al administrador.
+if [ "$RUN_USER" = spui ]; then
+    echo "ERROR: el usuario spui no administra. Instalá desde tu usuario."
+    exit 1
+fi
+if id spui > /dev/null 2>&1; then
+    RUN_USER=spui
+fi
+RUN_GROUP="$(id -gn "$RUN_USER")"
 
 echo "Instalando para el usuario: $RUN_USER (grupo: $RUN_GROUP)"
 
@@ -65,7 +76,7 @@ sudo apt-get install -y \
 # cada arranque y que el usuario del servicio pueda abrir /dev/i2c-*.
 echo i2c-dev | sudo tee /etc/modules-load.d/spui-i2c.conf > /dev/null
 sudo modprobe i2c-dev || true
-sudo usermod -aG i2c "$(whoami)"
+sudo usermod -aG i2c "$RUN_USER"
 
 # Módulos de salida para X11 (xcb_x11/xcb_xv). Sin ellos quedan sólo salidas
 # para Wayland o consola (drm_vout, egl_wl…) y la pantalla queda en negro
@@ -122,21 +133,25 @@ if [ ! -f "$ENV_FILE" ]; then
 # SPUI Pi Client — Variables de entorno
 # EDITAR ANTES DE INICIAR EL SERVICIO
 
-# URL del CMS (sin barra final)
-SPUI_API_URL=http://TU_SERVIDOR/api/spui
+# URL del CMS, sin barra final (docs/09 §11.2).
+#   Servidor (VM de la intranet): https://<servidor>/Intranet/public/api/spui
+#   Desarrollo (WAMP en una PC):  http://intranet/api/spui
+SPUI_API_URL=https://TU_SERVIDOR/Intranet/public/api/spui
 
 # API Key del nodo (generada desde el CMS al crear el nodo)
 SPUI_API_KEY=PEGAR_API_KEY_AQUI
 
 # MQTT, sólo por TLS: el broker no acepta el 1883 sin cifrar desde la red.
-# MQTT_HOST es el nombre que figura en el certificado del broker (agregarlo
-# al /etc/hosts con la IP del servidor), no una IP: con una IP falla la
-# verificación del certificado. ca.crt se copia del CMS
-# (config/mosquitto/certs/ca.crt), ver docs/09 §11.
-MQTT_HOST=spui-broker.unraf.local
+# MQTT_HOST es el nombre que figura en el certificado del broker, nunca una IP:
+# con una IP falla la verificación del certificado (docs/09 §11).
+#   Servidor: el mismo nombre que la URL, y MQTT_CA_CERT vacío (certificado
+#             público: se valida con las autoridades del sistema).
+#   Desarrollo: MQTT_HOST=spui-broker.unraf.local (en /etc/hosts) y
+#             MQTT_CA_CERT=/etc/spui/ca.crt (la CA propia del broker).
+MQTT_HOST=TU_SERVIDOR
 MQTT_PORT=8883
 MQTT_TLS=true
-MQTT_CA_CERT=/etc/spui/ca.crt
+MQTT_CA_CERT=
 
 # Salt para la credencial MQTT. TIENE QUE SER IDÉNTICO al SPUI_MQTT_SALT del
 # CMS (está en su .env.local.php): la contraseña con la que este equipo se
@@ -170,6 +185,11 @@ EOF
     echo "  IMPORTANTE: editar $ENV_FILE con los valores reales antes de iniciar."
 else
     echo "  $ENV_FILE ya existe — no sobreescrito."
+fi
+# Con el usuario spui, sólo él (y root) leen la configuración: tiene la API key.
+if [ "$RUN_USER" = spui ]; then
+    sudo chgrp spui "$ENV_FILE"
+    sudo chmod 640 "$ENV_FILE"
 fi
 
 # Crear directorios de caché y logs con permisos para el usuario

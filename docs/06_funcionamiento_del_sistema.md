@@ -32,6 +32,7 @@ Tres cosas lo diferencian de poner un Google Slides en loop:
      ┌─────┴──────┬────────────────┐
      │ HTTP       │ MQTT           │
      │ cada 5 min │ tiempo real    │
+     │ + horarios │                │
      ▼            ▼                ▼
 ┌──────────────────────────────────────┐
 │  Raspberry Pi (cliente Python)       │
@@ -102,11 +103,15 @@ Cuando una Pi pregunta, el CMS resuelve así, **en este orden**:
    Se buscan las reglas activas donde:
      · hoy está entre fecha_inicio y fecha_fin
      · la hora actual está entre hora_inicio y hora_fin
+       (fin excluido; «Todo el día» se guarda 00:00–00:00 y vale las 24 h)
      · el día de la semana está en la máscara de días
      · el alcance aplica: esta pantalla, su ubicación, su edificio, o global
    De las que aplican, gana la de MAYOR prioridad.
 
    SÍ → se reproduce la playlist de esa regla.
+   (Lo decide el CMS en cada sync. La Pi no conoce los horarios de las reglas:
+   por eso el sync le dice cuándo empieza o termina la próxima, y la Pi vuelve
+   a preguntar justo ahí — ver §5, paso 7.)
    NO ↓
 
 ¿La pantalla tiene una playlist de respaldo (fallback)?
@@ -124,7 +129,7 @@ El cliente Python corre como servicio (`systemd`) y levanta cuatro hilos:
 
 | Hilo | Cada cuánto | Qué hace |
 |---|---|---|
-| principal | El intervalo del reproductor (5 min por defecto, se configura en el CMS en minutos y llega en el sync como `proxima_sync_seg`), o al instante si llega un `sync_ahora` (al guardar algo en el CMS o con el botón **Sincronizar**) | Pide `/sync`, guarda en caché, descarga archivos, decide qué reproducir. El CMS registra la hora de cada sync (`reproductor.ultimo_sync`) |
+| principal | El intervalo del reproductor (5 min por defecto, se configura en el CMS en minutos y llega en el sync como `proxima_sync_seg`); **antes, si empieza o termina una regla de Programación** (`proximo_cambio_seg`, segundos hasta ese borde o hasta la medianoche, más 1 de margen: `HorarioProgramacionService::proximoCambio()`, desde el 15/12/2026); o al instante si llega un `sync_ahora` (al guardar algo en el CMS o con el botón **Sincronizar**) | Pide `/sync`, guarda en caché, descarga archivos, decide qué reproducir. El CMS registra la hora de cada sync (`reproductor.ultimo_sync`) |
 | heartbeat | 60 s | Avisa por HTTP que sigue vivo |
 | telemetría | 60 s (1 s en vivo) | Publica temperatura, uso de CPU, RAM y disco por MQTT. Con el comando `telemetria_vivo`, además temperatura, CPU y RAM cada 1 s en `spui/telemetria/vivo/{id}`, sin guardar |
 | MQTT listener | — | Escucha alertas y los comandos `sync_ahora` y `telemetria_vivo`; reacciona al instante. Publica además el estado de conexión (`online` al conectar, `offline` por LWT si se cae) |
@@ -139,7 +144,7 @@ El usuario MQTT de cada Pi es `spui-repro-{id}` (el id llega en el primer sync) 
 4. **Si no hay red:** se usa lo último guardado y se reintenta a los 30 segundos (±10 s al azar) en vez de esperar 5 minutos. El azar es a propósito: si se corta la red del campus, todas las Pi pierden la conexión a la vez y, con un reintento fijo, vuelven a la vez y le caen juntas al CMS (y al límite de 2 syncs por minuto). Con ±10 s llegan repartidas en 20 segundos.
 5. **Se aplica el horario energético:** si está fuera de hora, se apaga la pantalla y no se reproduce nada.
 6. **Se decide qué mostrar** según la prioridad de la sección 4.
-7. **Se le avisa al hilo de reproducción qué mostrar,** y el ciclo espera hasta el próximo sync. Ver "Dos hilos: uno sincroniza, otro muestra", abajo.
+7. **Se le avisa al hilo de reproducción qué mostrar,** y el ciclo espera hasta el próximo sync: el intervalo del reproductor o, **si antes empieza o termina una regla de Programación, ese momento** (`proximo_cambio_seg` del sync, `spui/sync.py` `espera_hasta_cambio()`, desde el 15/12/2026). Así una regla entra y sale con un segundo de diferencia y no con hasta un intervalo de atraso: antes, con sync cada 5 minutos, una regla de 19:06 a 19:10 aparecía tarde y se iba a las 19:13. Ver "Dos hilos: uno sincroniza, otro muestra", abajo.
 
 ### Dos hilos: uno sincroniza, otro muestra
 
@@ -239,6 +244,7 @@ Decisiones de Mateo del 02/11/2026:
   - **Cómo se corrige.** El CMS manda su hora y su zona en cada sync y cada heartbeat (`servidor_ts`). El cliente guarda la diferencia y la usa para el cronograma, el tema automático y el horario energético.
   - **Sin tocar el sistema.** El reloj del sistema no se cambia (no hace falta root), así que el journal puede seguir con la hora vieja hasta que NTP la arregle.
   - **Mientras la hora sea dudosa** (el CMS todavía no la confirmó y `timedatectl` no dice `NTPSynchronized=yes`), el horario energético no apaga la pantalla.
+  - **El límite con HTTPS** (medido en R1, 04/12/2026, `10` §4). Si el reloj de la Pi quedó **antes de la fecha de emisión del certificado** del servidor, la Pi lo rechaza (`certificate is not yet valid`). Entonces no hay sync, ni heartbeat, ni MQTT, y el CMS no puede mandarle la hora: la corrección depende de NTP. La pantalla sigue con el caché, pero no recibe cambios ni alertas. Un atraso menor (horas) sí lo corrige el CMS.
 - **El TV apagado con el control** se respeta (`spui/cec.py`).
   - **Cómo se entera.** Si el TV responde a HDMI-CEC, queda corriendo un `cec-client` que escucha lo que avisa el TV. Nunca le pregunta nada.
   - **Qué hace.** Si el TV avisa que pasó a reposo en pleno horario, y no es el eco de una orden nuestra de apagar, queda apagado hasta el próximo encendido del horario o hasta que lo enciendan con el control. En el panel aparece en el diagnóstico del reproductor.

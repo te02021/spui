@@ -37,7 +37,7 @@ class ContenidoType extends AbstractType
                 // renderiza como un segundo atributo duplicado que el navegador
                 // descarta (gana el primero), dejando el selector JS sin match.
                 'attr'         => ['class' => 'unraf-form-select', 'data-spui-tipo-contenido' => '1'],
-                'constraints'  => [new NotBlank(message: 'Seleccioná un tipo.')],
+                'constraints'  => [new NotBlank(message: 'Elegí un tipo de contenido.')],
             ])
             ->add('duracionSegundos', IntegerType::class, [
                 'label'      => 'Duración (segundos)',

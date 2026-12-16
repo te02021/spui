@@ -65,11 +65,53 @@
 <section class="spui-ver-seccion" aria-labelledby="spui-form-cuando">
     <h5 class="spui-ver-titulo" id="spui-form-cuando">¿Cuándo?</h5>
     <div class="spui-ver-bloque">
-        <div class="spui-form-fila spui-form-fila-4">
-            {% for campo in [form.horaInicio, form.horaFin, form.fechaInicio, form.fechaFin] %}
+        {# Horario: "Todo el día" o "Un horario", con el mismo selector que el alcance
+           (alcance-campo.js). Las horas se ven sólo con "Un horario"; todo el día se guarda
+           como 00:00 a 00:00 (ProgramacionType, PRE_SUBMIT). Evaluación heurística H8, 15/12/2026. #}
+        <div class="spui-form-fila spui-form-fila-cuando" data-spui-alcance>
+            <div>
+                <span class="unraf-form-label d-block" id="spui-form-horario-lbl">{{ form.horario.vars.label }}</span>
+                <div class="spui-opciones" role="radiogroup" aria-labelledby="spui-form-horario-lbl">
+                    {% for op in form.horario %}
+                        <input type="radio" class="spui-opcion-input" name="{{ op.vars.full_name }}" id="{{ op.vars.id }}"
+                               value="{{ op.vars.value }}" {{ op.vars.checked ? 'checked' }}>
+                        <label class="spui-opcion" for="{{ op.vars.id }}">{{ op.vars.label }}</label>
+                    {% endfor %}
+                    {% do form.horario.setRendered() %}
+                </div>
+            </div>
+            {# Fin posterior al inicio (N1): la misma regla que Energía, en vivo y en el servidor.
+               00:00 de fin es "hasta la medianoche" y vale (data-spui-permitir-medianoche). #}
+            {% set reglaHoras = {
+                (form.horaFin.vars.id): {
+                    'data-spui-validar-posterior': '#' ~ form.horaInicio.vars.id,
+                    'data-spui-validar-mensaje': constant('SPUI\\Form\\ProgramacionType::MSG_FIN_POSTERIOR'),
+                    'data-spui-permitir-medianoche': '',
+                },
+            } %}
+            {% for campo in [form.horaInicio, form.horaFin] %}
+                <div class="spui-fecha-field" data-spui-si-alcance="franja">
+                    {{ form_label(campo) }}
+                    {{ form_widget(campo, {attr: campo.vars.attr|merge(reglaHoras[campo.vars.id] ?? {})}) }}
+                    {% for e in campo.vars.errors %}<p class="spui-campo-error">{{ e.message }}</p>{% endfor %}
+                </div>
+            {% endfor %}
+            <p class="spui-ver-texto spui-form-todo-el-dia" data-spui-si-alcance="todo" hidden>Se muestra las 24 horas de cada día elegido.</p>
+        </div>
+
+        <div class="spui-form-fila spui-form-fila-cuando spui-form-fila-fechas">
+            {# "Hasta" puede ser el mismo día que "Vigente desde" (una regla de un solo día). #}
+            {% set reglaFechas = {
+                (form.fechaFin.vars.id): {
+                    'data-spui-validar-posterior': '#' ~ form.fechaInicio.vars.id,
+                    'data-spui-validar-mensaje': constant('SPUI\\Form\\ProgramacionType::MSG_HASTA_POSTERIOR'),
+                    'data-spui-permitir-igual': '',
+                },
+            } %}
+            {% for campo in [form.fechaInicio, form.fechaFin] %}
                 <div class="spui-fecha-field">
                     {{ form_label(campo) }}
-                    {{ form_widget(campo) }}
+                    {{ form_widget(campo, {attr: campo.vars.attr|merge(reglaFechas[campo.vars.id] ?? {})}) }}
                     {% for e in campo.vars.errors %}<p class="spui-campo-error">{{ e.message }}</p>{% endfor %}
                 </div>
             {% endfor %}

@@ -40,6 +40,11 @@ $ids = [
     'reproductores'  => $uno('SELECT id FROM reproductor ORDER BY id DESC LIMIT 1'),
     'ubicaciones'    => $uno('SELECT id FROM ubicacion ORDER BY id DESC LIMIT 1'),
 ];
+// Exportar telemetría necesita horas agregadas: se usa el reproductor y el día
+// de la última que haya. "Las últimas 24 h" daba 422 con la Pi apagada unos días.
+$ultimaHora = $con->fetchAssociative('SELECT reproductor_id, MAX(hora) AS hora FROM telemetria_hora GROUP BY reproductor_id ORDER BY hora DESC LIMIT 1');
+$ids['telemetria'] = $ultimaHora === false ? null
+    : ['id' => (int) $ultimaHora['reproductor_id'], 'hasta' => new DateTimeImmutable($ultimaHora['hora'])];
 $ids['cronograma_item'] = $ids['cronograma'] === null ? null
     : $uno('SELECT id FROM cronograma_item WHERE contenido_id = ' . $ids['cronograma'] . ' ORDER BY id LIMIT 1');
 
@@ -68,10 +73,13 @@ function resolverParametros(string $path, array $ids): ?array
     }
     if ($ids[$clave] === null) return null;
     $p['id'] = $ids[$clave];
-    // Exportar sin fechas responde 422 a propósito: se prueba con las últimas 24 h.
+    // Exportar sin fechas, o sin datos en el período, responde 422 a propósito:
+    // se prueba con las 24 h que terminan en la última hora agregada.
     if (str_ends_with($path, '/telemetria/exportar')) {
-        $p['desde'] = (new DateTimeImmutable('-24 hours'))->format('Y-m-d\TH:00');
-        $p['hasta'] = (new DateTimeImmutable())->format('Y-m-d\TH:00');
+        if ($ids['telemetria'] === null) return null;
+        $p['id']    = $ids['telemetria']['id'];
+        $p['desde'] = $ids['telemetria']['hasta']->modify('-23 hours')->format('Y-m-d\TH:00');
+        $p['hasta'] = $ids['telemetria']['hasta']->modify('+1 hour')->format('Y-m-d\TH:00');
     }
     return $p;
 }

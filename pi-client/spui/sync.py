@@ -44,6 +44,32 @@ def intervalo_desde_sync(sync_data: dict, actual: int) -> int:
     return nuevo
 
 
+# Un cambio de programación se espera como mínimo esto: un valor menor no
+# aporta (el CMS resuelve por minuto) y evita pedidos seguidos.
+MINIMO_CAMBIO_SEG = 2
+
+
+def espera_hasta_cambio(sync_data: dict, intervalo: float) -> float:
+    """
+    Cuánto esperar hasta el próximo sync: el intervalo, salvo que el CMS avise
+    que antes empieza o termina una regla de programación (proximo_cambio_seg).
+    Así la regla entra y sale a horario, y no con hasta un intervalo de atraso
+    (15/12/2026: una regla de 19:06 a 19:10 con sync cada 5 min aparecía tarde
+    y se iba a las 19:13). El valor es relativo (segundos desde la respuesta),
+    así que no depende de que el reloj de la Pi coincida con el del CMS.
+    """
+    valor = sync_data.get('proximo_cambio_seg') if isinstance(sync_data, dict) else None
+    try:
+        segundos = float(valor)
+    except (TypeError, ValueError):
+        return intervalo
+    if segundos <= 0 or segundos >= intervalo:
+        return intervalo
+    espera = max(MINIMO_CAMBIO_SEG, segundos)
+    logger.info('Cambio de programación en %s: se sincroniza a esa hora.', _legible(int(espera)))
+    return espera
+
+
 def _legible(segundos: int) -> str:
     minutos = segundos // 60
     if minutos < 1:

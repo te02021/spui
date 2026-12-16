@@ -106,3 +106,11 @@ services:
     SPUI\Controller\:
         resource: '../src/Controller/'
         tags: ['controller.service_arguments']
+
+    # Texto propio para el token CSRF vencido de un formulario (evaluación heurística
+    # N2). Prioridad negativa: tiene que aplicarse después de la extensión CSRF de
+    # Symfony, que pone su propio mensaje por defecto con la misma prioridad 0.
+    SPUI\Form\Extension\CsrfMensajeExtension:
+        autoconfigure: false
+        tags:
+            - { name: form.type_extension, priority: -10 }

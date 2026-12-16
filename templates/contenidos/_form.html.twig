@@ -28,7 +28,7 @@
                     <label class="spui-opcion" for="spui_tipo_{{ op.value }}">{{ op.label }}</label>
                 {% endfor %}
             </div>
-            {{ form_widget(form.tipo, {'attr': {'class': 'spui-select-nativo', 'tabindex': '-1', 'aria-hidden': 'true', 'data-spui-tipo-contenido': '1'}}) }}
+            {{ form_widget(form.tipo, {'attr': {'class': 'spui-select-nativo', 'tabindex': '-1', 'aria-hidden': 'true', 'data-spui-tipo-contenido': '1', 'data-spui-requerido-mensaje': 'Elegí un tipo de contenido.'}}) }}
             {% for e in form.tipo.vars.errors %}<p class="spui-campo-error">{{ e.message }}</p>{% endfor %}
         </div>
         <div class="spui-form-separado spui-form-fila spui-form-fila-dato">

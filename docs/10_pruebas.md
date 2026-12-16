@@ -1,4 +1,4 @@
-# 10 — Protocolo y registro de pruebas (CP01–CP13)
+# 10 — Protocolo y registro de pruebas (CP01–CP13) y piloto
 
 Este documento manda sobre **cómo se ejecuta cada caso de prueba y dónde queda su resultado**. Cada caso tiene su criterio de aceptación, su procedimiento paso a paso, la evidencia que lo prueba (qué línea de log, qué pantalla del CMS) y una planilla de registro que se completa en cada corrida. Un caso cuenta como ejecutado cuando su planilla tiene las repeticiones indicadas y un veredicto, no antes.
 
@@ -10,19 +10,19 @@ Las pruebas de carga (CP11, CP12) las corre el simulador de `tools/simulador/` y
 
 | Caso | Criterio | Necesita ver la pantalla | Estado |
 |---|---|---|---|
-| CP01 | Publicación y sincronización en < 60 s | No | ✅ 5 de 10: ≤ 2,5 s (28/10/2026) |
+| CP01 | Publicación y sincronización en < 60 s | No | ✅ 10 de 10, versión final: ≤ 2,3 s (05/11/2026) |
 | CP02 | Segmentación por pantalla, ubicación y edificio | No (necesita 2 reproductores) | Sin ejecutar |
-| CP03 | Orden de prioridad | No | ✅ 1 de 2 vueltas, 6 pasos correctos (28/10/2026) |
-| CP04 | Alerta global con sonido, < 2 s (p95) | La latencia no; el sonido sí | ✅ 5 de 10: ≤ 0,5 s, sonó en todas (28/10/2026) |
-| CP05 | Corte de red sin interrupción | No (se ve en el log) | ✅ Cumple (3 de 3, 25 y 27/10/2026) |
-| CP06 | Resincronización tras el corte, < 60 s | No | ✅ Cumple (3 de 3: 0,8–38,6 s) |
-| CP07 | Descarga interrumpida o archivo alterado no entra a caché | No | ✅ Cumple (descarga 2 de 2, alterado 3 de 3) |
-| CP08 | Desconexión abrupta visible en el panel | No | ✅ Cumple (6 de 6: 113–155 s) |
-| CP09 | Solicitud o mensaje sin credenciales, rechazado | No | ✅ Cumple desde la Pi (25/10/2026, y otra vez el 28/10 con el 1883 cerrado; 5 repeticiones) |
+| CP03 | Orden de prioridad | No | ✅ 2 de 2 vueltas, versión final: 6 pasos correctos (05/11/2026) |
+| CP04 | Alerta global con sonido, < 2 s (p95) | La latencia no; el sonido sí | ✅ 10 de 10, versión final: ≤ 0,3 s (05/11/2026); el sonido, oído el 28/10/2026 en 5 de 5 |
+| CP05 | Corte de red sin interrupción | No (se ve en el log) | ✅ 3 de 3, versión final (06/11/2026) |
+| CP06 | Resincronización tras el corte, < 60 s | No | ✅ 3 de 3, versión final: 3,7–11,1 s (06/11/2026) |
+| CP07 | Descarga interrumpida o archivo alterado no entra a caché | No | ✅ Versión final: alterado 3 de 3 (06/11/2026), descarga interrumpida 2 de 2 (27/11/2026) |
+| CP08 | Desconexión abrupta visible en el panel | No | ✅ 6 de 6, versión final: 123–166 s (27/11/2026) |
+| CP09 | Solicitud o mensaje sin credenciales, rechazado | No | ✅ 7 vectores × 5 repeticiones, versión final (27/11/2026) |
 | CP10 | Encendido y apagado programado | **Sí** | ✅ Monitor Philips: apagado, encendido y brillo real al 30 % (28/10/2026); falta el Smart TV |
-| CP11 | Carga con 50 simulados: error < 1 %, API < 500 ms (p95) | No | ✅ Cumple (13/10/2026, entorno de desarrollo) |
-| CP12 | Alerta simultánea a 100 simulados, < 5 s | No | ✅ Cumple (13/10 y 15/10/2026, entorno de desarrollo) |
-| CP13 | Usabilidad SUS ≥ 70 | — (participantes) | Sin ejecutar |
+| CP11 | Carga con 50 simulados: error < 1 %, API < 500 ms (p95) | No | ✅ Cumple en la VM que ensaya el servidor: 0 %, p95 84 ms (04/12/2026). Antes, en desarrollo (13/10) |
+| CP12 | Alerta simultánea a 100 simulados, < 5 s | No | ✅ Cumple en la VM que ensaya el servidor: el último a 0,05 s (04/12/2026). Antes, en desarrollo (13 y 15/10) |
+| CP13 | Usabilidad: evaluación heurística sin problemas de severidad 3 o 4 sin resolver | — (inspección, sin usuarios) | ✅ 15/12/2026: el único de severidad 3 (H1) se corrigió, y la segunda pasada no encontró ninguno de severidad 3 o 4. `pruebas/2026-12-15_evaluacion_heuristica.md` |
 
 ### 1.1. Lo que falta y de qué depende
 
@@ -30,10 +30,8 @@ Todo lo que se podía probar con una Pi, el monitor Philips y la PC ya está hec
 
 | Pendiente | Qué hace falta | Cómo se corre | Qué se registra |
 |---|---|---|---|
-| **CP02** — segmentación | Un **segundo reproductor real** (otra Pi con su pantalla), dado de alta en otra pantalla, y si se puede, en otra ubicación o edificio | Tres reglas de Programación con playlists distintas: una por pantalla, una por ubicación y una por edificio, más una global de menor prioridad. Cada Pi tiene que mostrar sólo lo suyo; se mira en el journal de cada una (`Sync OK … programacion=`) y en la pantalla. Detalle en §3, CP02 | Por cada regla: qué reproductor la recibió y cuál no. 1 vuelta por nivel de alcance |
-| **CP10 con Smart TV** — apagado por CEC y oscurecido por software | Un **TV con HDMI-CEC** (Anynet+, Bravia Sync, SimpLink…) activado en su menú | `cec-client -l` en la Pi tiene que listarlo. Misma regla energética que con el Philips (5 min, brillo 30 %): el TV tiene que apagarse en standby por CEC (no por corte de señal) y la imagen verse oscurecida por VLC, porque un TV no expone DDC/CI | Si apagó por CEC o cayó a corte de señal (lo dice el log), si volvió a la hora y cómo se vio el brillo |
-| **CP11 y CP12 en el servidor del piloto** | La **VM de la intranet**, cuando se defina la fecha (`08_pendientes_vm.md` §3) | `tools/simulador/simulador.py carga` y `alerta` contra la URL y el broker del servidor, con las mismas cantidades que el 13/10 (50 sostenidos, 100 en ráfaga) | El informe que deja el simulador en `pruebas/`, comparado con el de desarrollo |
-| **CP13** — usabilidad SUS | **Participantes**: operadores reales o personas que podrían serlo (5 alcanza para detectar los problemas principales, 8–12 para un puntaje representativo) | Tarea guiada del §3, CP13, sin ayuda, y después el cuestionario SUS de 10 ítems | Puntaje SUS de cada uno, promedio y los comentarios o trabas que aparecieron |
+| ~~**CP02** — segmentación~~ **Hecha el 15/12/2026** con reproductores de prueba (§3, CP02) | — | — | — |
+| **CP10 con TV** — apagado por CEC | El TV del piloto, con HDMI-CEC activado en su menú (Anynet+ en Samsung, Bravia Sync en Sony, SimpLink en LG) | En la instalación del piloto: §5.4, paso 6 | Si apagó por CEC o cortando la señal (lo dice el journal), si volvió a encenderse a la hora y cómo se vio el brillo |
 
 Lo que no es una prueba está en `README.md` §6, ordenado según el Informe.
 
@@ -140,9 +138,52 @@ Se corren con `bash` porque `scp` desde Windows no conserva el permiso de ejecuc
 
 ### CP02 — Segmentación por pantalla, ubicación y edificio
 
-**Qué prueba.** Una programación con alcance de pantalla, ubicación o edificio la recibe sólo quien corresponde.
+**Qué prueba.** Una regla de Programación con alcance de pantalla, ubicación o edificio la recibe sólo la pantalla que corresponde.
 
-**Requisito.** Dos reproductores en pantallas distintas. Con una sola Pi se puede usar un reproductor del simulador como segundo, pero el simulador no aplica la programación como el player: sirve para comprobar qué devuelve `/sync` a cada uno, no qué se reproduce. **Se deja para cuando haya dos reproductores reales.**
+**Cómo se prueba sin una segunda Pi** (decisión del 15/12/2026). Qué regla le toca a cada pantalla lo decide el CMS cuando el reproductor pide `/sync`. La Pi sólo muestra lo que recibe, y eso ya lo prueban CP01 y CP03. Entonces se comprueba con reproductores de prueba que piden `/sync` de verdad, con su propia clave, contra el CMS real.
+
+**La herramienta:** `tools/simulador/sim.php segmentacion`. Hace todo sola y no toca los datos reales:
+1. **Crea** dos edificios, tres ubicaciones y cuatro pantallas con su reproductor, todo marcado `[SEG]`:
+   - Edificio A, ubicación A1: pantallas P1 y P2;
+   - Edificio A, ubicación A2: pantalla P3;
+   - Edificio B, ubicación B1: pantalla P4.
+2. **Crea cuatro reglas** «Todo el día», vigentes sólo hoy:
+   - para la pantalla P1, prioridad 40;
+   - para la ubicación A1, prioridad 30;
+   - para el edificio A, prioridad 20;
+   - para todas las pantallas, prioridad 10.
+3. **Pide `/sync`** con la clave de cada reproductor y anota qué regla recibió.
+4. **Borra todo** lo que creó, aunque algo falle, y revoca las credenciales MQTT de los reproductores de prueba.
+
+**Por qué alcanza con una corrida:** las prioridades están escalonadas a propósito. Si una regla le llegara a una pantalla que no le corresponde, esa pantalla recibiría la regla equivocada, porque la intrusa siempre tiene más prioridad que la esperada. Que cada una reciba la suya prueba a la vez que llega a quien debe y que no se filtra a las demás.
+
+**Cómo se corre:**
+- **En la PC de desarrollo** (WAMP prendido), desde `C:\wamp64\www\intranet\apps\spui`:
+  ```powershell
+  php tools/simulador/sim.php segmentacion
+  ```
+- **En la VM** (`ssh <usuario>@<vm>`), con la dirección completa del CMS:
+  ```bash
+  cd /var/www/html/Intranet/apps/spui
+  sudo -u www-data php tools/simulador/sim.php segmentacion --base=https://<nombre_vm>.<tailnet>.ts.net/Intranet/public
+  ```
+
+**Qué tiene que salir:** `"resultado": "OK"` y esta tabla, con `OK` en las cuatro filas:
+
+| Pantalla | Regla esperada | Por qué |
+|---|---|---|
+| P1 (A / A1) | pantalla P1 | Le aplican las cuatro; gana la de pantalla (40) |
+| P2 (A / A1) | ubicación A1 | La de P1 no es suya; gana la de su ubicación (30) |
+| P3 (A / A2) | edificio A | No es de A1; gana la de su edificio (20) |
+| P4 (B / B1) | global | No es del edificio A; sólo le aplica la global (10) |
+
+Al final dice `"limpieza": "hecha"`. Si se corta a mitad de camino (por ejemplo, con Ctrl+C), pueden quedar datos `[SEG]`: se borran desde el panel (Edificios `[SEG] Edificio A` y `[SEG] Edificio B`, con sus ubicaciones, pantallas y reproductores).
+
+**Resultado:**
+
+| Fecha | Dónde | Resultado |
+|---|---|---|
+| 15/12/2026 | PC de desarrollo | ✅ Las cuatro pantallas recibieron su regla; limpieza hecha |
 
 ### CP03 — Orden de prioridad
 
@@ -215,15 +256,15 @@ Cada paso es una repetición. Se corre la secuencia completa 2 veces.
 **Qué prueba.** Un archivo incompleto o modificado nunca se reproduce. El caché vive en `SPUI_CACHE_DIR` de `/etc/spui/spui.env`. `install.sh` lo deja en `/var/cache/spui`, así que los archivos están en `/var/cache/spui/media/`.
 
 **A. Archivo alterado:** `bash /opt/spui/pruebas/cp07.sh alterado`, 3 repeticiones.
-1. El script ofrece la lista de archivos del caché. Elegir uno de la playlist que se está mostrando: si no se reproduce, nunca se verifica.
-2. Le agrega un byte y espera (hasta 15 min) la línea `Archivo del caché alterado o incompleto (hash distinto): <archivo> — se descarta.` y la descarga nueva.
+1. El script ofrece los archivos de la playlist que se está mostrando. Fuera de ella, un archivo no se revisa.
+2. Le agrega un byte y espera (hasta 15 min) la línea `Archivo del caché alterado o incompleto (hash distinto): <archivo> — se descarta.` y que la descarga nueva termine. Suele llegar con el próximo sync, sin esperar a que le toque reproducirse.
 3. Al final compara el SHA-256 del archivo con el que tenía antes de alterarlo: tienen que coincidir.
 
-**B. Descarga interrumpida:** `bash /opt/spui/pruebas/cp07.sh descarga`, 2 repeticiones.
-1. Con el script esperando, subir al CMS un video grande (cientos de MB) y agregarlo a la playlist de la pantalla.
+**B. Descarga interrumpida:** `bash /opt/spui/pruebas/cp07.sh descarga <archivo>`, 2 repeticiones, con un video de la playlist que tarde más de unos segundos en bajar.
+1. El script altera el archivo, y el cliente lo descarta y lo vuelve a bajar en el próximo sync. Sin `<archivo>`, hay que subir un video grande al CMS y agregarlo a la playlist mientras el script espera.
 2. Apenas aparece `Descargando media: <archivo>`, el script corta la red y comprueba que el archivo **no** quedó con su nombre final. A lo sumo queda el `.part`, y si la descarga falló el cliente lo borra.
-3. Después de 60 s restaura y espera hasta 10 min a que la descarga se complete.
-4. Si el archivo terminó de bajar antes del corte, la prueba no vale: el script lo avisa, y hay que repetir con un archivo más grande.
+3. Después de 60 s restaura y espera hasta 10 min a que el archivo esté completo y con el hash que indica el último sync. No alcanza con que exista el nombre.
+4. Si el nombre final aparece durante el corte, la prueba no vale y hay que repetirla sin tocar ese archivo. Si bajó antes del corte, repetir con uno más grande.
 
 Cubierto además por los tests de `pi-client/tests/`.
 
@@ -275,7 +316,15 @@ El último vector manda un mensaje sin `retain` con una marca propia. Si la ACL 
 
 ### CP10 — Encendido y apagado programado
 
-**Necesita la pantalla.** El log muestra la decisión (`Fuera de horario: pantalla apagada, sin reproducir.`), pero el caso prueba el efecto: que el monitor o el TV se apague y vuelva. Se ejecuta con el monitor DDC/CI y después con el Smart TV (CEC), según `06` §7.
+**Qué prueba:** que la pantalla se apague y se vuelva a encender sola con el horario energético, no sólo que la Pi lo decida. Por eso se mira la pantalla, no sólo el log.
+
+**Con el monitor Philips (DDC/CI):** hecho (ver §4, registro de corridas).
+
+**Con un TV (HDMI-CEC):** se hace en el piloto, con el TV de la oficina, en la instalación (§5.4, paso 6). Ahí está el paso a paso.
+
+| Fecha | TV (marca y modelo) | Tipo de apagado (`cec` o `senal`) | ¿Se apagó a la hora? | ¿Volvió a encenderse solo? | Cómo se vio el brillo al 30 % | Observaciones |
+|---|---|---|---|---|---|---|
+| | | | | | | |
 
 ### Complementaria R1 — Arranque con la hora atrasada y sin el CMS (por wifi o por cable)
 
@@ -289,6 +338,11 @@ El último vector manda un mensaje sin `retain` con una marca propia. Si la ACL 
 - **La hora vieja:** se le saca NTP al sistema y se lo atrasa dos días. Es lo que pasa al arrancar sin internet, porque la Pi no tiene reloj con pila.
 - **El CMS caído:** se bloquean sólo el CMS y el broker con `pruebas/red.sh`, igual que en CP05.
 - **El arranque:** se reinicia el servicio y no la Pi. Un reinicio de la Pi borraría el corte.
+
+**Con HTTPS hay dos variantes** (desde el 04/12/2026, con el CMS en la VM):
+
+- **Hasta un par de horas atrás** (`-2 hours`): prueba el mecanismo propio. El reloj queda después de la fecha desde la que vale el certificado, y el CMS corrige la hora.
+- **Días atrás** (`-2 days`): si el reloj queda antes de la fecha de emisión del certificado, la Pi lo rechaza (`certificate is not yet valid`). No hay sync ni MQTT, así que el CMS no puede corregirla, y recién se recupera con NTP. Es una limitación conocida (`06` §5), no un fallo de la prueba.
 
 **Antes:** que la playlist tenga un cronograma. Si se quiere probar también el horario energético, poné una regla para hoy que, con la hora atrasada, mande apagar.
 
@@ -329,7 +383,97 @@ timedatectl   # "System clock synchronized: yes"
 
 | Fecha | Sin red: pantalla encendida y caché | Al volver: hora del CMS y día correcto | Observaciones |
 |---|---|---|---|
-| | | | |
+| 04/12/2026, **−2 días**, CMS en la VM con HTTPS | ✅ Pantalla encendida, cronograma del caché con fecha miércoles 2 | ❌ Esperado: `certificate is not yet valid` durante 5 min, la hora no se corrigió. Con NTP, `Sync OK` y `Hora confirmada` en menos de 1 min | La hora vieja sola ya corta el sync, aun con la red andando. Ver §4 |
+| 04/12/2026, **−2 horas**, ídem | ✅ `Usando caché de sync`, `ENCENDER pantalla`, sin errores de certificado | ✅ A los 0,3 s de volver la red: `El reloj de la Pi difiere 2 h 0 min de la hora del CMS: se usa la del CMS.` y `Sync OK` | El reloj del sistema siguió en 17:XX hasta NTP, como está previsto |
+
+### Complementaria QR — Conteo de escaneos y destino modificable (RF10)
+
+**Qué prueba:** lo que promete RF10 en la Tabla 4 del Informe:
+- cada escaneo se cuenta, y el contador del panel se actualiza en el momento;
+- el destino se cambia sin rehacer el código: el mismo código, ya impreso o en pantalla, lleva al destino nuevo;
+- un código vencido no redirige a ningún lado.
+
+Se escanea **desde la pantalla del TV**, así se prueba también que la Pi lo dibuja legible. Lleva unos 20 minutos.
+
+#### Antes de empezar: cómo funciona el código y qué hace falta
+
+El QR **no** guarda el destino (la web de la UNRaf, por ejemplo): guarda una dirección del propio CMS, `…/api/spui/qr/<número>/r`, que cuenta el escaneo y recién ahí manda al destino. Por eso el destino se puede cambiar sin rehacer el código. Consecuencias:
+
+1. **El celular tiene que llegar al CMS**, no sólo a internet. Con el CMS en la VM de ensayo, el CMS sólo se alcanza por Tailscale:
+   - instalar la app **Tailscale** en el celular (Play Store o App Store);
+   - abrirla e iniciar sesión **con la misma cuenta** que la VM y la Pi;
+   - dejarla **conectada** (el interruptor de la app en *Connected* / *Conectado*) durante toda la prueba.
+2. **El código guarda la dirección por la que estás entrando al panel al crearlo.** Hay que crearlo entrando por la dirección de Tailscale, `https://<nombre_vm>.<tailnet>.ts.net/Intranet/public/spui` (la misma que figura en el journal de la Pi como `API: https://…`, cambiando `api/spui` por `spui`). **No** por `spui-vm.mshome.net`: esa dirección sólo existe en la PC de la VM, y un QR creado desde ahí no abre en ningún celular.
+3. **Para el contador en vivo,** el panel tiene que estar abierto en una computadora (no en el mismo celular con el que se escanea), en el modal **Ver** del contenido.
+
+Con el CMS en la PC de desarrollo en lugar de la VM: el celular en la misma red Wi-Fi que la PC y el puerto 80 abierto con `config/servicios/abrir-firewall-desarrollo.ps1` (al terminar, el mismo script con `-Quitar`). En producción alcanza cualquier celular con internet.
+
+#### Preparación (en el panel, desde una computadora, por la dirección de Tailscale)
+
+1. **Crear el código:** **Contenidos → + Nuevo contenido**.
+   - Tipo: **QR**.
+   - Título: `Prueba QR`.
+   - Enlace de destino: `https://www.unraf.edu.ar` (destino **A**).
+   - Vence el: **vacío**.
+   - Guardar.
+2. **Una playlist sólo con ese código:** **Playlists → + Nueva playlist**.
+   - Nombre: `Prueba QR`.
+   - **Editar ítems** → en la lista de abajo, agregar `Prueba QR` → **Guardar** de esa ventana → **Guardar** de la playlist.
+   - Con un solo ítem, la pantalla lo muestra fijo (sin pasar a otro contenido).
+3. **Ponerla en la pantalla con una regla temporal:** **Programación → + Nueva regla**.
+   - Playlist: `Prueba QR`.
+   - Pantallas: **Una pantalla** → la del TV.
+   - Horario: **Todo el día**.
+   - Vigente desde: hoy. Hasta: **hoy** (así, si te olvidás de borrarla, deja de valer a la medianoche).
+   - Días: todos.
+   - Prioridad: **100** (más que cualquier otra regla).
+   - Guardar. En unos segundos el TV muestra el código, y la regla dice **En horario**.
+4. **Abrir el contador:** **Contenidos** → en la tarjeta `Prueba QR`, **Ver**. Abajo dice **Escaneos: 0**. Dejar este modal abierto.
+
+#### Pasos
+
+1. **Tres escaneos.** Con la cámara del celular apuntando al TV:
+   - el celular muestra un enlace antes de abrirlo: tiene que empezar con `https://<nombre_vm>.<tailnet>.ts.net/` y terminar en `/r`. Si empieza con otra cosa, el código se creó desde otra dirección: ver «Si algo no anda»;
+   - abrirlo: tiene que llegar a la web de la UNRaf (destino A);
+   - mirar el modal Ver en la computadora: **Escaneos** sube a 1 sin tocar nada;
+   - cerrar la pestaña en el celular y repetir dos veces más (2, 3).
+2. **Cambiar el destino sin tocar el código:** en **Contenidos**, tarjeta `Prueba QR` → **Más → Editar**.
+   - Enlace de destino: `https://www.google.com` (destino **B**).
+   - Guardar. El TV sigue mostrando **el mismo código**: no hay que hacer nada en la pantalla.
+3. **Un escaneo:** el mismo código ahora abre **Google** (B). Volver a abrir **Ver**: Escaneos en **4**.
+4. **Hacerlo vencer:** **Más → Editar** del contenido.
+   - Vence el: la hora actual **más 2 minutos** (el formulario no acepta una fecha pasada).
+   - Guardar y **esperar a que pase esa hora**.
+5. **Un escaneo más,** desde el TV: el código vencido sigue en pantalla, y al abrirlo tiene que aparecer una página de la UNRaf que dice **«Este código venció»**, sin llevar ni a A ni a B. En **Ver**: Escaneos sigue en **4**, y Vigencia dice **«Vencido: ya no redirige»**.
+
+#### Qué tiene que pasar
+
+| Paso | Esperado |
+|---|---|
+| 1 | Cada escaneo abre A, y el contador del modal sube 1, 2, 3 **sin recargar la página** |
+| 2–3 | El mismo código abre **B**. Contador en 4 |
+| 4–5 | Aparece «Este código venció», no A ni B, y el contador **no** sube |
+
+#### Al terminar: dejar todo como estaba
+
+1. **Programación** → tarjeta de la regla `Prueba QR` → **Más → Eliminar**. El TV vuelve a su playlist en segundos.
+2. **Playlists** → `Prueba QR` → **Más → Eliminar**.
+3. **Contenidos** → `Prueba QR` → **Más → Eliminar** (se borra también su código).
+
+#### Si algo no anda
+
+| Síntoma | Causa | Qué hacer |
+|---|---|---|
+| El celular dice que no encuentra el sitio | Tailscale apagado en el celular, o con otra cuenta | Abrir la app Tailscale, conectarla con la misma cuenta y volver a escanear |
+| El enlace no empieza con `https://<nombre_vm>.<tailnet>.ts.net/` | El código se creó entrando al panel por otra dirección | Entrar al panel por la dirección de Tailscale y abrir **Contenidos**: el panel nota que esa dirección es mejor que la guardada, rehace el código solo y le avisa al TV, que lo muestra en segundos. No hay un botón para esto. Si sigue igual, eliminar el contenido y crearlo de nuevo por esa dirección |
+| El celular abre el destino, pero el contador no se mueve | El canal en vivo del panel no está conectado | Cerrar y volver a abrir **Ver**: si el número subió, el escaneo se contó y lo que falla es sólo el aviso en vivo. Anotarlo en Observaciones |
+| El TV no muestra el código | La regla no está **En horario**, o el reproductor está desconectado | Revisar la regla en Programación y el estado del reproductor en el Dashboard |
+
+#### Registro
+
+| Fecha | Escaneos contados en vivo (1) | Destino nuevo sin rehacer (2–3) | Vencido (4–5) | Observaciones |
+|---|---|---|---|---|
+| 15/12/2026 | ✅ | ✅ | ✅ | VM de ensayo por Tailscale, escaneando desde el TV con la Pi del banco. Lo hizo Mateo siguiendo esta guía |
 
 ### CP11 y CP12 — Carga y alerta simultánea
 
@@ -340,18 +484,225 @@ Los corre el simulador (`tools/simulador/simulador.py carga` y `alerta`), y cada
 | CP11, 13/10/2026, 50 simulados × 10 min | 0 % de error, p95 344 ms ✅ | `pruebas/2026-10-13_0947_carga.md` |
 | CP12, 13/10/2026, 100 × 10 rondas | Último reproductor a 3,27 s ✅ | `pruebas/2026-10-13_0959_alerta.md` |
 | CP12, 15/10/2026, 100 × 10 rondas, después de las mejoras | Último reproductor a 0,29 s ✅ | `pruebas/2026-10-15_1314_alerta.md` |
+| **CP11, 04/12/2026, VM local (2 núcleos, 3,8 GB, HTTPS, `prod`), 50 × 10 min** | 0 % de error, p95 84 ms ✅ | `pruebas/2026-12-04_1433_carga.md` |
+| **CP12, 04/12/2026, VM local, 100 × 10 rondas** | Último reproductor a 0,05 s, 1000 de 1000 ✅ | `pruebas/2026-12-04_1443_alerta.md` |
+| Ráfagas, 04/12/2026, VM local, 10 / 25 / 50 / 100 simultáneos | 0 errores; el último a 0,23 / 0,58 / 0,97 / 1,76 s | `pruebas/2026-12-04_14{46,48,51,53}_rafaga.md` |
 
-**Pendiente:** repetirlas en el servidor del piloto (`pruebas/2026-10-13_analisis.md` §5, recomendación 4).
+Análisis de las corridas en la VM, con la comparación con desarrollo: `pruebas/2026-12-04_analisis.md`. **No se repiten en la VM real** (decisión de Mateo, 15/12/2026): la VM local se armó igual a propósito. Que la real comparta la CPU con otras apps queda como limitación.
 
-### CP13 — Usabilidad (SUS ≥ 70)
+### CP13 — Usabilidad (evaluación heurística)
 
-Cuestionario SUS estándar (10 ítems, escala 1–5) a operadores del CMS después de una tarea guiada: crear un contenido, armar una playlist, programarla y activar y desactivar una alerta. Se define la muestra con el piloto.
+**Cambio del 15/12/2026:** el cuestionario SUS se reemplaza por una evaluación heurística (Nielsen, 1994). Con 1 o 2 operadores reales, un puntaje SUS no es representativo, y depende de que respondan una encuesta. Un evaluador recorre el panel contra los 10 principios de Nielsen y anota cada problema con su severidad, de 0 a 4. **Criterio:** ningún problema de severidad 3 o 4 sin resolver.
+
+**Resultado** (15/12/2026, sobre la VM de ensayo): 10 problemas, 1 de severidad 3 (H1: la alerta se crea inactiva y el aviso no lo dice), 2 de severidad 2 y 7 de severidad 1. Detalle, evidencia por principio y correcciones propuestas: `pruebas/2026-12-15_evaluacion_heuristica.md`.
+
+**Segunda pasada** (15/12/2026, después de las correcciones, sobre el panel local con la suite en verde):
+- H1, H2 y H4 a H9 están resueltos.
+- H10 era un error del evaluador.
+- H3 se resuelve fuera del panel.
+- Hay 4 problemas nuevos, de severidad 2 o 1, y los 4 se corrigieron el mismo día:
+  - N1: Programación no validaba que el fin fuera posterior al inicio;
+  - N2: el mensaje técnico del formulario vencido;
+  - N3: el histórico vacío sin aviso;
+  - N4: no se podía volver de los ítems al detalle.
+
+**Ninguno de severidad 3 o 4: el criterio se cumple.**
 
 ---
 
 ## 4. Registro de corridas
 
 Las planillas completas de cada corrida se agregan debajo, con la fecha. La más reciente va primero.
+
+### 04/12/2026 — R1 con el CMS en la VM con HTTPS, mirando la pantalla
+
+**Condiciones.**
+- La Pi tiene la versión `2714363` del cliente, la final, conectada a la VM local por Tailscale.
+- HTTPS y MQTT con TLS, con un certificado de Let's Encrypt emitido el 04/12 a las 11:23.
+- El monitor Philips estaba a la vista y el SSH entraba por la red local.
+- El corte fue `cortar reject 600`, de `pruebas/red.sh`.
+
+**Variante −2 días.**
+
+| Paso | Hora del log | Qué pasó |
+|---|---|---|
+| Atrasar la hora | 18:44:53 | El primer heartbeat ya falla con `certificate is not yet valid`, **antes de cortar la red** |
+| Reiniciar sin CMS | 18:46:19 | `Estado de red inicial: OFFLINE`, `Usando caché de sync`, `ENCENDER pantalla` y el cronograma con fecha miércoles 2 en la cabecera ✅ |
+| Volver el CMS (`restaurar`) | 18:48:12 – 18:52:27 | `Red RESTAURADA`, pero cada sync y heartbeat falla con `not yet valid`. La fecha no cambia |
+| Volver NTP | 18:53:56 | `Hora confirmada con el CMS (diferencia -0.1 s)`, `Sync OK` y MQTT conectado por 8883, en menos de 1 min |
+
+**Variante −2 horas.**
+
+| Paso | Hora del log (la de la Pi) | Qué pasó |
+|---|---|---|
+| Reiniciar sin CMS | 16:59:41 | `OFFLINE`, `Usando caché de sync`, `ENCENDER pantalla`, cronograma ✅. Sin errores de certificado |
+| Volver el CMS | 17:00:16,8 → 17:00:17,1 | `Red RESTAURADA` y, 0,3 s después, `El reloj de la Pi difiere 2 h 0 min de la hora del CMS: se usa la del CMS.` y `Sync OK` ✅ |
+| Volver NTP | 19:05:18 | `Sync OK`, sin cortes ✅ |
+
+**Conclusión.**
+- **R1 cumple** en lo que el mecanismo puede hacer: la pantalla no se apaga con la hora dudosa y el CMS corrige la hora en cuanto vuelve.
+- **Con HTTPS aparece un límite nuevo:** si el reloj de la Pi quedó antes de la fecha de emisión del certificado, la Pi no puede hablar con el CMS hasta que NTP la corrija. Esto lo puede causar una Pi que estuvo apagada mientras se renovaba el certificado (cada ~60 días) y arrancó sin NTP. Mientras dura, la pantalla sigue con el caché, pero no le llegan cambios ni alertas.
+- **Detalle cosmético:** el `anterior … hace 2 h 1 min` del `Sync OK` usa la hora del sistema, no la corregida.
+
+### 27/11/2026 — CP07 B, CP09 y CP08 sobre la versión final, por log
+
+**Condiciones.**
+- La Pi tiene la versión `2714363` del cliente. Desde ese commit no cambió nada en `pi-client/spui`, `main.py` ni `config.py`: es la versión final.
+- Los scripts de prueba son los de `952a42d`.
+- Monitor Philips conectado, sin mirar la pantalla.
+- Red: Tailscale.
+- El panel de Reproductores se miró en el navegador de la PC del CMS.
+- Horas en hora local, con el reloj de la Pi.
+
+**CP07 B — ✅ cumple (2 de 2).** Corrió `cp07.sh descarga <archivo>`: el script altera el video para forzar que se vuelva a bajar y corta la red 1 s después de que empieza la descarga.
+
+| # | Archivo | Descarga empezó | Corte | Nombre final durante el corte | `.part` a los 5 s / al final | Excepciones | Completo y con su hash tras restaurar |
+|---|---|---|---|---|---|---|---|
+| 1 | Estudia en la UNRaf | 12:05:34 | +1 s, 60 s | no | sí / no | 0 | 12:07:34 (+52,5 s) |
+| 2 | Facultades de la UNRaf | 12:09:41 | +1 s, 60 s | no | sí / no | 0 | 12:11:47 (+58,5 s) |
+
+La descarga cortada quedó como temporal `.part` y nunca con el nombre que usa el player. Al fallar la descarga, el cliente borró el temporal. Tras volver la red, el archivo se bajó entero y con el SHA-256 que indica el sync. Esta vez el script exige ese hash, no sólo que exista el nombre (§4, 06/11, falso ✅). El broker registró la caída durante el primer corte (LWT a las 12:06:23) y la reconexión a las 12:06:43.
+
+**CP09 — ✅ cumple (5 repeticiones por vector).** Corrió `cp09.py --repeticiones 5`: API por HTTP y broker por TLS en el 8883. Control: la API con la clave real responde 200.
+
+| Vector | Esperado | Resultado (5 de 5) |
+|---|---|---|
+| API sin clave | 401 | 401 |
+| API con clave inválida | 401 | 401 |
+| Media sin clave | 401 | 401 |
+| MQTT anónimo, 8883 | rechazado | rechazado |
+| 1883 sin TLS desde la red | cerrado | cerrado |
+| MQTT con clave incorrecta | rechazado | rechazado |
+| El reproductor publica una alerta | no llega | no llegó |
+
+**CP08 — ✅ cumple (6 de 6: 3 colgado, 3 red).** El LWT sale del log del daemon (`telemetria.log`).
+
+| # | Variante | Caída | LWT (broker) | Desconectado en el panel | Demora | Volvió a Conectado |
+|---|---|---|---|---|---|---|
+| 1 | colgado | 12:15:26 | 12:16:56 (+90 s) | 12:17:37 | **131,4 s** | +19,6 s |
+| 2 | colgado | 12:18:20 | 12:19:10 (+50 s) | 12:20:23 | **122,8 s** | +17,5 s |
+| 3 | red | 12:21:15 | 12:21:55 (+40 s) | 12:23:20 | **125,1 s** | +16,7 s |
+| 4 | colgado | 12:37:32 | 12:38:57 (+85 s) | 12:39:51 | **138,4 s** | +17,5 s |
+| 5 | red | 12:40:21 | 12:41:23 (+62 s) | 12:42:35 | **133,9 s** | +18,6 s |
+| 6 | red | 12:42:58 | 12:44:22 (+84 s) | 12:45:44 | **166,2 s** | +73,3 s¹ |
+
+¹ El CMS publicó el aviso de reconexión a las 12:45:51, 7 s después de restaurar la red. Los 73 s son lo que tardó en refrescarse el panel, no el sistema.
+
+**Lo esperable.** El panel marca Desconectado 150 s después del último heartbeat, y ese heartbeat llega como mucho 60 s antes de la caída. Contada desde la caída, la demora esperable va de 90 a 210 s: las seis están adentro. El broker detectó la caída entre 40 y 90 s después.
+
+**Qué registró el CMS.**
+- En las corridas 2, 3 y 4, el aviso de desconexión a los navegadores (`MQTT aviso de conexión publicado … desconectado`) sale a las 12:20:16, 12:23:04 y 12:39:14. Es decir, 116, 110 y 102 s después de la caída, unos segundos o decenas de segundos antes del Enter.
+- En las corridas 1, 5 y 6 no hay aviso: se restauró antes de que el mantenimiento marcara al reproductor. El panel ya lo mostraba porque calcula el estado al cargar la página, con el mismo umbral.
+
+**Queda sin ver:** la pantalla, en las seis corridas.
+
+### 06/11/2026 — CP07 A (archivo alterado) sobre la versión final
+
+**Condiciones.** Versión `2714363` en la Pi, monitor Philips conectado y sin mirar la pantalla. Red: Tailscale, como en CP05. Corrió `cp07.sh alterado` con videos de la playlist de la pantalla.
+
+| # | Archivo | Alterado | Descartado | Descarga completa | Primera reproducción después | ¿Se usó la copia mala? | ¿Cumple? |
+|---|---|---|---|---|---|---|---|
+| 1 | Estudia en la UNRaf | 11:06:43 | 11:06:51 | ≤ 11:07:58 | 11:07:58 | No | ✅ |
+| 2 | Facultades de la UNRaf | 11:58:05 | 11:58:25 | ≤ 12:01:14 | 12:01:14 | No | ✅ |
+| 3 | Estudia en la UNRaf | 12:52:36 | 12:52:51 | 12:53:37 | Sin mirar | No (el script) | ✅ |
+
+**Resultado: ✅ cumple en 3 de 3.** En las tres el archivo terminó con el mismo SHA-256 que el original: las dos primeras se compararon a mano con el del CMS, la tercera la comparó el script.
+
+**Falso fallo del script en las dos primeras.** `cp07.sh` comparaba el hash a los 5 s de empezar la descarga, y un video tarda más (la tercera, 46 s): daba ❌ con el archivo todavía sin bajar. El log de esas dos muestra el descarte, la descarga y la reproducción del video a su turno, sin errores. Se corrigió el script (commit `2be7df8`) y la tercera corrió con la versión corregida. El mismo commit arregla la variante B, que buscaba el temporal `.part` con un nombre que el cliente no usa.
+
+**La detección llega antes de lo previsto.** La revisión ocurre también en la descarga anticipada que corre con el sync, no sólo al ir a reproducir: en la primera corrida, el archivo se descartó 8 s después de alterarlo, con otro video en pantalla. La playlist siguió en orden mientras se volvía a bajar.
+
+**Queda sin ver:** la imagen en la pantalla.
+
+### 06/11/2026 — CP05 y CP06 sobre la versión final, por log
+
+**Condiciones.** Versión `2714363` en la Pi, monitor Philips conectado y sin mirar la pantalla. Red: la Pi llega al CMS por Tailscale; el script cortó hacia una dirección de ese rango (100.x). Playlist normal de la pantalla y sync cada minuto. Corrió `cp05_06.sh` con 300 s de corte, 3 veces seguidas.
+
+| # | Corte | Primer uso de caché | Intervalos (s) | Reproducciones / errores | CP05 | CP06 latencia | CP06 |
+|---|---|---|---|---|---|---|---|
+| 1 | 10:36:15 → 10:41:16 (300,9 s) | +9,9 s | 28,2 · 25,9 · 29,4 · 31,8 · 25,5 · 30,4 · 37,7 · 26,6 · 36,5 | 6 / 0 | ✅ | 5,8 s | ✅ |
+| 2 | 10:41:53 → 10:46:53 (300,6 s) | +32,3 s | 41,9 · 32,8 · 34,1 · 29,7 · 35,5 · 40,2 · 34,0 | 4 / 0 | ✅ | 11,1 s | ✅ |
+| 3 | 10:47:35 → 10:52:35 (299,7 s) | +32,4 s | 42,2 · 24,4 · 31,0 · 36,4 · 27,7 · 23,1 · 42,0 · 23,2 | 6 / 0 | ✅ | 3,7 s | ✅ |
+
+**Resultado: ✅ CP05 y CP06 cumplen en 3 de 3.** La Pi siguió reproduciendo desde la caché, sin errores, y se resincronizó entre 3,7 y 11,1 s después de volver la red, contra un límite de 60 s. Los intervalos varían entre 23,1 y 42,2 s, dentro de lo esperado.
+
+**Queda sin ver:** que la imagen en la pantalla no se haya interrumpido. El script lo comprueba por las reproducciones del log.
+
+### 05/11/2026 — CP04 sobre la versión final, por log
+
+**Condiciones.** Versión `2714363` en la Pi, monitor Philips conectado y sin mirar la pantalla, parlante apagado. Red sin comprobar, como en CP01.
+
+**Cómo se corrió.** Un script hizo los 10 Activar y Desactivar por HTTP real contra el CMS, sobre una alerta de alcance Todas (id 59), con 15 s de alerta y 20 s entre una repetición y la siguiente. La alerta se borró al terminar. La Pi era el único reproductor conectado.
+
+| # | Se pide Activar (PC) | `MQTT alerta publicada` (CMS) | Recibida (Pi) | Pedido → Pi | Imagen, tras recibir | Primer sonido, tras recibir | Se pide Desactivar (PC) | Baja recibida (Pi) | Pedido → Pi |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 14:48:03,923 | 14:48:04,044 | 14:48:03,890 | −0,03 s | 0,07 s | 0,40 s | 14:48:19,098 | 14:48:19,195 | 0,10 s |
+| 2 | 14:48:39,408 | 14:48:39,638 | 14:48:39,680 | 0,27 s | 0,07 s | 1,09 s | 14:48:54,696 | 14:48:54,672 | −0,02 s |
+| 3 | 14:49:14,877 | 14:49:15,086 | 14:49:15,106 | 0,23 s | 0,02 s | 1,05 s | 14:49:30,146 | 14:49:30,256 | 0,11 s |
+| 4 | 14:49:50,493 | 14:49:50,655 | 14:49:50,496 | 0,00 s | 0,18 s | 0,64 s | 14:50:05,708 | 14:50:05,740 | 0,03 s |
+| 5 | 14:50:25,974 | 14:50:26,207 | 14:50:26,051 | 0,08 s | 0,07 s | 1,09 s | 14:50:41,287 | 14:50:41,324 | 0,04 s |
+| 6 | 14:51:01,538 | 14:51:01,715 | 14:51:01,557 | 0,02 s | 0,17 s | 1,20 s | 14:51:16,805 | 14:51:16,966 | 0,16 s |
+| 7 | 14:51:37,085 | 14:51:37,327 | 14:51:37,241 | 0,16 s | 0,15 s | 1,17 s | 14:51:52,407 | 14:51:52,442 | 0,04 s |
+| 8 | 14:52:12,692 | 14:52:12,953 | 14:52:12,795 | 0,10 s | 0,17 s | 0,65 s | 14:52:28,009 | 14:52:28,236 | 0,23 s |
+| 9 | 14:52:48,318 | 14:52:48,504 | 14:52:48,350 | 0,03 s | 0,11 s | 0,59 s | 14:53:03,579 | 14:53:03,630 | 0,05 s |
+| 10 | 14:53:23,875 | 14:53:24,139 | 14:53:23,983 | 0,11 s | 0,12 s | 0,58 s | 14:53:39,197 | 14:53:39,270 | 0,07 s |
+
+**Resultado: ✅ cumple en 10 de 10.** Desde que se pide Activar hasta que la Pi recibe la alerta pasan 0,27 s como máximo, contra un límite de 2 s. Con 10 repeticiones, ese máximo es también el p95. Activar respondió en 158 a 319 ms y Desactivar, en 180 a 345 ms.
+
+**La medida.** La de §3 (de `MQTT alerta publicada` a recibida) no sirve acá: en 8 de 10 repeticiones la Pi recibe *antes* de esa línea, hasta 0,16 s, porque el CMS la escribe después de publicar y los relojes pueden diferir. Por eso se midió desde el pedido, que siempre es anterior a la publicación. Aun así dos valores dan negativos, así que el reloj de la Pi va algo atrasado respecto de la PC. Si ese desfase fuera de 0,2 s, como se estimó en CP01, el máximo sería cerca de 0,5 s y seguiría cumpliendo. Las columnas "tras recibir" se miden sólo con el reloj de la Pi.
+
+**Sonido.** En las 10 activaciones el log dice `Sonido de alerta reproduciendo` y se repite mientras la alerta sigue activa. Después de cada baja no aparece ninguna línea más. Eso muestra el intento, no que se oiga: el parlante estaba apagado. Lo último oído es del 28/10/2026, en 5 activaciones.
+
+Durante las alertas hubo syncs periódicos (`alerta=59`) y no las cortaron. No apareció ningún 429 ni error.
+
+**Queda sin ver ni oír:** la imagen de la alerta en la pantalla y el sonido.
+
+### 05/11/2026 — CP03 sobre la versión final, por log
+
+**Condiciones.** Versión `2714363` en la Pi, monitor Philips conectado y sin mirar la pantalla. Parlante apagado: el sonido no es parte de este caso. Red sin comprobar, como en CP01.
+
+**Cómo se corrió.** Un script hizo las acciones por HTTP real contra el CMS (formulario de la pantalla, botones de la regla y de la alerta), con 32 s entre una y otra. Las reglas y la alerta, dirigida a esta pantalla, se crearon inactivas y se borraron al terminar. Cada playlist de prueba tenía un texto de 8 s con su nombre. Entre vuelta y vuelta se desactivó la regla A, porque el paso 1 arranca sin reglas. La regla A es la 30 y la B, la 31.
+
+| Paso | Esperado | Vuelta 1 | Vuelta 2 | En el log de la Pi |
+|---|---|---|---|---|
+| 1. Sin reglas ni respaldo | Pantalla de espera | ✅ 14:36:40 | ✅ 14:40:58 | `[FALLBACK] Sin programación` |
+| 2. Sólo respaldo | Playlist de respaldo | ✅ 14:37:11 | ✅ 14:41:30 | `programacion=None`, "CP03 respaldo" |
+| 3. Regla A, prioridad 5 | Playlist de A | ✅ 14:37:43 | ✅ 14:42:03 | `programacion=30`, "CP03 regla A" |
+| 4. Regla B, prioridad 10 | Playlist de B | ✅ 14:38:17 | ✅ 14:42:35 | `programacion=31`, "CP03 regla B" |
+| 5. Se desactiva B | Vuelve a A | ✅ 14:38:47 | ✅ 14:43:06 | `programacion=30`, "CP03 regla A" |
+| 6. Se activa la alerta | Alerta | ✅ 14:39:19 | ✅ 14:43:38 | `Alerta de emergencia recibida — id=58`, `ALERTA: CP03 alerta` |
+| 6. Se desactiva | Vuelve a A | ✅ 14:39:51 | ✅ 14:44:10 | `Alerta desactivada — volviendo a programación normal`, "CP03 regla A" |
+
+**Resultado: ✅ cumple en 2 de 2 vueltas, los 6 pasos.** Desde el pedido al CMS hasta el `Sync OK`, los cambios de regla o de respaldo tardaron entre 0,79 y 3,17 s. La alerta llegó en 0,13 y 0,21 s, y la baja en 0,09 y 0,05 s. Estos tiempos no son un criterio de CP03 y dependen de los relojes de las dos máquinas (§2.2).
+
+Durante la alerta hubo un sync periódico (`programacion=30 alerta=58`) y no la cortó. Al terminar, la Pi volvió a su playlist original y no apareció ningún 429 ni error.
+
+**Queda sin ver:** lo que se dibujó en la pantalla.
+
+### 05/11/2026 — CP01 sobre la versión final, por log
+
+**Condiciones.** Versión `2714363` en la Pi, monitor Philips conectado y sin mirar la pantalla. Red: la Pi llega al CMS por lo que indique su `/etc/hosts` (Tailscale según `09` §16; no se comprobó en esta corrida).
+
+**Cómo se corrió.** Los 10 Guardar los hizo un script por HTTP real contra el CMS, con 36 s entre uno y otro. Para que cada cambio se viera enseguida, la pantalla usó una playlist de prueba de dos textos de 8 s, y al terminar volvió a la suya. El título llevaba el número de repetición, así el log muestra que se reproduce la versión nueva.
+
+| # | `MQTT comando publicado` (CMS) | Aviso recibido (Pi) | `Sync OK` (Pi) | Latencia | Título nuevo en el log, tras el aviso |
+|---|---|---|---|---|---|
+| 1 | 13:22:24,800 | 13:22:24,635 | 13:22:26,462 | 1,66 s | "CP01 prueba 1", 1,98 s |
+| 2 | 13:23:01,253 | 13:23:01,096 | 13:23:03,291 | 2,04 s | "CP01 prueba 2", 2,27 s |
+| 3 | 13:23:40,590 | 13:23:40,422 | 13:23:42,249 | 1,66 s | "CP01 prueba 3", 1,91 s |
+| 4 | 13:24:17,042 | 13:24:16,875 | 13:24:18,695 | 1,65 s | "CP01 prueba 4", 1,84 s |
+| 5 | 13:24:53,589 | 13:24:53,426 | 13:24:55,168 | 1,58 s | "CP01 prueba 5", 1,76 s |
+| 6 | 13:25:30,158 | 13:25:29,993 | 13:25:30,870 | 0,71 s | "CP01 prueba 6", 1,01 s |
+| 7 | 13:26:06,662 | 13:26:06,501 | 13:26:08,980 | 2,32 s | "CP01 prueba 7", 2,52 s |
+| 8 | 13:26:43,208 | 13:26:43,151 | 13:26:44,702 | 1,49 s | "CP01 prueba 8", 1,60 s |
+| 9 | 13:27:19,747 | 13:27:19,583 | 13:27:20,506 | 0,76 s | "CP01 prueba 9", 1,09 s |
+| 10 | 13:27:56,266 | 13:27:56,103 | 13:27:58,276 | 2,01 s | "CP01 prueba 10", 2,32 s |
+
+**Resultado: ✅ cumple en 10 de 10.** Latencia promedio 1,59 s, máxima 2,32 s, contra un límite de 60 s. La parte mayor es la demora al azar de 0 a 2 s del aviso, que es a propósito.
+
+**Relojes.** El aviso aparece en la Pi unos 0,16 s *antes* de que el CMS registre la publicación, algo imposible con relojes iguales (en la repetición 8, 0,06 s). O el reloj de la Pi va atrasado, o el CMS registra después de publicar, o ambas cosas. Con esos relojes, la latencia puede estar subestimada en unos 0,2 s. No cambia el veredicto. La última columna se mide sólo con el reloj de la Pi, sin ese error.
+
+**Queda sin ver:** el texto en la pantalla.
 
 ### 28/10/2026 — Acceso remoto de desarrollo (Tailscale y espejo), en casa
 
@@ -546,3 +897,147 @@ En la repetición 3, el primer uso de la caché (+5,8 s) y la resincronización 
 - **Puerto MQTT de la Pi:** 8883 con TLS (`MQTT_TLS=true`), host `spui-broker.unraf.local`. La parte de la Pi de C2 ya está hecha; el 1883 se cerró en el broker el 28/10.
 - **CP09 (API):** no se pudo ejecutar. Los 15 pedidos dieron `000`, sin conexión. La Pi hacía ping al CMS, pero el puerto 80 no respondía ni pidiendo por IP. La causa estaba en el host: ESET manejaba el firewall e ignoraba las reglas de Windows (`docs/README.md` §3, hecho 18). Se desinstaló ESET el 21/10. **Repetir CP09.**
 - **Observación, no cuenta como corrida de CP05:** con el CMS inaccesible, el reproductor siguió funcionando con la caché del 10/10, sin caerse, y reintentó solo. Los reintentos salieron cada 33,0 s fijos: 30 s más ~3 s del chequeo de red. Es el código anterior al jitter: el servicio seguía con el PID del arranque (773) y no se había reiniciado después del deploy, aunque el código nuevo ya estaba en disco y sus tests pasaban (hecho 19). Desde el 21/10, `deploy.ps1` comprueba el reinicio y falla si no ocurrió, y el log de arranque muestra la versión desplegada. Al repetir CP05 hay que ver intervalos variables entre ~23 y ~43 s.
+
+---
+
+## 5. Piloto en la UNRaf (16 al 23/12/2026)
+
+**Qué demuestra** (OE3, reformulado el 15/12/2026): que el sistema opera en un entorno real del campus **sin que la pantalla pierda contenido** durante el período, con los incidentes registrados. No se mide un porcentaje de disponibilidad.
+
+### 5.1. Cómo está armado
+
+| Qué | Cómo |
+|---|---|
+| **Pantalla** | Un TV en la oficina de Mateo, en el campus. Modelo y si tiene HDMI-CEC: se anotan el día de la instalación |
+| **Reproductor** | `spui-pi-01` (Raspberry Pi 4), el del banco, con el endurecimiento aplicado (`09` §18) |
+| **Red** | Wi-Fi institucional `UNRaf`, cargada antes de llevar la Pi (`09` §6.3). Es provisoria, hasta que se defina la conexión de las pantallas |
+| **Servidor** | **La VM de ensayo** (`08` §4.1), igual a la de producción y con HTTPS, en la PC de trabajo de Mateo. La Pi llega por Tailscale. No se usa infraestructura de la UNRaf |
+| **Horario del servidor** | Prendido de lunes a viernes de 8 a 15, mientras la PC está encendida. **Fuera de ese horario la pantalla sigue con su caché:** es el funcionamiento sin conexión (OE2, CP05) en condiciones reales. El panel la ve desconectada y no llegan alertas nuevas; se registra como corte esperado, no como falla |
+| **Horario energético** | Lunes a viernes, encendida de 8:00 a 15:00; sábado y domingo, apagada. La Pi lo aplica aunque el servidor esté apagado, así el TV no queda prendido el fin de semana |
+
+### 5.2. Calendario
+
+| Fecha | Servidor | Qué pasa |
+|---|---|---|
+| Lun 15 (noche, en casa) | — | **Preparación** (§5.3) |
+| Mié 16 | 8–15 | **Instalación** en la oficina (§5.4). Empieza el registro |
+| Jue 17 | **Apagado todo el día** (paro) | La pantalla opera sólo con la caché |
+| Vie 18 | 8–15 | Operación normal. Antes de irse, comprobar que el TV se apague a las 15:00 |
+| Sáb 19 y dom 20 | Apagado | Pantalla apagada por horario |
+| Lun 21 y mar 22 | 8–15 | Operación normal |
+| Mié 23 | 8–15 | **Cierre** (§5.6) |
+
+### 5.3. Preparación (la noche del 15/12, con la Pi en casa)
+
+1. **El código nuevo en la VM** (`11` §1.1, con un `git bundle`). Trae las correcciones de la evaluación heurística: «Guardar y activar» en las alertas, «Todo el día» en Programación, y el resto.
+2. **El código nuevo en la Pi** con `deploy.ps1` (`11` §3). Hace falta **antes** del paso 3: lleva el `endurecer.sh` que corre las actualizaciones separadas de la sesión SSH y avisa si hace falta reiniciar.
+3. **Actualizaciones de la Pi** (`09` §18.3), por la red local y no por Tailscale, con el reinicio si lo pide. Anotarlas en la bitácora de `11`.
+4. **Cargar el Wi-Fi `UNRaf`** (`09` §6.3).
+5. **En el panel de la VM:**
+   - un edificio y una ubicación para la oficina, y mover la pantalla ahí;
+   - el horario energético de §5.1: de lunes a viernes, encendido 08:00 y apagado 15:00. **Sábado y domingo, «Apagada todo el día»** (opción agregada el 15/12/2026; un día sin horario queda siempre encendido). Antes de tenerla se usó 00:00 a 00:01 con brillo 0;
+   - el intervalo de sincronización del reproductor en **5 minutos** (hoy está en 1, de las pruebas);
+   - una playlist con contenido real: un cronograma, un video, una imagen y un QR, como respaldo de la pantalla.
+6. **Si da el tiempo:** la verificación del QR (§3, *Complementaria QR*).
+7. **Anotar en la bitácora de `11`** las versiones que quedaron en la VM y en la Pi.
+
+### 5.4. Instalación (miércoles 16)
+
+**Antes de salir de casa:**
+- La Pi, su fuente y el cable HDMI.
+- La PC donde corre la VM de ensayo (la misma con la que preparaste todo), con la VM y Tailscale. **El panel y la Pi dependen de esa PC prendida.**
+- Para mirar el journal de la Pi hace falta una computadora con Tailscale y **con tu llave SSH cargada en la Pi** (`09` §18). La PC con la que hiciste la preparación sirve.
+- Un teclado USB, por las dudas (paso 3).
+- Los comandos de abajo usan `spui-pi-01`, el nombre de la Pi en Tailscale. Si `ssh` dice que no lo encuentra, usar la IP que empieza con `100.` que muestra la app de Tailscale para esa Pi.
+
+**En la oficina:**
+
+1. **Prender la PC y la VM.** En la PC, abrir el panel en `https://<nombre_vm>.<tailnet>.ts.net/Intranet/public/spui`. Si abre, el servidor está.
+2. **Conectar la Pi:** primero el HDMI al TV (el TV prendido, en esa entrada), **después** la corriente a la Pi. En ese orden la Pi lee del TV las resoluciones que acepta. A los 30 a 60 segundos aparece SPUI en el TV.
+3. **Que la Pi entre a la red.** En el panel, **Reproductores**: `spui-pi-01` tiene que pasar a **Conectado** en uno o dos minutos. Si no pasa:
+   - **Si en el TV se ve el contenido** pero el panel no la ve: la Pi tiene red pero no llega a la VM. Revisar que la PC y la VM estén prendidas y con Tailscale conectado.
+   - **Si el TV muestra la pantalla de espera o nada:** conectar el teclado a la Pi y apretar **Ctrl+Alt+F2**. Aparece una pantalla negra con `login:`. Entrar con `mateo` y tu contraseña, y escribir:
+     ```bash
+     nmcli device status              # wlan0 tiene que decir "connected" y "UNRaf"
+     sudo nmcli connection up UNRaf   # si no está conectada: la conecta (pide tu contraseña)
+     ```
+     Si `connection up` da error de clave, la clave del Wi-Fi se cargó mal: volver a cargarla con `09` §6.3, desde esta misma consola. Para volver a SPUI: **Ctrl+Alt+F1**.
+4. **Contenido en pantalla:** el TV muestra la playlist de respaldo a pantalla completa, sin bordes negros ni cursor del mouse.
+5. **Alerta con sonido:**
+   - En el panel, **Alertas → + Nueva alerta**. Título `Prueba`, un mensaje cualquiera, **¿A qué pantallas llega?: Todas las pantallas**.
+   - **Guardar y activar** → confirmar.
+   - El TV muestra la alerta en uno o dos segundos y suena el tono. Si no suena, revisar el volumen del TV y `09` §8.6.
+   - En la tarjeta de la alerta, **Desactivar** → confirmar. El TV vuelve a la playlist y el sonido se corta.
+   - **Más → Eliminar** la alerta de prueba.
+6. **Cómo se apaga este TV (CP10 con TV):**
+   - **Qué tipo de apagado usa.** En la computadora con Tailscale:
+     ```powershell
+     ssh -t mateo@spui-pi-01 "sudo journalctl -u spui -b --no-pager | grep 'Pantalla: apagado por'"
+     ```
+     La línea dice `apagado por cec` (el TV responde a HDMI-CEC y se va a apagar de verdad) o `apagado por senal` (la Pi corta la señal HDMI). Si dice `senal` y el TV tiene CEC en su menú (Anynet+ en Samsung, Bravia Sync en Sony, SimpLink en LG), activarlo, reiniciar el reproductor (`ssh -t mateo@spui-pi-01 "sudo systemctl restart spui"`) y volver a mirar.
+   - **Un apagado de prueba.** En el panel, **Pantallas →** la del TV **→ Más → Energía →** en la fila de hoy, el **lápiz** (Editar; en esa ventana los botones son sólo íconos y el nombre aparece al pasar el mouse). «Encendida en un horario»: encendido 08:00, **apagado: la hora actual más 5 minutos**, brillo **30 %**. Guardar.
+   - **Mirar el TV.** Desde que se guarda, la imagen se ve más oscura: un TV no deja bajar su brillo real, así que la Pi oscurece la imagen. A la hora de apagado:
+     - con `cec`, el TV se apaga como con el control;
+     - con `senal`, el TV muestra «sin señal» o se va solo a reposo: anotar si se fue a reposo y a los cuántos minutos.
+   - **Volver al horario del piloto.** Energía → el lápiz de hoy → apagado **15:00**, brillo **100 %**. Guardar. El TV se vuelve a encender solo en unos segundos. Con `senal`, si el TV se fue a reposo, puede hacer falta prenderlo con el control: anotarlo.
+   - Anotar en la tabla de §3, CP10: tipo de apagado, si se apagó a la hora, si volvió solo y cómo se vio el brillo.
+7. **Para el Anexo C**, anotar:
+   - ubicación (edificio y oficina);
+   - conexión: Wi-Fi `UNRaf`;
+   - marca y modelo del TV (están atrás, en la etiqueta);
+   - fecha y hora en que quedó funcionando;
+   - una **foto** del TV mostrando contenido.
+8. **Bitácora:** una línea en `11` §10 con la instalación.
+
+### 5.5. Registro diario
+
+Un renglón por día en la tabla de abajo, también los días sin servidor. Lleva unos 5 minutos.
+
+**1. Lo que se vio** (si estuviste en la oficina): ¿el TV mostraba contenido? ¿Se apagó a las 15:00?
+
+**2. El journal de la Pi.** Desde la computadora con Tailscale, cambiando las fechas (el journal guarda varios días, `09` §6.1):
+```powershell
+ssh -t mateo@spui-pi-01 "sudo journalctl -u spui --since '2026-12-16 00:00' --until '2026-12-17 00:00' --no-pager | grep -E 'Sync OK|Usando caché|Sync falló|ENCENDER|APAGAR|Fuera de horario|ERROR|SPUI Client iniciado|certificate'"
+```
+Qué buscar:
+
+| Línea | Qué significa |
+|---|---|
+| `Sync OK` | Habló con la VM. La primera y la última del día dicen entre qué horas hubo servidor |
+| `Sync falló` o `Usando caché` | No llegó a la VM y siguió con lo guardado. Esperable con la PC apagada; **es incidente** si pasa con la PC prendida |
+| `ENCENDER` / `APAGAR` | El horario energético. Tiene que haber un `ENCENDER` cerca de las 08:00 y un `APAGAR` a las 15:00 los días hábiles |
+| `SPUI Client iniciado` | El reproductor arrancó. Fuera de un reinicio que hayas pedido, **es incidente**: se reinició solo |
+| `ERROR` o `certificate` | **Incidente:** copiar la línea a Observaciones |
+
+**3. El panel de la VM** (si estuvo prendido): en **Reproductores**, `spui-pi-01` Conectado; en **Más → Telemetría**, que la temperatura no haya pasado la línea roja de 80 °C.
+
+**Cuenta como incidente:**
+- el TV sin contenido, o en negro estando encendido, en horario de uso;
+- un `SPUI Client iniciado` que no pediste;
+- la Pi sin llegar a la VM estando la PC prendida;
+- el TV que no se apagó o no se encendió a la hora;
+- cualquier `ERROR`.
+
+**El servidor apagado fuera de horario no es un incidente:** se anota en su columna.
+
+| Fecha | Servidor disponible | Pantalla con contenido en horario | Encendido y apagado a la hora | Incidentes | Observaciones |
+|---|---|---|---|---|---|
+| 16/12 | | | | | |
+| 17/12 | No (paro) | | | | |
+| 18/12 | | | | | |
+| 19–20/12 | No (fin de semana) | Apagada por horario | | | |
+| 21/12 | | | | | |
+| 22/12 | | | | | |
+| 23/12 | | | | | |
+
+### 5.6. Cierre (miércoles 23)
+
+Con la tabla de §5.5 completa, escribir acá:
+- **Período:** desde que quedó funcionando (§5.4, paso 7) hasta el cierre.
+- **Horas con servidor:** sumando, día por día, desde el primer hasta el último `Sync OK` de los días con la PC prendida.
+- **Resultado de OE3:** ¿hubo algún momento, en horario de uso, en que el TV quedó sin contenido? Si pasó, cuándo y por qué.
+- **Incidentes:** cada uno con su causa y lo que se hizo.
+- **Funcionamiento sin conexión:** cuántas horas operó sin servidor (el paro, las tardes después de las 15, el fin de semana) y si al volver la PC se resincronizó sola: el primer `Sync OK` después de un `Sync falló`.
+- **CP10 con TV:** lo anotado en §5.4, paso 6.
+
+Después, retirar la Pi (desenchufar la corriente; no hace falta apagarla antes) y avisar: los datos pasan a `archivo/ESTADO_DESARROLLO.md` y `archivo/DATOS_PARA_INFORME.md` para la v11, y el Anexo C sale de §5.4, paso 7.
