@@ -166,17 +166,26 @@ Por defecto, `journalctl` en esta instalación **solo guarda en RAM**: un corte 
 desaparece con el equipo (ver §14.2 — así se perdió el log de un incidente real). Activarlo
 ahora es gratis y no tiene contras:
 
+**Crear la carpeta no alcanza:** Raspberry Pi OS (Bookworm) trae una configuración propia con
+`Storage=volatile`, que fuerza el journal en memoria aunque exista `/var/log/journal`. Pasó el
+16/12/2026 con la Pi del piloto: la carpeta estaba creada y el journal seguía sin guardarse. Hay
+que pisar esa configuración con un archivo propio, que se lee después:
+
 ```bash
-sudo mkdir -p /var/log/journal
+sudo mkdir -p /var/log/journal /etc/systemd/journald.conf.d
+echo -e "[Journal]\nStorage=persistent" | sudo tee /etc/systemd/journald.conf.d/90-spui-persistente.conf
 sudo systemctl restart systemd-journald
+sudo journalctl --flush          # pasa a disco lo que ya estaba en memoria
 ```
 
 Verificar que quedó activo:
 ```bash
-journalctl --list-boots
+ls /var/log/journal              # una carpeta con un nombre largo (letras y números)
+systemd-analyze cat-config systemd/journald.conf | grep -i storage
+                                 # Storage=volatile arriba y Storage=persistent abajo: gana la de abajo
+journalctl --list-boots          # después de un par de reinicios, más de un BOOT ID
 ```
-Después de un par de reinicios tiene que listar más de un `BOOT ID` — si siempre aparece uno
-solo, no está persistiendo.
+Si `ls` sale vacío o `--list-boots` muestra siempre un solo arranque, no está persistiendo.
 
 ### 6.2. Sobre la IP de la Pi
 
