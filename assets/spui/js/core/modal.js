@@ -309,43 +309,107 @@
             return '<strong>' + marcadas.length + ' pantallas</strong>: ' + marcadas.slice(0, 3).join(', ') + ' y ' + (marcadas.length - 3) + ' más';
         }
 
+        var DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+
         /**
-         * Un botón de envío con data-spui-confirmar pide confirmación antes de
-         * mandar el form, en un modal propio con el fondo desenfocado, encima del
-         * formulario (15/12/2026; antes era una franja en el pie). Llega acá sólo
-         * con el form válido: validacion-vivo.js frena el envío antes, en fase de
-         * captura, así que los errores aparecen bajo cada campo y no después de
-         * confirmar. Al aceptar se vuelve a enviar con ese mismo botón.
+         * "viernes 20/12 a las 18:00" (un datetime-local) o "viernes 20/12
+         * inclusive" (un date: rige todo ese día). Con el año sólo si no es
+         * este. null si el valor no es una fecha.
+         */
+        function fechaLegible(valor) {
+            var m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(valor || '');
+            if (!m) return null;
+            var d = new Date(+m[1], +m[2] - 1, +m[3], m[4] ? +m[4] : 0, m[5] ? +m[5] : 0);
+            if (isNaN(d.getTime())) return null;
+            var texto = DIAS[d.getDay()] + ' ' + m[3] + '/' + m[2] +
+                (d.getFullYear() !== new Date().getFullYear() ? '/' + m[1] : '');
+            var conHora = m[4] ? texto + ' a las ' + m[4] + ':' + m[5] : texto;
+            return {
+                texto: m[4] ? conHora : texto + ' inclusive',
+                // Sin "inclusive": para decir que ya pasó.
+                corto: conHora,
+                // Un date vale hasta el final de ese día.
+                pasada: m[4] ? d <= new Date() : new Date(+m[1], +m[2] - 1, +m[3] + 1) <= new Date()
+            };
+        }
+
+        /** **así** pasa a <strong>así</strong>, en un texto ya escapado. */
+        function conNegritas(html) {
+            return html.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+        }
+
+        /**
+         * Lo que hay que confirmar antes de enviar el form con este botón, en
+         * HTML, o null si se envía directo (diciembre 2026):
+         *
+         *   - el data-spui-confirmar del botón, si lo tiene (siempre);
+         *   - por cada campo de fecha con data-spui-avisar-vence="…{fecha}…"
+         *     que tenga valor y esté a la vista, qué va a pasar al llegar esa
+         *     fecha. Si la fecha ya pasó, data-spui-avisar-pasada (si no lo
+         *     tiene, no dice nada: el servidor la rechaza).
+         *
+         * Todo en un solo modal: "Guardar y activar" de una alerta con
+         * vencimiento no pide dos confirmaciones seguidas.
+         */
+        function textoConfirmacion(form, boton) {
+            if (!boton) return null;
+            var esc = window.spui.escHtml;
+            var partes = [];
+            if (boton.dataset.spuiConfirmar) {
+                partes.push(conNegritas(esc(boton.dataset.spuiConfirmar)).replace('{destino}', resumenDestino(form)));
+            }
+            form.querySelectorAll('[data-spui-avisar-vence]').forEach(function (campo) {
+                if (!campo.value || campo.disabled || campo.closest('[hidden]')) return;
+                var fecha = fechaLegible(campo.value);
+                if (!fecha) return;
+                var plantilla = fecha.pasada ? campo.dataset.spuiAvisarPasada : campo.dataset.spuiAvisarVence;
+                if (!plantilla) return;
+                partes.push(conNegritas(esc(plantilla)).replace('{fecha}', '<strong>' + esc(fecha.pasada ? fecha.corto : fecha.texto) + '</strong>'));
+            });
+            return partes.length ? partes.join(' ') : null;
+        }
+
+        /**
+         * Pide confirmación antes de mandar el form, en un modal propio con el
+         * fondo desenfocado, encima del formulario (15/12/2026; antes era una
+         * franja en el pie). Llega acá sólo con el form válido:
+         * validacion-vivo.js frena el envío antes, en fase de captura, así que
+         * los errores aparecen bajo cada campo y no después de confirmar. Al
+         * aceptar se vuelve a enviar con ese mismo botón.
          *
          *   data-spui-confirmar="…{destino}…"   el texto; {destino} = resumenDestino()
          *   data-spui-confirm-titulo="…"        el título
-         *   data-spui-confirm-label="…"         el botón que confirma
-         *   data-spui-variant="activar"         su color (spui-btn-<variante>)
+         *   data-spui-confirm-label="…"         el botón que confirma (si no, el texto del botón)
+         *   data-spui-variant="activar"         su color (spui-btn-<variante>; si no, el del botón)
          *
-         * Hoy lo usa "Guardar y activar" del alta de una alerta.
+         * textoHtml: el que armó textoConfirmacion(). Lo usan "Guardar y
+         * activar" del alta de una alerta y todo Guardar de un form con una
+         * fecha de vencimiento cargada (diciembre 2026).
          */
-        function pedirConfirmacion(form, boton) {
+        function pedirConfirmacion(form, boton, textoHtml) {
             var esc = window.spui.escHtml;
             var anterior = document.querySelector('.spui-confirmar-overlay');
             if (anterior) anterior.remove();
 
-            var texto = esc(boton.dataset.spuiConfirmar || '¿Confirmás?')
+            var texto = textoHtml || esc(boton.dataset.spuiConfirmar || '¿Confirmás?')
                 .replace('{destino}', resumenDestino(form));
             var icono = boton.querySelector('img');
-            var btnCls = boton.dataset.spuiVariant ? 'spui-btn-' + boton.dataset.spuiVariant : 'spui-btn-crear';
+            // Sin variante, el color del propio botón (el Guardar de un alta o de una edición).
+            var clasePropia = Array.prototype.filter.call(boton.classList, function (c) { return /^spui-btn-/.test(c) && c !== 'spui-btn-submitting'; })[0];
+            var btnCls = boton.dataset.spuiVariant ? 'spui-btn-' + boton.dataset.spuiVariant : (clasePropia || 'spui-btn-crear');
 
             var capa = document.createElement('div');
             capa.className = 'spui-confirmar-overlay';
             capa.innerHTML =
                 '<div class="spui-confirmar-caja" role="alertdialog" aria-modal="true" aria-labelledby="spuiConfirmarTitulo" aria-describedby="spuiConfirmarTexto">' +
                 (icono ? '<span class="spui-confirmar-icono spui-confirmar-icono-' + esc(boton.dataset.spuiVariant || 'crear') + '"><img src="' + esc(icono.getAttribute('src')) + '" alt=""></span>' : '') +
-                '<h4 class="spui-confirmar-titulo" id="spuiConfirmarTitulo">' + esc(boton.dataset.spuiConfirmTitulo || 'Confirmar') + '</h4>' +
+                '<h4 class="spui-confirmar-titulo" id="spuiConfirmarTitulo">' + esc(boton.dataset.spuiConfirmTitulo || (boton.dataset.spuiConfirmar ? 'Confirmar' : 'Antes de guardar')) + '</h4>' +
                 '<p class="spui-confirmar-texto" id="spuiConfirmarTexto">' + texto + '</p>' +
                 '<div class="spui-confirmar-botones">' +
                 '<button type="button" class="unraf-btn spui-btn-back" data-confirm-no>Cancelar</button>' +
                 '<button type="button" class="unraf-btn ' + btnCls + '" data-confirm-si>' +
                 (icono ? '<img src="' + esc(icono.getAttribute('src')) + '" class="spui-action-icon" alt=""> ' : '') +
-                esc(boton.dataset.spuiConfirmLabel || 'Confirmar') + '</button>' +
+                esc(boton.dataset.spuiConfirmLabel || boton.textContent.trim() || 'Confirmar') + '</button>' +
                 '</div></div>';
             document.body.appendChild(capa);
             requestAnimationFrame(function () { capa.classList.add('is-open'); });
@@ -396,8 +460,9 @@
                 e.preventDefault();
                 // El botón con el que se envió (con Enter, el primero del form).
                 var btn = e.submitter || form.querySelector('[type=submit]');
-                if (btn && btn.dataset.spuiConfirmar && !form._spuiConfirmado) {
-                    pedirConfirmacion(form, btn);
+                var aConfirmar = form._spuiConfirmado ? null : textoConfirmacion(form, btn);
+                if (aConfirmar) {
+                    pedirConfirmacion(form, btn, aConfirmar);
                     return;
                 }
                 form._spuiConfirmado = false;

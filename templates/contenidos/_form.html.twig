@@ -100,9 +100,11 @@
             </div>
             <div class="spui-fecha-field">
                 <label class="unraf-form-label" for="qrExpiraEn">Vence el (opcional)</label>
-                <input type="datetime-local" name="qr_expira_en" id="qrExpiraEn" class="unraf-form-control{{ err.qr_expira_en is defined ? ' is-invalid' }}" value="{{ qr_expira_en|default('') }}">
+                <input type="datetime-local" name="qr_expira_en" id="qrExpiraEn" class="unraf-form-control{{ err.qr_expira_en is defined ? ' is-invalid' }}" value="{{ qr_expira_en|default('') }}"
+                       {# Al guardar con fecha, se avisa qué va a pasar (modal.js). #}
+                       data-spui-avisar-vence="Se va a mostrar hasta el {fecha}. Después pasa a **Vencido**: deja de mostrarse en las pantallas y quien lo escanee ve que venció.">
                 {% if err.qr_expira_en is defined %}<p class="spui-campo-error">{{ err.qr_expira_en }}</p>{% endif %}
-                <small class="spui-form-ayuda">Después de esa fecha el código deja de redirigir.</small>
+                <small class="spui-form-ayuda">Después de esa fecha deja de mostrarse en las pantallas y el código deja de redirigir.</small>
             </div>
         </div>
     </div>

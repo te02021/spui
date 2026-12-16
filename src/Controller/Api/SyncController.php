@@ -118,19 +118,21 @@ class SyncController extends AbstractController
         foreach ($reproductor->getPantallas() as $pantalla) {
             $vigentes     = $this->progRepo->findVigentesParaPantalla($pantalla);
             $progActiva   = $this->resolverProgramacionActiva($vigentes, $ahora);
-            $cambio       = $this->horario->proximoCambio($vigentes, $ahora);
-            $proximoCambio = $proximoCambio === null || $cambio < $proximoCambio ? $cambio : $proximoCambio;
-            $playlistData = null;
 
-            if ($progActiva !== null) {
-                $playlistData = $this->serializePlaylist($progActiva->getPlaylist(), $request, $ahora);
-            }
             // Si la playlist de la regla no tiene nada que mostrar (todos sus
-            // contenidos archivados), la pantalla cae a su playlist de
-            // respaldo, como si no hubiera regla, y no a la pantalla de espera.
-            if (($playlistData === null || $playlistData['items'] === []) && $pantalla->getPlaylistFallback() !== null) {
-                $playlistData = $this->serializePlaylist($pantalla->getPlaylistFallback(), $request, $ahora);
+            // contenidos archivados o vencidos), la pantalla cae a su playlist
+            // de respaldo, como si no hubiera regla, y no a la pantalla de espera.
+            $playlist = $progActiva?->getPlaylist();
+            if (($playlist === null || $playlist->getItemsVigentes($ahora) === []) && $pantalla->getPlaylistFallback() !== null) {
+                $playlist = $pantalla->getPlaylistFallback();
             }
+            $playlistData = $playlist !== null ? $this->serializePlaylist($playlist, $request, $ahora) : null;
+
+            // El próximo cambio también es el vencimiento de un ítem de lo que
+            // se va a mostrar (un QR con "Vence el"): la Pi vuelve a preguntar
+            // a esa hora y el ítem deja de viajar (diciembre 2026).
+            $cambio        = $this->horario->proximoCambio($vigentes, $ahora, $playlist?->getItemsVigentes($ahora) ?? []);
+            $proximoCambio = $proximoCambio === null || $cambio < $proximoCambio ? $cambio : $proximoCambio;
 
             $pantallasData[] = [
                 'id'                  => $pantalla->getId(),
@@ -320,10 +322,10 @@ class SyncController extends AbstractController
         return [
             'id'     => $playlist->getId(),
             'nombre' => $playlist->getNombre(),
-            // Sin los archivados: archivar saca el contenido de las pantallas.
+            // Sin los archivados ni los vencidos: los dos salen de las pantallas.
             'items'  => array_map(
                 fn(PlaylistItem $item) => $this->serializeItem($item, $request, $ahora),
-                $playlist->getItemsVigentes(),
+                $playlist->getItemsVigentes($ahora),
             ),
         ];
     }
@@ -356,7 +358,11 @@ class SyncController extends AbstractController
 
         return [
             'orden'                 => $item->getOrden(),
-            'duracion_efectiva_seg' => $item->getDuracionEfectiva(),
+            'duracion_efectiva_seg' => $item->getDuracionEfectiva($ahora),
+            // Hasta cuándo se muestra (un QR que vence, un cronograma con
+            // "Hasta"), o null. La Pi lo saltea pasada esa hora aunque esté
+            // sin red y no pueda volver a preguntar (diciembre 2026).
+            'visible_hasta'         => $c->visibleHasta()?->format('c'),
             'contenido'             => [
                 'id'               => $c->getId(),
                 'titulo'           => $c->getTitulo(),

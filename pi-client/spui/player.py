@@ -388,12 +388,14 @@ class Player:
         # Único contenido permanente que ya está en pantalla: no tocar nada.
         # Salvo que haya cambiado lo que dice por la hora (la fecha de la
         # cabecera, el tema automático a las 19): ahí se vuelve a dibujar.
+        # Salvo también que haya vencido: ahí se saltea y queda la de espera.
         if (
             len(items) == 1
             and self._resolver_duracion(items[0], 1) is None
             and firma == self._firma_actual
             and not self._mostrando_fallback
             and self._momento_tv(items[0].get('contenido') or {}) == self._momento_actual
+            and not self._vencido(items[0])
         ):
             return False
 
@@ -407,6 +409,8 @@ class Player:
 
             duracion = self._resolver_duracion(item, len(items))
             contenido = item.get('contenido') or {}
+            if self._vencido(item):
+                continue
             if self._guardia is not None and self._guardia.salteado(contenido):
                 continue
             if contenido.get('tipo') == 'video':
@@ -425,10 +429,47 @@ class Player:
                 return not self._simulacion and contenido.get('tipo') == 'cronograma'
 
         if mostrados == 0:
-            # Todos salteados por la guardia: que no quede la pantalla vacía.
+            # Todos salteados (por la guardia o vencidos): que no quede la
+            # pantalla vacía.
             self.mostrar_fallback()
             return False
         return True
+
+    def _vencido(self, item: dict) -> bool:
+        """
+        Si ya pasó el visible_hasta del ítem (un QR que venció, un cronograma
+        pasado su "Hasta"; diciembre 2026). Con red, el CMS ya no lo manda: la
+        Pi vuelve a sincronizar a esa hora (proximo_cambio_seg). Esto cubre la
+        Pi sin red, que sigue con la playlist de la caché.
+
+        Con la hora todavía sin confirmar (spui/reloj.py) no se saltea nada:
+        mostrar un rato de más es mejor que sacar contenido por un reloj mal
+        puesto. Un valor ilegible tampoco saca nada.
+        """
+        hasta = item.get('visible_hasta')
+        if not hasta:
+            return False
+        try:
+            limite = datetime.fromisoformat(str(hasta))
+        except ValueError:
+            return False
+        reloj = getattr(self, '_reloj', None)
+        if reloj is not None and not reloj.confiable():
+            return False
+        if limite.tzinfo is not None:
+            ahora_ts = reloj.marca() if reloj is not None else time.time()
+            vencido = ahora_ts >= limite.timestamp()
+        else:
+            vencido = self._ahora() >= limite
+        if vencido:
+            # Una vez por contenido, no en cada vuelta.
+            avisados = self.__dict__.setdefault('_vencidos_avisados', set())
+            clave = ((item.get('contenido') or {}).get('id'), str(hasta))
+            if clave not in avisados:
+                avisados.add(clave)
+                logger.info('«%s» venció (%s): ya no se muestra.',
+                            (item.get('contenido') or {}).get('titulo') or 'Contenido', hasta)
+        return vencido
 
     @staticmethod
     def _firma_playlist(items: list[dict]) -> str:
@@ -442,10 +483,13 @@ class Player:
         partes = []
         for item in items:
             c = item.get('contenido') or {}
-            partes.append('{}:{}:{}:{}'.format(
+            partes.append('{}:{}:{}:{}:{}'.format(
                 c.get('id'),
                 c.get('hash_archivo') or c.get('contenido_texto') or '',
                 item.get('duracion_efectiva_seg'),
+                # Si le corren el vencimiento, la playlist que gira tiene que
+                # tomar el nuevo: si no, seguiría salteándolo con el viejo.
+                item.get('visible_hasta') or '',
                 # Plantilla, tema, título y las actividades del cronograma.
                 _tv.firma(c) if _tv is not None else '',
             ))

@@ -50,7 +50,11 @@
                 tipo:        el.dataset.tipo,
                 duracionSeg: el.dataset.duracionSeg,
                 esVideo:     el.dataset.esVideo,
-                archivado:   el.dataset.archivado
+                esCronograma: el.dataset.esCronograma,
+                // Por qué no está en pantalla (archivado, vencido, por_empezar;
+                // Contenido::motivoNoSeMuestra) y su etiqueta, o vacíos.
+                noSeMuestra: el.dataset.noSeMuestra || '',
+                etiquetaOculto: el.dataset.etiquetaOculto || ''
             };
         });
         this.rotacion = parseInt(root.dataset.duracionRotacion, 10) || 10;
@@ -128,18 +132,19 @@
 
         // Cuánto va a durar cada fila depende de cuántas se ven: un contenido
         // permanente queda fijo si está solo y dura lo de rotación si no. Un
-        // archivado sigue en la lista (vuelve solo al desarchivarlo) pero no
-        // está en pantalla, así que no cuenta.
+        // archivado, un vencido o uno que todavía no rige sigue en la lista
+        // (vuelve solo) pero no está en pantalla, así que no cuenta.
         if (this.lista) {
             var self = this;
             var filas = this.lista.querySelectorAll('[data-contenido-id]');
-            var total = Array.prototype.filter.call(filas, function (li) { return li.dataset.archivado !== '1'; }).length;
+            var total = Array.prototype.filter.call(filas, function (li) { return !li.dataset.noSeMuestra; }).length;
             filas.forEach(function (li) {
                 var badge = li.querySelector('[data-spui-item-duracion]');
                 if (!badge) return;
-                badge.textContent = li.dataset.archivado === '1'
-                    ? 'No se muestra'
-                    : self.etiquetaDuracion(li.dataset.duracionSeg, li.dataset.esVideo === '1', total);
+                var motivo = li.dataset.noSeMuestra;
+                badge.textContent = motivo
+                    ? (motivo === 'por_empezar' ? 'Todavía no se muestra' : 'No se muestra')
+                    : self.etiquetaDuracion(li.dataset.duracionSeg, li.dataset.esVideo === '1', li.dataset.esCronograma === '1', total);
             });
         }
 
@@ -150,8 +155,11 @@
      * Misma regla que PlaylistItem::getDuracionEfectiva() / etiquetaDuracion()
      * en el servidor, que es la que recibe la Pi. Si cambia una, cambia la otra.
      */
-    ListaItems.prototype.etiquetaDuracion = function (seg, esVideo, total) {
+    ListaItems.prototype.etiquetaDuracion = function (seg, esVideo, esCronograma, total) {
         var unico = total <= 1;
+        // Un cronograma pasa todas sus páginas y recién después sigue: no
+        // dura "10 s" aunque eso sea lo que viaja a la Pi (16/12/2026).
+        if (esCronograma) return unico ? 'En bucle' : 'Según sus páginas';
         var s = seg === '' || seg === undefined ? null : parseInt(seg, 10);
         if (esVideo) {
             if (unico) return 'En bucle';
@@ -192,7 +200,9 @@
         li.dataset.tipo        = d.tipo;
         li.dataset.duracionSeg = d.duracionSeg || '';
         li.dataset.esVideo     = d.esVideo || '0';
-        li.dataset.archivado   = d.archivado || '0';
+        li.dataset.esCronograma = d.esCronograma || '0';
+        li.dataset.noSeMuestra = d.noSeMuestra || '';
+        li.dataset.etiquetaOculto = d.etiquetaOculto || '';
         // Las URLs de los íconos vienen de la raíz (con el hash de AssetMapper
         // ya resuelto por Twig): con la lista vacía no hay fila de dónde copiarlas.
         li.innerHTML =
@@ -202,7 +212,7 @@
             '<span class="spui-badge-borrador" style="min-width:1.8rem;text-align:center" data-spui-item-orden></span>' +
             '<div class="flex-grow-1"><strong>' + esc(d.titulo) + '</strong>' +
                 '<small class="text-muted ms-2">' + esc(d.tipo) + '</small>' +
-                (d.archivado === '1' ? ' <span class="spui-badge-archivado ms-2">Archivado</span>' : '') + '</div>' +
+                (d.etiquetaOculto ? ' <span class="spui-badge-archivado ms-2">' + esc(d.etiquetaOculto) + '</span>' : '') + '</div>' +
             // El texto lo pone sincronizarVista(): depende de cuántos ítems haya.
             '<span class="duracion-badge text-muted small" data-spui-item-duracion></span>' +
             '<button type="button" class="unraf-btn-icon btn-delete" data-spui-item-quitar title="Quitar de la playlist">' +

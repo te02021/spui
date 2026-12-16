@@ -198,6 +198,15 @@ Disponible ──[Archivar]──► Archivado
 - **Desarchivar:** vuelve a estar disponible y **vuelve solo** a mostrarse en las playlists donde estaba, en el mismo lugar.
 - **Eliminar:** solo si no está en ninguna playlist.
 
+**Lo vencido deja de mostrarse solo** (desde el 16/12/2026). Un contenido disponible puede estar igual fuera de las pantallas por su fecha, sin que nadie lo archive:
+
+- **Vencido:** un QR pasado su **Vence el**, o un cronograma pasado su **Hasta**. La tarjeta lleva la etiqueta ámbar **Vencido**, y el modal **Ver** la suma al lado de **Disponible**.
+- **Desde el dd/mm:** un cronograma cuyo **Vigente desde** todavía no llegó. Empieza a mostrarse solo ese día.
+- **Sale de pantalla a la hora exacta,** con unos segundos de diferencia: el CMS le avisa al reproductor cuándo vence lo que está mostrando, y el reproductor lo saltea **aunque esté sin conexión** en ese momento. El resto de la playlist sigue; si no queda nada, la pantalla pasa a su playlist de respaldo, y si no tiene, a la pantalla de espera.
+- **No se borra ni se quita de ninguna playlist:** si se le corre la fecha, vuelve solo a donde estaba.
+
+**Al guardar con una fecha de vencimiento**, antes de guardar se abre una confirmación encima del formulario que dice qué va a pasar ese día, por ejemplo: «Se va a mostrar hasta el **viernes 25/12 a las 18:30**. Después pasa a **Vencido**: deja de mostrarse en las pantallas y quien lo escanee ve que venció.» **Cancelar** vuelve al formulario sin guardar; **Guardar** guarda. Sin fecha, se guarda como siempre, sin preguntar. Lo mismo pasa con el **Hasta** de un cronograma y de una regla de Programación, y con el **Vence el** de una alerta. Con una fecha que ya pasó (un **Hasta** de ayer), la confirmación lo dice: «El martes 01/12 ya pasó: al guardarlo queda **Vencido**…».
+
 Hasta el 29/10/2026 había además **Borrador** y **Publicar/Despublicar**: un contenido recién creado no se podía usar hasta publicarlo. Se sacó para simplificar; los que estaban en borrador pasaron a disponibles.
 
 ### 3.2 Cronogramas
@@ -207,7 +216,7 @@ Un contenido tipo cronograma es una tabla de horarios (materias, aulas, docentes
 **Datos de un cronograma** (al crearlo o editarlo). Cada edificio tiene su cronograma y su playlist: el contenido muestra las clases que tiene cargadas, a mano o desde el Excel, en toda pantalla donde se lo programe.
 
 - **Edificio (opcional):** es el título del cronograma en el TV y el lugar al pie; sin edificio, el título es el del contenido. Con él, el importador de Excel propone qué cronograma reemplaza cada hoja.
-- **Vigencia (opcional):** desde / hasta, por ejemplo el cuatrimestre. Sin vigencia, rige siempre.
+- **Vigencia (opcional):** desde / hasta, por ejemplo el cuatrimestre. Sin vigencia, rige siempre. Fuera de su vigencia **no se muestra** (desde el 16/12/2026; antes quedaba en pantalla con el texto «El cronograma no está vigente hoy»): la pantalla sigue con lo demás de su playlist. Las fechas valen el día entero, así que un **Hasta** del viernes se ve todo el viernes (ver «Lo vencido deja de mostrarse solo», §3.1).
 - **Segundos por página:**
   - Cada página muestra las actividades que entran y pasa a la siguiente deslizándose. Por defecto 10 segundos, de 5 a 60.
   - **No se corta ni se achica nada:** una materia larga ocupa más de un renglón y la fila crece hacia abajo; el docente va debajo del nombre completo. Por eso una página puede tener más o menos actividades que otra.
@@ -298,10 +307,11 @@ como cualquier otro: Contenidos → Nuevo → tipo **QR**.
 - **Si alguien escanea un código eliminado o vencido** —queda impreso en un cartel, o guardado en el
   historial del teléfono— ve una pantalla que se lo explica, distinta según el caso, en vez de un
   error del navegador. Nunca se lo manda a otro destino sin avisar.
+- **Vencimiento:** al llegar **Vence el**, el código deja de redirigir **y deja de mostrarse en las pantallas** (desde el 16/12/2026; antes seguía en la playlist). Al guardar con vencimiento, una confirmación dice hasta cuándo se muestra (ver §3.1). Tiene que ser una fecha y hora posterior a ahora.
 - **Cortar el redirect:** ponerle vencimiento, o eliminar el contenido. Al eliminar un contenido QR
   se elimina también su código.
 
-Si un QR está vencido, quien lo escanee ve un aviso de no disponible y el contador deja de subir.
+Si un QR está vencido, no sale en las pantallas, quien lo escanee ve un aviso de no disponible y el contador deja de subir. Su tarjeta lleva la etiqueta **Vencido**.
 
 > **Si el número no se mueve solo**, el escaneo igual se contó: al cerrar y volver a abrir el modal
 > aparece bien. Lo que falta en ese caso es el aviso instantáneo, que viaja por el broker MQTT —
@@ -326,9 +336,9 @@ Listas ordenadas que se reproducen en loop.
   - abajo, todos los contenidos disponibles (los no archivados), para **agregar**. Un mismo contenido **se puede agregar más de una vez** (por ejemplo, para que un aviso salga más seguido dentro del loop); el catálogo indica "En la lista ×N".
 - **Guardar y Cancelar de la ventana de ítems aparecen sólo cuando cambiaste algo.** **Guardar** confirma la lista y cierra la ventana (al reabrirla, sigue ahí); **Cancelar** vuelve a lo que estaba y cierra.
 - **Lo que se guarda de verdad es la playlist:** los ítems confirmados se persisten recién con el **Guardar** del formulario de la playlist, junto con el nombre y la descripción. Si cancelás la playlist, no queda nada de lo que hiciste en los ítems. Al guardar, las pantallas que usan esa playlist reciben el cambio en segundos.
-- **La duración la define el contenido**, no la playlist: un mismo contenido dura lo mismo en todas las playlists donde esté (y en cada una de sus repeticiones). La ventana de ítems muestra al lado de cada uno **cuánto va a durar de verdad** en esa playlist ("10 s", "23 s", "En bucle", "Permanente"), y se actualiza al agregar o quitar ítems.
-- **Un contenido archivado sigue en la lista**, marcado "Archivado" y con la duración "No se muestra": no sale en pantalla, no cuenta para las duraciones de los demás y vuelve solo a su lugar al desarchivarlo. Si se lo quita de la lista, ya no vuelve.
-- **Si todos los contenidos de una playlist están archivados**, no hay nada que mostrar: una pantalla que la tenía por programación pasa a su playlist de respaldo, y si no tiene, a la pantalla de espera.
+- **La duración la define el contenido**, no la playlist: un mismo contenido dura lo mismo en todas las playlists donde esté (y en cada una de sus repeticiones). La ventana de ítems muestra al lado de cada uno **cuánto va a durar de verdad** en esa playlist ("10 s", "23 s", "En bucle", "Permanente"), y se actualiza al agregar o quitar ítems. **Un cronograma dice «Según sus páginas»** si comparte la playlist: pasa todas sus páginas, cada una con sus segundos, y recién después sigue (corregido el 16/12/2026: decía «10 s»). Si es el único ítem, «En bucle».
+- **Un contenido archivado o vencido sigue en la lista**, marcado "Archivado" o "Vencido" y con la duración "No se muestra" (un cronograma que todavía no empieza: "Desde el dd/mm" y "Todavía no se muestra"): no sale en pantalla, no cuenta para las duraciones de los demás y vuelve solo a su lugar al desarchivarlo o al correrle la fecha. Si se lo quita de la lista, ya no vuelve. El catálogo de abajo también marca los vencidos. En el chip de ítems del listado de Playlists se lee igual: «QR · Vencido · No se muestra».
+- **Si todos los contenidos de una playlist están archivados o vencidos**, no hay nada que mostrar: una pantalla que la tenía por programación pasa a su playlist de respaldo, y si no tiene, a la pantalla de espera.
 - **No hay Activar/Desactivar** (se sacó el 29/10/2026: no frenaba la reproducción). Una playlist se muestra si está asignada a una pantalla como respaldo o a una regla de Programación vigente; para dejar de mostrarla, se la saca de ahí.
 - Desde **Ver**, el botón **Ver ítems** muestra la lista en modo sólo lectura. El texto sigue a la acción: **Editar ítems** donde se edita y **Ver ítems** donde sólo se mira.
 - **Eliminar** borra la playlist con sus ítems; los contenidos se conservan (desde el 03/11/2026 no hace falta quitar los ítems antes). No se puede eliminar mientras la use una regla de Programación o sea la playlist de respaldo de una pantalla: el aviso dice cuáles, y primero hay que cambiar eso.
@@ -351,7 +361,7 @@ Al crear una regla:
   - *Una ubicación:* todas las de ese sector
   - *Una pantalla:* solo esa
 - **Horario:** **Todo el día** o **Un horario** (desde el 15/12/2026). Con **Todo el día** las horas no se piden y la regla vale las 24 horas de cada día marcado; el listado y el detalle lo muestran así. Con **Un horario**, hora de inicio y fin.
-- **Fechas:** desde (obligatoria; en una regla nueva viene con la fecha de hoy) y hasta (opcional; vacío = sin vencimiento).
+- **Fechas:** desde (obligatoria; en una regla nueva viene con la fecha de hoy) y hasta (opcional; vacío = sin vencimiento). Con **Hasta** cargado, al guardar se confirma: «Rige hasta el **domingo 20/12 inclusive**. Después pasa a **Vencida** y deja de aplicarse.» (desde el 16/12/2026, ver §3.1).
 - **Días:** los siete, con checkboxes. Hay que marcar **al menos uno**: si se desmarcan todos, el formulario lo avisa debajo y no guarda (antes se guardaba en silencio como "todos los días"). Para todos los días, marcar los siete.
 - **Prioridad:** un número. Si dos reglas aplican al mismo tiempo en la misma pantalla, **gana la de mayor prioridad**, sea cual sea su alcance: una regla de todas las pantallas con prioridad 10 le gana a una de esa pantalla con prioridad 5. Con la misma prioridad gana la más específica (pantalla, después ubicación, después edificio, después todas) y, entre iguales, la más nueva.
 
@@ -411,6 +421,7 @@ El listado muestra arriba cuántas hay activas, listas para activar y expiradas,
 - **Al crear, tres botones** (desde el 15/12/2026):
   - **Guardar y activar** (violeta, con el rayo): primero revisa el formulario, y si falta algo lo dice debajo de cada campo sin preguntar nada. Con todo completo, abre una confirmación encima del formulario, con el fondo desenfocado, que nombra a qué pantallas va a llegar. Al confirmar, la deja en las pantallas en el momento. El aviso dice a cuántas llega; si alguna tiene el reproductor desconectado o el vencimiento ya pasó, la alerta queda guardada pero inactiva, y el aviso (amarillo) dice por qué.
   - **Solo guardar** (lo que hace Enter): la deja lista para activar desde el listado. El aviso aclara que todavía no se muestra en ninguna pantalla.
+  - **Con vencimiento** (desde el 16/12/2026), los dos botones confirman antes: «Se desactiva sola el **miércoles 16/12 a las 23:45**.» Con **Guardar y activar**, ese texto va en la misma confirmación que nombra las pantallas: nunca se piden dos confirmaciones seguidas.
   - **Cancelar**.
   
   Al editar, como en el resto del panel: **Guardar** y **Cancelar**.

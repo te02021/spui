@@ -51,10 +51,19 @@
        programación → pantalla → reproductor es cara de recorrer. #}
     {% set motivo = spui_alcance.motivoParaEntidad(c, ids_offline|default({})) %}
     {% set disponible = c.estado.value == 'disponible' %}
-    <article class="unraf-card spui-item {{ disponible ? 'is-ok' : 'is-apagado' }}">
+    {# Disponible pero fuera de las pantallas: un QR vencido, un cronograma pasado
+       su "Hasta" o antes de su "Vigente desde" (Contenido::motivoNoSeMuestra). #}
+    {% set motivoOculto = disponible ? c.motivoNoSeMuestra : null %}
+    {% set vencido = motivoOculto == 'vencido' %}
+    <article class="unraf-card spui-item {{ vencido ? 'is-aviso' : (disponible and not motivoOculto ? 'is-ok' : 'is-apagado') }}">
         <div class="spui-item-cuerpo">
             <div class="spui-item-cab">
-                <span class="spui-etiqueta {{ disponible ? 'is-ok' : '' }}">{{ c.estado.etiqueta }}</span>
+                {% if motivoOculto %}
+                    <span class="spui-etiqueta {{ vencido ? 'is-aviso' : '' }}"
+                          title="{{ vencido ? 'Venció: ya no se muestra en las pantallas' : 'Todavía no rige: se muestra desde esa fecha' }}">{{ c.etiquetaNoSeMuestra }}</span>
+                {% else %}
+                    <span class="spui-etiqueta {{ disponible ? 'is-ok' : '' }}">{{ c.estado.etiqueta }}</span>
+                {% endif %}
                 <h2 class="spui-item-titulo">{{ c.titulo }}</h2>
             </div>
             {% if c.contenidoTexto %}<p class="spui-item-detalle" title="{{ c.contenidoTexto }}">{{ c.contenidoTexto }}</p>{% endif %}

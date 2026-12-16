@@ -122,6 +122,8 @@ Verificados contra código. Si algo "deja de andar", empezar por acá.
 
 24. **La Pi no conoce los horarios de Programación; el CMS le avisa cuándo cambian** (desde el 15/12/2026). Qué regla vale lo decide el CMS en cada sync (`HorarioProgramacionService`), y el sync manda `proximo_cambio_seg`: cuánto falta para que empiece o termine la próxima regla de esa pantalla, o para la medianoche. La Pi vuelve a sincronizar en ese momento aunque falte para su intervalo. Un cliente anterior a esa fecha ignora el dato y cambia recién en su sync periódico (hasta 5 minutos tarde). El **horario energético**, en cambio, la Pi lo tiene de la semana entera y lo aplica sola. En el CMS, la etiqueta de cada regla dice **En horario** o **Fuera de horario**, no sólo si está activa.
 
+25. **Lo vencido se saltea solo** (desde el 16/12/2026): un QR pasado su vencimiento o un cronograma fuera de su vigencia no viaja en el sync, aunque siga en la playlist y el contenido esté **Disponible** (en el panel, etiqueta **Vencido** o **Desde el dd/mm**). Si "un contenido no aparece en la pantalla", mirar eso antes de buscar un bug. La Pi también lo saltea sin red, por el `visible_hasta` de cada ítem, pero sólo con la hora confirmada (`spui/reloj.py`); un cliente anterior a esa fecha lo sigue mostrando mientras esté sin red. Un QR que vence adelanta el próximo sync (`proximo_cambio_seg`). Ver `06` §3.
+
 ---
 
 ## 4. Convención de placeholders — no escribir IPs concretas

@@ -77,7 +77,13 @@ Cadena: `Edificio → Ubicacion → Pantalla → Reproductor`.
 | **Playlist** | Una lista ordenada de contenidos |
 | **PlaylistItem** | Una aparición de un contenido dentro de una playlist, con su orden. Un mismo contenido puede tener varias en la misma playlist (más frecuencia en el loop). La duración no es del ítem: la define el contenido, igual en todas las playlists. Lo que sí depende de la playlist es qué pasa con un contenido sin duración, y lo resuelve `PlaylistItem::getDuracionEfectiva()` (ver §5) |
 
-Un contenido tiene dos estados: **disponible** (como queda al crearlo) y **archivado**. Archivar lo saca de todas las pantallas en el acto: el sync sólo manda los ítems de contenidos disponibles (`Playlist::getItemsVigentes()`), pero el ítem no se borra, así que al desarchivarlo vuelve a su lugar. Los archivados no cuentan para la regla de duración (§5). Si la playlist de una regla queda sin nada que mostrar, la pantalla pasa a su playlist de respaldo. Hasta el 29/10/2026 había también borrador y publicado, y las playlists tenían Activa/Inactiva (que el sync nunca miraba); se sacaron con la migración `Version20261029120000`.
+Un contenido tiene dos estados: **disponible** (como queda al crearlo) y **archivado**. Archivar lo saca de todas las pantallas en el acto: el sync sólo manda los ítems de contenidos disponibles (`Playlist::getItemsVigentes()`), pero el ítem no se borra, así que al desarchivarlo vuelve a su lugar. Los archivados no cuentan para la regla de duración (§5). Si la playlist de una regla queda sin nada que mostrar, la pantalla pasa a su playlist de respaldo.
+
+**Lo vencido también sale de las pantallas solo** (16/12/2026), sin cambiar de estado. Un único criterio, `Contenido::motivoNoSeMuestra()`, decide si un contenido se ve en un momento dado: no si está archivado, si es un QR cuyo código ya no está vigente (`CodigoQr::estaVigenteEl()`: pasó su `expiraEn` o está inactivo) o si es un cronograma fuera de su vigencia (antes de `vigenciaDesde` o después de `vigenciaHasta`; la vigencia sólo cuenta en un cronograma, el único tipo que la carga). Lo usan `Playlist::getItemsVigentes()` (el sync), la regla de duración y las etiquetas del panel (**Vencido**, **Desde el dd/mm**). `Contenido::visibleHasta()` dice hasta cuándo se ve lo que vence: el `expiraEn` del QR, o la medianoche que sigue al `vigenciaHasta`. El ítem nunca se borra: al correrle la fecha, vuelve a su lugar.
+
+- **A la hora justa:** `HorarioProgramacionService::proximoCambio()` suma los `visibleHasta()` de los ítems de la playlist que va a mostrar la pantalla, así `proximo_cambio_seg` apunta también al vencimiento de un QR (los cronogramas caen a medianoche, que ya estaba).
+- **Sin red:** cada ítem del sync lleva `visible_hasta` (ISO 8601 con zona, o `null`), y la Pi saltea el ítem pasada esa hora mirando su reloj corregido con el del CMS (`Player._vencido()`, `spui/reloj.py`). Con la hora todavía sin confirmar no saltea nada. Si no queda nada para mostrar, deja la pantalla de espera; sin red no conoce la playlist de respaldo. El `visible_hasta` entra en la firma de la playlist: si le corren el vencimiento, la que gira toma el nuevo.
+- **Al guardar,** el formulario confirma qué va a pasar en esa fecha (`modal.js`, `textoConfirmacion()`): cada campo de fecha lleva su texto en `data-spui-avisar-vence` (y `data-spui-avisar-pasada` para una fecha que ya pasó), y un solo modal junta ese texto con el `data-spui-confirmar` del botón, si lo tiene ("Guardar y activar" de una alerta). Hasta el 29/10/2026 había también borrador y publicado, y las playlists tenían Activa/Inactiva (que el sync nunca miraba); se sacaron con la migración `Version20261029120000`.
 
 ### Operación — cuándo y cómo
 
@@ -173,6 +179,9 @@ Cómo funciona ahora:
 | Video | Se repite en bucle | Dura lo que dura el archivo |
 | Con duración propia | Esa duración | Esa duración |
 | Permanente (sin duración) | Queda fijo | 10 s (`DURACION_EN_ROTACION`) |
+| Cronograma | Gira sus páginas sin fin (`null`) | Pasa todas sus páginas una vez y sigue (viaja `10`, pero la Pi sólo mira que venga un valor) |
+
+En el panel, un cronograma dice **En bucle** o **Según sus páginas**, no el número (16/12/2026: decía «10 s»). El valor que viaja no cambió: con `null` en rotación, la Pi (`player.py`, `_mostrar_cronograma`) lo dejaría girando para siempre.
 
 La duración de un video no la escribe nadie: el CMS la lee del archivo al subirlo (`VideoInspectorService`) y la vuelve a leer si se reemplaza. En la Pi, un video termina cuando VLC informa el final, no a reloj; su duración es sólo el máximo a esperar. Antes se esperaba la duración a reloj y un video sin duración cargada se cortaba a los 10 s.
 
