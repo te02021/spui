@@ -31,8 +31,8 @@ Contra un servidor Linux (la VM local o la de la intranet), el simulador sigue
 en esta PC y el servidor es otro equipo, como con Pi reales. sim.php, la sesión
 de prueba y la medición de CPU y RAM corren allá por SSH (clave, sin contraseña):
   ... simulador.py carga --ssh mateo@spui-vm.mshome.net --mqtt-ca sistema
-      --api https://spui-vm.taild5437b.ts.net/Intranet/public/api/spui
-      --mqtt-host spui-vm.taild5437b.ts.net
+      --api https://<nombre_vm>.<tailnet>.ts.net/Intranet/public/api/spui
+      --mqtt-host <nombre_vm>.<tailnet>.ts.net
 La sesión de prueba corre como www-data con `sudo -n`: hace falta la regla de
 sudoers de docs/08_pendientes_vm.md.
 """
