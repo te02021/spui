@@ -6,6 +6,9 @@
  *   php tools/simulador/sim.php alerta                              crea (inactiva) una alerta dirigida a las pantallas [SIM]
  *   php tools/simulador/sim.php integridad <desde_iso>              revisa la base después de una corrida (JSON)
  *   php tools/simulador/sim.php limpiar                             borra TODO lo [SIM] y revoca sus credenciales MQTT
+ *   php tools/simulador/sim.php segmentacion [--base=http://intranet] CP02: arma 2 edificios, 3 ubicaciones y 4
+ *                                                                    pantallas [SEG], pide /sync con cada clave,
+ *                                                                    compara con lo esperado y borra todo
  *
  * Todo lo que crea lleva la marca [SIM] / sim-NNN y vive en un edificio propio,
  * así nunca se mezcla con los datos reales: las alertas van dirigidas sólo a
@@ -20,6 +23,7 @@ use SPUI\Entity\AlertaEmergencia;
 use SPUI\Entity\Edificio;
 use SPUI\Entity\Pantalla;
 use SPUI\Entity\Playlist;
+use SPUI\Entity\Programacion;
 use SPUI\Entity\Reproductor;
 use SPUI\Entity\Ubicacion;
 
@@ -185,6 +189,104 @@ switch ($accion) {
             'errores_del_cms_en_el_log' => array_slice($errores, 0, 15, true),
         ]);
         exit(0);
+
+    case 'segmentacion':
+        // CP02 (docs/10 §3): una regla con alcance de pantalla, ubicación o edificio
+        // la recibe sólo quien corresponde. Lo decide el CMS en /sync, así que se
+        // prueba con reproductores [SEG] pidiendo /sync de verdad, sin Pi.
+        //
+        // Estructura: Edificio A (Ubicación A1: P1 y P2; Ubicación A2: P3) y
+        // Edificio B (Ubicación B1: P4). Reglas "Todo el día" con prioridades
+        // escalonadas: pantalla P1 (40) > ubicación A1 (30) > edificio A (20) >
+        // global (10). Cada pantalla tiene que recibir la de mayor prioridad que
+        // le corresponde; si una regla se filtrara a otra pantalla, esa pantalla
+        // recibiría la equivocada (siempre tiene más prioridad que la esperada).
+        $base = 'http://intranet';
+        foreach ($argv as $arg) {
+            if (preg_match('/^--base=(\S+)$/', $arg, $m)) { $base = rtrim($m[1], '/'); }
+        }
+        $playlist = $em->getRepository(Playlist::class)->findOneBy([]);
+        if ($playlist === null) { fwrite(STDERR, "No hay ninguna playlist.\n"); exit(1); }
+        $usuario = $c->get('doctrine')->getManager('Shared')->getRepository(Shared\Entity\User::class)
+            ->findOneBy(['email' => getenv('SPUI_VERIFICACION_EMAIL') ?: 'mateo.rivero@unraf.edu.ar']);
+        $creadoPor = $usuario ? (int) $usuario->getId() : 1;
+
+        $edA = (new Edificio())->setNombre('[SEG] Edificio A')->setDescripcion('CP02, temporal.')->setActivo(true);
+        $edB = (new Edificio())->setNombre('[SEG] Edificio B')->setDescripcion('CP02, temporal.')->setActivo(true);
+        $uA1 = (new Ubicacion())->setEdificio($edA)->setSector('[SEG] A1')->setActivo(true);
+        $uA2 = (new Ubicacion())->setEdificio($edA)->setSector('[SEG] A2')->setActivo(true);
+        $uB1 = (new Ubicacion())->setEdificio($edB)->setSector('[SEG] B1')->setActivo(true);
+        foreach ([$edA, $edB, $uA1, $uA2, $uB1] as $o) { $em->persist($o); }
+
+        $pantallas = [];
+        foreach (['P1' => $uA1, 'P2' => $uA1, 'P3' => $uA2, 'P4' => $uB1] as $nombre => $ubic) {
+            $rawKey = bin2hex(random_bytes(32));
+            $rep = (new Reproductor())->setHostname('seg-' . strtolower($nombre))->setVersionFirmware('segmentacion')
+                ->setApiKeyHash(hash('sha256', $rawKey))->setIntervaloSyncMin(5);
+            $pan = (new Pantalla())->setNombre('[SEG] ' . $nombre)->setUbicacion($ubic)->setReproductor($rep)->setActiva(true);
+            $em->persist($rep);
+            $em->persist($pan);
+            $pantallas[$nombre] = [$rep, $pan, $rawKey];
+        }
+
+        $regla = function (string $nombre, int $prioridad) use ($playlist, $creadoPor, $em): Programacion {
+            $p = (new Programacion())->setPlaylist($playlist)->setPrioridad($prioridad)->setActivo(true)
+                ->setHoraInicio(new DateTimeImmutable('00:00'))->setHoraFin(new DateTimeImmutable('00:00'))
+                ->setFechaInicio(new DateTimeImmutable('today'))->setFechaFin(new DateTimeImmutable('today'))
+                ->setDiasSemana(127)->setCreadoPorId($creadoPor);
+            $em->persist($p);
+            return $p;
+        };
+        $reglas = [
+            'pantalla P1'     => $regla('pantalla', 40)->setPantalla($pantallas['P1'][1]),
+            'ubicación A1'    => $regla('ubicacion', 30)->setUbicacion($uA1),
+            'edificio A'      => $regla('edificio', 20)->setEdificio($edA),
+            'global'          => $regla('global', 10),
+        ];
+        $em->flush();
+        $nombreDe = [];
+        foreach ($reglas as $n => $r) { $nombreDe[$r->getId()] = $n; }
+        $esperado = ['P1' => 'pantalla P1', 'P2' => 'ubicación A1', 'P3' => 'edificio A', 'P4' => 'global'];
+
+        $filas = [];
+        $ok = true;
+        try {
+            foreach ($pantallas as $nombre => [$rep, $pan, $rawKey]) {
+                $ctx = stream_context_create(['http' => [
+                    'method' => 'POST', 'ignore_errors' => true, 'timeout' => 20,
+                    'header' => "X-Api-Key: $rawKey\r\nContent-Type: application/json\r\n", 'content' => '{}',
+                ]]);
+                $cuerpo = @file_get_contents($base . '/api/spui/reproductores/sync', false, $ctx);
+                $datos  = json_decode((string) $cuerpo, true);
+                $progId = $datos['pantallas'][0]['programacion_activa']['id'] ?? null;
+                $recibio = $progId === null ? '(ninguna)' : ($nombreDe[$progId] ?? "otra (id $progId)");
+                $bien = $recibio === $esperado[$nombre];
+                $ok = $ok && $bien;
+                $filas[] = [
+                    'pantalla'  => $nombre . ' (' . $pan->getUbicacion()->getEdificio()->getNombre() . ' / ' . $pan->getUbicacion()->getSector() . ')',
+                    'esperada'  => $esperado[$nombre],
+                    'recibida'  => $recibio,
+                    'resultado' => $bien ? 'OK' : 'FALLA',
+                ];
+            }
+        } finally {
+            // Limpieza siempre, aunque algo falle: credenciales MQTT que creó el
+            // primer sync, reglas, pantallas, reproductores, ubicaciones, edificios.
+            $mqtt = mqttSecurity();
+            foreach ($pantallas as [$rep]) { $mqtt->revocar($rep); }
+            $ids = fn(array $os) => implode(',', array_map(fn($o) => (int) $o->getId(), $os));
+            $con->executeStatement('DELETE FROM programacion WHERE id IN (' . $ids(array_values($reglas)) . ')');
+            $listaPa = $ids(array_map(fn($x) => $x[1], $pantallas));
+            $listaRe = $ids(array_map(fn($x) => $x[0], $pantallas));
+            $con->executeStatement("DELETE FROM telemetria WHERE reproductor_id IN ($listaRe)");
+            $con->executeStatement("DELETE FROM pantalla WHERE id IN ($listaPa)");
+            $con->executeStatement("DELETE FROM reproductor WHERE id IN ($listaRe)");
+            $con->executeStatement('DELETE FROM ubicacion WHERE id IN (' . $ids([$uA1, $uA2, $uB1]) . ')');
+            $con->executeStatement('DELETE FROM edificio WHERE id IN (' . $ids([$edA, $edB]) . ')');
+        }
+
+        salida(['base' => $base, 'resultado' => $ok ? 'OK' : 'FALLA', 'pantallas' => $filas, 'limpieza' => 'hecha']);
+        exit($ok ? 0 : 1);
 
     case 'limpiar':
         $reps = $em->getRepository(Reproductor::class)->createQueryBuilder('r')->where("r.hostname LIKE 'sim-%'")->getQuery()->getResult();

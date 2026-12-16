@@ -30,8 +30,8 @@ Todo lo que se podía probar con una Pi, el monitor Philips y la PC ya está hec
 
 | Pendiente | Qué hace falta | Cómo se corre | Qué se registra |
 |---|---|---|---|
-| **CP02** — segmentación | Un **segundo reproductor real** (otra Pi con su pantalla), dado de alta en otra pantalla, y si se puede, en otra ubicación o edificio | Tres reglas de Programación con playlists distintas: una por pantalla, una por ubicación y una por edificio, más una global de menor prioridad. Cada Pi tiene que mostrar sólo lo suyo; se mira en el journal de cada una (`Sync OK … programacion=`) y en la pantalla. Detalle en §3, CP02 | Por cada regla: qué reproductor la recibió y cuál no. 1 vuelta por nivel de alcance |
-| **CP10 con Smart TV** — apagado por CEC y oscurecido por software | Un **TV con HDMI-CEC** (Anynet+, Bravia Sync, SimpLink…) activado en su menú | `cec-client -l` en la Pi tiene que listarlo. Misma regla energética que con el Philips (5 min, brillo 30 %): el TV tiene que apagarse en standby por CEC (no por corte de señal) y la imagen verse oscurecida por VLC, porque un TV no expone DDC/CI | Si apagó por CEC o cayó a corte de señal (lo dice el log), si volvió a la hora y cómo se vio el brillo |
+| ~~**CP02** — segmentación~~ **Hecha el 15/12/2026** con reproductores de prueba (§3, CP02) | — | — | — |
+| **CP10 con TV** — apagado por CEC | El TV del piloto, con HDMI-CEC activado en su menú (Anynet+ en Samsung, Bravia Sync en Sony, SimpLink en LG) | En la instalación del piloto: §5.4, paso 6 | Si apagó por CEC o cortando la señal (lo dice el journal), si volvió a encenderse a la hora y cómo se vio el brillo |
 
 Lo que no es una prueba está en `README.md` §6, ordenado según el Informe.
 
@@ -138,9 +138,52 @@ Se corren con `bash` porque `scp` desde Windows no conserva el permiso de ejecuc
 
 ### CP02 — Segmentación por pantalla, ubicación y edificio
 
-**Qué prueba.** Una programación con alcance de pantalla, ubicación o edificio la recibe sólo quien corresponde.
+**Qué prueba.** Una regla de Programación con alcance de pantalla, ubicación o edificio la recibe sólo la pantalla que corresponde.
 
-**Requisito.** Dos reproductores en pantallas distintas. Con una sola Pi se puede usar un reproductor del simulador como segundo, pero el simulador no aplica la programación como el player: sirve para comprobar qué devuelve `/sync` a cada uno, no qué se reproduce. **Se deja para cuando haya dos reproductores reales.**
+**Cómo se prueba sin una segunda Pi** (decisión del 15/12/2026). Qué regla le toca a cada pantalla lo decide el CMS cuando el reproductor pide `/sync`. La Pi sólo muestra lo que recibe, y eso ya lo prueban CP01 y CP03. Entonces se comprueba con reproductores de prueba que piden `/sync` de verdad, con su propia clave, contra el CMS real.
+
+**La herramienta:** `tools/simulador/sim.php segmentacion`. Hace todo sola y no toca los datos reales:
+1. **Crea** dos edificios, tres ubicaciones y cuatro pantallas con su reproductor, todo marcado `[SEG]`:
+   - Edificio A, ubicación A1: pantallas P1 y P2;
+   - Edificio A, ubicación A2: pantalla P3;
+   - Edificio B, ubicación B1: pantalla P4.
+2. **Crea cuatro reglas** «Todo el día», vigentes sólo hoy:
+   - para la pantalla P1, prioridad 40;
+   - para la ubicación A1, prioridad 30;
+   - para el edificio A, prioridad 20;
+   - para todas las pantallas, prioridad 10.
+3. **Pide `/sync`** con la clave de cada reproductor y anota qué regla recibió.
+4. **Borra todo** lo que creó, aunque algo falle, y revoca las credenciales MQTT de los reproductores de prueba.
+
+**Por qué alcanza con una corrida:** las prioridades están escalonadas a propósito. Si una regla le llegara a una pantalla que no le corresponde, esa pantalla recibiría la regla equivocada, porque la intrusa siempre tiene más prioridad que la esperada. Que cada una reciba la suya prueba a la vez que llega a quien debe y que no se filtra a las demás.
+
+**Cómo se corre:**
+- **En la PC de desarrollo** (WAMP prendido), desde `C:\wamp64\www\intranet\apps\spui`:
+  ```powershell
+  php tools/simulador/sim.php segmentacion
+  ```
+- **En la VM** (`ssh <usuario>@<vm>`), con la dirección completa del CMS:
+  ```bash
+  cd /var/www/html/Intranet/apps/spui
+  sudo -u www-data php tools/simulador/sim.php segmentacion --base=https://<nombre_vm>.<tailnet>.ts.net/Intranet/public
+  ```
+
+**Qué tiene que salir:** `"resultado": "OK"` y esta tabla, con `OK` en las cuatro filas:
+
+| Pantalla | Regla esperada | Por qué |
+|---|---|---|
+| P1 (A / A1) | pantalla P1 | Le aplican las cuatro; gana la de pantalla (40) |
+| P2 (A / A1) | ubicación A1 | La de P1 no es suya; gana la de su ubicación (30) |
+| P3 (A / A2) | edificio A | No es de A1; gana la de su edificio (20) |
+| P4 (B / B1) | global | No es del edificio A; sólo le aplica la global (10) |
+
+Al final dice `"limpieza": "hecha"`. Si se corta a mitad de camino (por ejemplo, con Ctrl+C), pueden quedar datos `[SEG]`: se borran desde el panel (Edificios `[SEG] Edificio A` y `[SEG] Edificio B`, con sus ubicaciones, pantallas y reproductores).
+
+**Resultado:**
+
+| Fecha | Dónde | Resultado |
+|---|---|---|
+| 15/12/2026 | PC de desarrollo | ✅ Las cuatro pantallas recibieron su regla; limpieza hecha |
 
 ### CP03 — Orden de prioridad
 
@@ -273,7 +316,15 @@ El último vector manda un mensaje sin `retain` con una marca propia. Si la ACL 
 
 ### CP10 — Encendido y apagado programado
 
-**Necesita la pantalla.** El log muestra la decisión (`Fuera de horario: pantalla apagada, sin reproducir.`), pero el caso prueba el efecto: que el monitor o el TV se apague y vuelva. Se ejecuta con el monitor DDC/CI y después con el Smart TV (CEC), según `06` §7.
+**Qué prueba:** que la pantalla se apague y se vuelva a encender sola con el horario energético, no sólo que la Pi lo decida. Por eso se mira la pantalla, no sólo el log.
+
+**Con el monitor Philips (DDC/CI):** hecho (ver §4, registro de corridas).
+
+**Con un TV (HDMI-CEC):** se hace en el piloto, con el TV de la oficina, en la instalación (§5.4, paso 6). Ahí está el paso a paso.
+
+| Fecha | TV (marca y modelo) | Tipo de apagado (`cec` o `senal`) | ¿Se apagó a la hora? | ¿Volvió a encenderse solo? | Cómo se vio el brillo al 30 % | Observaciones |
+|---|---|---|---|---|---|---|
+| | | | | | | |
 
 ### Complementaria R1 — Arranque con la hora atrasada y sin el CMS (por wifi o por cable)
 
@@ -892,35 +943,80 @@ En la repetición 3, el primer uso de la caché (+5,8 s) y la resincronización 
 
 ### 5.4. Instalación (miércoles 16)
 
-1. Conectar la Pi al TV y a la corriente. Sin teclado: tiene que conectarse sola al Wi-Fi.
-2. **En el panel, el reproductor pasa a Conectado** en uno o dos minutos. Si no:
-   - si la VM no está prendida, prenderla;
-   - si la Pi no tomó el Wi-Fi, conectarle un teclado y revisar con `nmcli device status`.
-3. **El checklist de `09` §13:** contenido a pantalla completa, alerta con sonido (activar y desactivar), telemetría en el panel.
-4. **Cómo apaga este TV:** una regla energética de prueba que apague a los 5 minutos, mirándolo.
-   - En el journal, `CEC instalado=…, responde=…` dice si el TV tiene HDMI-CEC.
-   - **Con CEC,** el TV pasa a standby y vuelve a encenderse solo: es **CP10 con TV**.
-   - **Sin CEC,** la Pi corta la señal, y hay que anotar si el TV se va solo a standby y a los cuántos minutos. Si queda encendido sin señal, el viernes se apaga con el control.
-   - Después de la prueba, volver al horario de §5.1.
-5. **Para el Anexo C:** ubicación, tipo de conexión, modelo del TV, fecha y hora de instalación, y una **foto** de la pantalla funcionando.
+**Antes de salir de casa:**
+- La Pi, su fuente y el cable HDMI.
+- La PC donde corre la VM de ensayo (la misma con la que preparaste todo), con la VM y Tailscale. **El panel y la Pi dependen de esa PC prendida.**
+- Para mirar el journal de la Pi hace falta una computadora con Tailscale y **con tu llave SSH cargada en la Pi** (`09` §18). La PC con la que hiciste la preparación sirve.
+- Un teclado USB, por las dudas (paso 3).
+- Los comandos de abajo usan `spui-pi-01`, el nombre de la Pi en Tailscale. Si `ssh` dice que no lo encuentra, usar la IP que empieza con `100.` que muestra la app de Tailscale para esa Pi.
+
+**En la oficina:**
+
+1. **Prender la PC y la VM.** En la PC, abrir el panel en `https://<nombre_vm>.<tailnet>.ts.net/Intranet/public/spui`. Si abre, el servidor está.
+2. **Conectar la Pi:** primero el HDMI al TV (el TV prendido, en esa entrada), **después** la corriente a la Pi. En ese orden la Pi lee del TV las resoluciones que acepta. A los 30 a 60 segundos aparece SPUI en el TV.
+3. **Que la Pi entre a la red.** En el panel, **Reproductores**: `spui-pi-01` tiene que pasar a **Conectado** en uno o dos minutos. Si no pasa:
+   - **Si en el TV se ve el contenido** pero el panel no la ve: la Pi tiene red pero no llega a la VM. Revisar que la PC y la VM estén prendidas y con Tailscale conectado.
+   - **Si el TV muestra la pantalla de espera o nada:** conectar el teclado a la Pi y apretar **Ctrl+Alt+F2**. Aparece una pantalla negra con `login:`. Entrar con `mateo` y tu contraseña, y escribir:
+     ```bash
+     nmcli device status              # wlan0 tiene que decir "connected" y "UNRaf"
+     sudo nmcli connection up UNRaf   # si no está conectada: la conecta (pide tu contraseña)
+     ```
+     Si `connection up` da error de clave, la clave del Wi-Fi se cargó mal: volver a cargarla con `09` §6.3, desde esta misma consola. Para volver a SPUI: **Ctrl+Alt+F1**.
+4. **Contenido en pantalla:** el TV muestra la playlist de respaldo a pantalla completa, sin bordes negros ni cursor del mouse.
+5. **Alerta con sonido:**
+   - En el panel, **Alertas → + Nueva alerta**. Título `Prueba`, un mensaje cualquiera, **¿A qué pantallas llega?: Todas las pantallas**.
+   - **Guardar y activar** → confirmar.
+   - El TV muestra la alerta en uno o dos segundos y suena el tono. Si no suena, revisar el volumen del TV y `09` §8.6.
+   - En la tarjeta de la alerta, **Desactivar** → confirmar. El TV vuelve a la playlist y el sonido se corta.
+   - **Más → Eliminar** la alerta de prueba.
+6. **Cómo se apaga este TV (CP10 con TV):**
+   - **Qué tipo de apagado usa.** En la computadora con Tailscale:
+     ```powershell
+     ssh -t mateo@spui-pi-01 "sudo journalctl -u spui -b --no-pager | grep 'Pantalla: apagado por'"
+     ```
+     La línea dice `apagado por cec` (el TV responde a HDMI-CEC y se va a apagar de verdad) o `apagado por senal` (la Pi corta la señal HDMI). Si dice `senal` y el TV tiene CEC en su menú (Anynet+ en Samsung, Bravia Sync en Sony, SimpLink en LG), activarlo, reiniciar el reproductor (`ssh -t mateo@spui-pi-01 "sudo systemctl restart spui"`) y volver a mirar.
+   - **Un apagado de prueba.** En el panel, **Pantallas →** la del TV **→ Más → Energía →** en la fila de hoy, el **lápiz** (Editar; en esa ventana los botones son sólo íconos y el nombre aparece al pasar el mouse). «Encendida en un horario»: encendido 08:00, **apagado: la hora actual más 5 minutos**, brillo **30 %**. Guardar.
+   - **Mirar el TV.** Desde que se guarda, la imagen se ve más oscura: un TV no deja bajar su brillo real, así que la Pi oscurece la imagen. A la hora de apagado:
+     - con `cec`, el TV se apaga como con el control;
+     - con `senal`, el TV muestra «sin señal» o se va solo a reposo: anotar si se fue a reposo y a los cuántos minutos.
+   - **Volver al horario del piloto.** Energía → el lápiz de hoy → apagado **15:00**, brillo **100 %**. Guardar. El TV se vuelve a encender solo en unos segundos. Con `senal`, si el TV se fue a reposo, puede hacer falta prenderlo con el control: anotarlo.
+   - Anotar en la tabla de §3, CP10: tipo de apagado, si se apagó a la hora, si volvió solo y cómo se vio el brillo.
+7. **Para el Anexo C**, anotar:
+   - ubicación (edificio y oficina);
+   - conexión: Wi-Fi `UNRaf`;
+   - marca y modelo del TV (están atrás, en la etiqueta);
+   - fecha y hora en que quedó funcionando;
+   - una **foto** del TV mostrando contenido.
+8. **Bitácora:** una línea en `11` §10 con la instalación.
 
 ### 5.5. Registro diario
 
-Un renglón por día, también los que no hubo servidor. Los datos salen de tres lados:
-- **Lo que se vio:** ¿la pantalla mostraba contenido? ¿Se apagó a la hora?
-- **El journal de la Pi**, que es persistente (`09` §6.1):
-  ```bash
-  sudo journalctl -u spui --since "2026-12-16 00:00" --until "2026-12-17 00:00" --no-pager \
-    | grep -E 'Sync OK|Usando caché|ENCENDER|APAGAR|Fuera de horario|ERROR|SPUI Client iniciado|certificate' | less
-  ```
-- **El panel de la VM:** conectado o desconectado, y la telemetría del día (temperatura, red).
+Un renglón por día en la tabla de abajo, también los días sin servidor. Lleva unos 5 minutos.
+
+**1. Lo que se vio** (si estuviste en la oficina): ¿el TV mostraba contenido? ¿Se apagó a las 15:00?
+
+**2. El journal de la Pi.** Desde la computadora con Tailscale, cambiando las fechas (el journal guarda varios días, `09` §6.1):
+```powershell
+ssh -t mateo@spui-pi-01 "sudo journalctl -u spui --since '2026-12-16 00:00' --until '2026-12-17 00:00' --no-pager | grep -E 'Sync OK|Usando caché|Sync falló|ENCENDER|APAGAR|Fuera de horario|ERROR|SPUI Client iniciado|certificate'"
+```
+Qué buscar:
+
+| Línea | Qué significa |
+|---|---|
+| `Sync OK` | Habló con la VM. La primera y la última del día dicen entre qué horas hubo servidor |
+| `Sync falló` o `Usando caché` | No llegó a la VM y siguió con lo guardado. Esperable con la PC apagada; **es incidente** si pasa con la PC prendida |
+| `ENCENDER` / `APAGAR` | El horario energético. Tiene que haber un `ENCENDER` cerca de las 08:00 y un `APAGAR` a las 15:00 los días hábiles |
+| `SPUI Client iniciado` | El reproductor arrancó. Fuera de un reinicio que hayas pedido, **es incidente**: se reinició solo |
+| `ERROR` o `certificate` | **Incidente:** copiar la línea a Observaciones |
+
+**3. El panel de la VM** (si estuvo prendido): en **Reproductores**, `spui-pi-01` Conectado; en **Más → Telemetría**, que la temperatura no haya pasado la línea roja de 80 °C.
 
 **Cuenta como incidente:**
-- la pantalla sin contenido, o en negro con el TV encendido, en horario de uso;
-- un reinicio del servicio que no se pidió;
-- la Pi sin red estando el servidor prendido;
+- el TV sin contenido, o en negro estando encendido, en horario de uso;
+- un `SPUI Client iniciado` que no pediste;
+- la Pi sin llegar a la VM estando la PC prendida;
 - el TV que no se apagó o no se encendió a la hora;
-- cualquier error en el journal.
+- cualquier `ERROR`.
 
 **El servidor apagado fuera de horario no es un incidente:** se anota en su columna.
 
@@ -936,9 +1032,12 @@ Un renglón por día, también los que no hubo servidor. Los datos salen de tres
 
 ### 5.6. Cierre (miércoles 23)
 
-- **Período:** de cuándo a cuándo, y cuántas horas estuvo disponible el servidor.
-- **Resultado de OE3:** si en algún momento la pantalla quedó sin contenido en horario de uso. Si pasó, con su causa.
-- **Incidentes:** cada uno con su causa y su solución.
-- **Funcionamiento sin conexión:** cuántas horas operó sin servidor (el paro, las tardes, el fin de semana) y si al volver se resincronizó sola.
-- **CP10 con TV,** si el TV tiene CEC.
-- Los datos pasan a `archivo/ESTADO_DESARROLLO.md` y `archivo/DATOS_PARA_INFORME.md` para la v11, y el Anexo C sale de §5.4.
+Con la tabla de §5.5 completa, escribir acá:
+- **Período:** desde que quedó funcionando (§5.4, paso 7) hasta el cierre.
+- **Horas con servidor:** sumando, día por día, desde el primer hasta el último `Sync OK` de los días con la PC prendida.
+- **Resultado de OE3:** ¿hubo algún momento, en horario de uso, en que el TV quedó sin contenido? Si pasó, cuándo y por qué.
+- **Incidentes:** cada uno con su causa y lo que se hizo.
+- **Funcionamiento sin conexión:** cuántas horas operó sin servidor (el paro, las tardes después de las 15, el fin de semana) y si al volver la PC se resincronizó sola: el primer `Sync OK` después de un `Sync falló`.
+- **CP10 con TV:** lo anotado en §5.4, paso 6.
+
+Después, retirar la Pi (desenchufar la corriente; no hace falta apagarla antes) y avisar: los datos pasan a `archivo/ESTADO_DESARROLLO.md` y `archivo/DATOS_PARA_INFORME.md` para la v11, y el Anexo C sale de §5.4, paso 7.
