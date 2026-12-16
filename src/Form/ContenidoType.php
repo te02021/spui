@@ -30,25 +30,24 @@ class ContenidoType extends AbstractType
                 'label'        => 'Tipo',
                 'label_attr'   => ['class' => 'unraf-form-label'],
                 'class'        => TipoContenido::class,
-                'choice_label' => fn(TipoContenido $t) => ucfirst($t->value),
+                'choice_label' => fn(TipoContenido $t) => $t->etiqueta(),
                 'placeholder'  => '— seleccionar —',
                 // El gancho para el JS va como data-*, no como 'id': Symfony ya
                 // emite su propio id="contenido_tipo" y un id en 'attr' se
                 // renderiza como un segundo atributo duplicado que el navegador
                 // descarta (gana el primero), dejando el selector JS sin match.
                 'attr'         => ['class' => 'unraf-form-select', 'data-spui-tipo-contenido' => '1'],
-                'constraints'  => [new NotBlank(message: 'Seleccioná un tipo.')],
+                'constraints'  => [new NotBlank(message: 'Elegí un tipo de contenido.')],
             ])
             ->add('duracionSegundos', IntegerType::class, [
-                'label'      => 'Duración por defecto (segundos)',
+                'label'      => 'Duración (segundos)',
                 'label_attr' => ['class' => 'unraf-form-label'],
                 'required'   => false,
                 'attr'       => [
                     'class'       => 'unraf-form-control',
                     'min'         => 1,
                     'max'         => 3600,
-                    'style'       => 'max-width:8rem',
-                    'placeholder' => 'Vacío = permanente',
+                    'placeholder' => 'Permanente',
                 ],
                 'constraints' => [new Range(notInRangeMessage: 'La duración debe estar entre {{ min }} y {{ max }} segundos.', min: 1, max: 3600)],
             ]);

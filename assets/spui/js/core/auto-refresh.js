@@ -23,8 +23,17 @@
     var enVuelo = false;
     var timer   = null;
 
+    // Todas las zonas refrescables, incluidas las data-spui-refresh="push".
     function zonas() {
         return document.querySelectorAll('[data-spui-refresh]');
+    }
+
+    // Sólo las que se refrescan por intervalo. Las "push" se piden únicamente
+    // cuando llega un aviso (conexion-vivo.js) o al volver a la pestaña: si
+    // arrancaran el timer, la página haría un GET cada 20 s aunque nada cambie,
+    // que es justo lo que el push evita.
+    function zonasPorIntervalo() {
+        return document.querySelectorAll('[data-spui-refresh]:not([data-spui-refresh="push"])');
     }
 
     /**
@@ -43,11 +52,24 @@
     function aplicarCambios(viejo, nuevo) {
         var cambios = 0;
 
+        // Un grafico (ECharts dibuja su propio <canvas> adentro): no se toca.
+        // Lo actualiza su propio script con los datos nuevos, al recibir el
+        // evento spui:refrescado. Compararlo con el <div> vacio que manda el
+        // servidor lo borraria en cada ciclo.
+        if (viejo.hasAttribute('data-spui-refresh-conservar')) {
+            return cambios;
+        }
+
         // Distinta cantidad de hijos: cambio estructural (una fila nueva, una
         // alerta que aparecio). No hay forma prolija de reconciliar eso nodo a
         // nodo, asi que se reemplaza el bloque entero.
         if (viejo.children.length !== nuevo.children.length) {
             viejo.innerHTML = nuevo.innerHTML;
+            // Y la clase y los data-* del propio elemento: una etiqueta que
+            // pasa de "Fuera de horario" a "En horario" suma el punto que late
+            // (un hijo más) y cambia de color; sin esto quedaba con el texto
+            // nuevo y el color viejo (15/12/2026).
+            copiarAtributos(viejo, nuevo);
             return 1;
         }
 
@@ -136,20 +158,58 @@
     /**
      * Sincroniza atributos que el servidor puede haber cambiado.
      *
-     * Interesan sobre todo class (badges de estado, .is-stale) y los data-*
-     * que usan otros modulos. No se copian todos a ciegas para no pisar cosas
-     * que el navegador maneja, como el estado de un input.
+     * Interesan sobre todo class (badges de estado, .is-stale), title (p.ej.
+     * el motivo de bloqueo) y los data-* que usan otros modulos. No se copian
+     * todos a ciegas para no pisar cosas que el navegador maneja, como el
+     * estado de un input.
+     *
+     * Agrega/actualiza Y TAMBIEN QUITA: un atributo que la version vieja
+     * tenia pero la nueva ya no (por ejemplo data-spui-bloqueado, cuando un
+     * reproductor bloqueado vuelve a estar conectado) tiene que desaparecer
+     * del DOM, no quedar pegado. Sin este lado del sincronizado, un botón que
+     * dejó de estar bloqueado seguía disparando el aviso de "desconectado" al
+     * clickearlo — modal.js lo frena mirando justo ese atributo — hasta que
+     * el usuario recargaba la página entera a mano.
      */
     function copiarAtributos(viejo, nuevo) {
         if (viejo.className !== nuevo.className) {
             viejo.className = nuevo.className;
         }
+        if (viejo.title !== nuevo.title) {
+            viejo.title = nuevo.title;
+        }
+
         for (var i = 0; i < nuevo.attributes.length; i++) {
             var attr = nuevo.attributes[i];
             if (attr.name.indexOf('data-') !== 0) continue;
             if (viejo.getAttribute(attr.name) !== attr.value) {
                 viejo.setAttribute(attr.name, attr.value);
             }
+        }
+
+        // Atributos extra que el servidor decide y que hay que seguir, pedidos
+        // por el elemento en data-spui-sync="style disabled ...": el ancho de
+        // una barra, un botón que se habilita. No se sincronizan siempre
+        // porque JS también los toca en otros lados (animaciones, inputs).
+        var extra = (nuevo.getAttribute('data-spui-sync') || '').split(/\s+/);
+        for (var x = 0; x < extra.length; x++) {
+            var n = extra[x];
+            if (!n) continue;
+            if (nuevo.hasAttribute(n)) {
+                if (viejo.getAttribute(n) !== nuevo.getAttribute(n)) viejo.setAttribute(n, nuevo.getAttribute(n));
+            } else if (viejo.hasAttribute(n)) {
+                viejo.removeAttribute(n);
+            }
+        }
+
+        var aSacar = [];
+        for (var j = 0; j < viejo.attributes.length; j++) {
+            var a = viejo.attributes[j];
+            if (a.name.indexOf('data-') !== 0) continue;
+            if (!nuevo.hasAttribute(a.name)) aSacar.push(a.name);
+        }
+        for (var k = 0; k < aSacar.length; k++) {
+            viejo.removeAttribute(aSacar[k]);
         }
     }
 
@@ -232,6 +292,16 @@
                         // respuesta entera. Sirve para que el controlador no
                         // tenga que repetir el div envoltorio en el partial.
                         fresco = doc.body;
+
+                        // Al <body> le faltan el id y el data-spui-refresh de
+                        // la zona: sin esto, copiarAtributos() se los sacaba a
+                        // la zona en el primer ciclo y la página no volvía a
+                        // refrescarse nunca más (ni por intervalo, ni por el
+                        // aviso MQTT, ni con el botón). Le pasó al Dashboard,
+                        // el único que responde sólo el fragmento (30/10/2026).
+                        for (var a = 0; a < el.attributes.length; a++) {
+                            fresco.setAttribute(el.attributes[a].name, el.attributes[a].value);
+                        }
                     }
                     if (!fresco) return;
 
@@ -269,7 +339,7 @@
     }
 
     function arrancar() {
-        if (timer || !zonas().length) return;
+        if (timer || !zonasPorIntervalo().length) return;
         timer = setInterval(tick, INTERVALO_MS);
     }
 
@@ -305,13 +375,20 @@
             if (!document.hidden && !hayModalAbierto()) refrescar();
         });
 
-        // Botones "Actualizar" declarativos.
-        document.querySelectorAll('[data-spui-refresh-btn]').forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                window.spui.refrescarAhora(btn);
-            });
+        // Botones "Actualizar" declarativos. Delegado en el documento: si el
+        // botón vive dentro de una zona refrescable, el refresco puede
+        // reemplazarlo por uno nuevo, que con un listener directo quedaba
+        // muerto.
+        document.addEventListener('click', function (e) {
+            var btn = e.target.closest('[data-spui-refresh-btn]');
+            if (btn && !btn.disabled) window.spui.refrescarAhora(btn);
         });
     });
 
-    window.spui.autoRefresh = { arrancar: arrancar, detener: detener, refrescar: refrescar };
+    window.spui.autoRefresh = {
+        arrancar: arrancar,
+        detener: detener,
+        refrescar: refrescar,
+        hayModalAbierto: hayModalAbierto,
+    };
 }());

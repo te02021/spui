@@ -1,37 +1,50 @@
-<form method="post" action="{{ path('spui_cms_playlists_nueva') }}" data-spui-ajax="1" novalidate>
+{# Alta y edición de una playlist, en un solo archivo (05/11/2026).
+   Sin Estado: una playlist se usa o no según esté en una pantalla o en una regla.
+   Al redibujarse por un error de campo, v trae lo que se había cargado (manda sobre
+   lo guardado) y err el error de cada campo, que va debajo de su input. #}
+{% import '@SPUI/_macros/form.html.twig' as f %}
+{% set editando = playlist is defined and playlist.id %}
+{% set v = values is defined ? values : (editando ? {nombre: playlist.nombre, descripcion: playlist.descripcion} : {}) %}
+{% set err = errores is defined ? errores : {} %}
+{% set cantidad = items_confirmados is defined and items_confirmados is not null ? items_confirmados|length : (editando ? playlist.items|length : 0) %}
+<form method="post" class="spui-form" novalidate data-spui-ajax="1"
+      action="{{ editando ? path('spui_cms_playlists_editar', {id: playlist.id}) : path('spui_cms_playlists_nueva') }}">
 
-    {# Switch estándar del sistema. Playlists no usa FormType, así que el id va
-       literal y el span _lbl se arma a mano; switch-toggle.js lo engancha por
-       data-spui-switch. Arranca en Activa: es lo que hacía el alta antes, que
-       forzaba activo=true sin darle opción al usuario. #}
-    <div class="row g-3 mb-3 align-items-start">
-        <div class="col">
-            <label class="unraf-form-label" for="pl_nombre">Nombre <span class="text-danger">*</span></label>
-            <input type="text" id="pl_nombre" name="nombre" class="unraf-form-control" maxlength="150"
-                   placeholder="Ej: Cartelera Edificio A" required>
-        </div>
-        <div class="col-12 col-sm-auto d-flex flex-column align-items-center" style="min-width:110px">
-            <label class="unraf-form-label mb-2 text-center" for="pl_activo">Estado</label>
-            <div class="d-flex align-items-center gap-2">
-                <div class="form-switch m-0">
-                    <input class="form-check-input spui-switch-input" type="checkbox"
-                           name="activo" id="pl_activo" value="1" role="switch"
-                           data-spui-switch="1" data-switch-on="Activa" data-switch-off="Inactiva" checked>
-                </div>
-                <span class="spui-switch-status on" id="pl_activo_lbl">Activa</span>
+    <input type="hidden" name="_token" value="{{ csrf_token('spui_action') }}">
+
+    <section class="spui-ver-seccion" aria-labelledby="spui-form-datos">
+        <h5 class="spui-ver-titulo" id="spui-form-datos">Datos</h5>
+        <div class="spui-ver-bloque">
+            <label class="unraf-form-label" for="pl_nombre">Nombre</label>
+            <input type="text" id="pl_nombre" name="nombre" class="unraf-form-control{{ err.nombre is defined ? ' is-invalid' }}" maxlength="150"
+                   value="{{ v.nombre ?? '' }}" placeholder="Ej: Cartelera Edificio A" required>
+            {% if err.nombre is defined %}<p class="spui-campo-error">{{ err.nombre }}</p>{% endif %}
+            <div class="spui-form-separado">
+                <label class="unraf-form-label" for="pl_descripcion">Descripción (opcional)</label>
+                <textarea id="pl_descripcion" name="descripcion" class="unraf-form-control" rows="2"
+                          placeholder="Descripción breve de la playlist…">{{ v.descripcion ?? '' }}</textarea>
             </div>
         </div>
-    </div>
+    </section>
 
-    <div class="mb-4">
-        <label class="unraf-form-label" for="pl_descripcion">Descripción (opcional)</label>
-        <textarea id="pl_descripcion" name="descripcion" class="unraf-form-control" rows="3"
-                  placeholder="Descripción breve de la playlist…"></textarea>
-    </div>
+    {# "Editar ítems" abre el nivel 2 sin cerrar este formulario: lo que se confirme ahí queda
+       como inputs hidden acá (items.js) y se guarda con el Guardar de abajo. Un PlaylistItem
+       necesita una playlist ya existente, por eso en el alta tampoco se graba antes. #}
+    {{ include('@SPUI/playlists/_items_confirmados.html.twig') }}
+    <section class="spui-ver-seccion" aria-labelledby="spui-form-contenidos">
+        <h5 class="spui-ver-titulo" id="spui-form-contenidos">Contenidos</h5>
+        <div class="spui-ver-bloque spui-form-accion">
+            <p class="spui-ver-texto">Ítems de la playlist <span data-spui-items-resumen>· {{ cantidad }}</span></p>
+            <button type="button" class="unraf-btn spui-btn-items unraf-btn-sm"
+                    data-spui-form2="{{ editando ? path('spui_cms_playlists_items', {id: playlist.id}) : path('spui_cms_playlists_items_nueva') }}"
+                    data-spui-title="{{ editando ? 'Editar ítems de ' ~ playlist.nombre : 'Editar ítems de la playlist' }}"
+                    data-spui-size="modal-lg">
+                {# El texto dice lo que se hace en la ventana: acá se editan; desde Ver, sólo se ven
+                   (evaluación heurística H7, 15/12/2026). #}
+                <img src="{{ asset('unraf-ui/icons/list-bullets.svg') }}" class="spui-action-icon" alt=""> Editar ítems
+            </button>
+        </div>
+    </section>
 
-    <div class="d-flex justify-content-end gap-2 pt-3 border-top">
-        <button type="button" class="unraf-btn spui-btn-back" data-spui-close>Cancelar</button>
-        <button type="submit" class="unraf-btn spui-btn-crear">Guardar</button>
-    </div>
-
+    {{ f.pie(editando ? 'spui-btn-editar' : 'spui-btn-crear') }}
 </form>

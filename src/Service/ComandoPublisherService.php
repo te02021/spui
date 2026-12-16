@@ -46,19 +46,39 @@ final class ComandoPublisherService
 
     /**
      * Pide a cada reproductor que sincronice ya mismo, sin esperar su
-     * próximo ciclo de 300s.
+     * próximo ciclo (Reproductor::getIntervaloSyncMin).
      *
      * @param Reproductor[] $reproductores Los que resolvió AlcanceReproductorService.
      * @param string        $motivo        Sólo para el log — qué disparó el aviso
-     *                                     ('programacion', 'playlist', 'contenido', 'pantalla').
+     *                                     ('programacion', 'playlist', 'contenido', 'pantalla',
+     *                                     'cronograma', 'programacion_energetica', 'manual'…).
+     * @return int Cuántos avisos llegaron al broker. Quien sólo quiere avisar
+     *             puede ignorarlo; el botón "Sincronizar ahora" lo usa para
+     *             decir la verdad cuando el broker no responde.
      */
-    public function pedirSyncAhora(array $reproductores, string $motivo): void
+    public function pedirSyncAhora(array $reproductores, string $motivo): int
     {
         $payload = ['accion' => 'sync_ahora', 'motivo' => $motivo];
 
+        $enviados = 0;
         foreach ($reproductores as $reproductor) {
-            $this->publicarMqtt(self::MQTT_TOPIC_REPRODUCTOR . $reproductor->getId(), $payload);
+            $enviados += $this->publicarMqtt(self::MQTT_TOPIC_REPRODUCTOR . $reproductor->getId(), $payload) ? 1 : 0;
         }
+        return $enviados;
+    }
+
+    /**
+     * Pide a un reproductor que publique temperatura y RAM cada 1 s durante
+     * $segundos, en spui/telemetria/vivo/{id} (no se guarda: va directo al
+     * navegador). La página de telemetría lo renueva mientras está abierta;
+     * si deja de renovarlo, la Pi vuelve sola a publicar cada minuto.
+     */
+    public function pedirTelemetriaVivo(Reproductor $reproductor, int $segundos): bool
+    {
+        return $this->publicarMqtt(
+            self::MQTT_TOPIC_REPRODUCTOR . $reproductor->getId(),
+            ['accion' => 'telemetria_vivo', 'segundos' => $segundos],
+        );
     }
 
     // -------------------------------------------------------------------------
@@ -71,7 +91,7 @@ final class ComandoPublisherService
             ->setSocketTimeout(3);
     }
 
-    private function publicarMqtt(string $topic, array $payload): void
+    private function publicarMqtt(string $topic, array $payload): bool
     {
         try {
             $client = new MqttClient($this->mqttHost, $this->mqttPort, 'spui-cms-comando-' . bin2hex(random_bytes(4)));
@@ -84,7 +104,8 @@ final class ComandoPublisherService
             $client->publish($topic, json_encode($payload), MqttClient::QOS_AT_MOST_ONCE, false);
             $client->disconnect();
 
-            $this->logger->info('MQTT comando publicado.', ['topic' => $topic, 'motivo' => $payload['motivo']]);
+            $this->logger->info('MQTT comando publicado.', ['topic' => $topic, 'motivo' => $payload['motivo'] ?? $payload['accion']]);
+            return true;
         } catch (\Throwable $e) {
             // No bloquear la operación del CMS si el broker no está disponible.
             // El reproductor va a recibir el cambio igual en su próximo sync
@@ -95,6 +116,7 @@ final class ComandoPublisherService
                 'msg'   => $e->getMessage(),
                 'topic' => $topic,
             ]);
+            return false;
         }
     }
 }

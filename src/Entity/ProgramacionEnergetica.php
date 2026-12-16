@@ -56,6 +56,19 @@ class ProgramacionEnergetica
     public function getHoraApagado(): ?DateTimeImmutable { return $this->horaApagado; }
     public function setHoraApagado(?DateTimeImmutable $horaApagado): static { $this->horaApagado = $horaApagado; return $this; }
 
+    /**
+     * "Apagada todo el día" (15/12/2026): se guarda como 00:00 a 00:00, un rango
+     * vacío. La Pi ya lo entiende así (energia.py, _dentro_de_horario), así que no
+     * hace falta otra columna ni cambiar el sync. Un día SIN regla, en cambio,
+     * queda siempre encendido.
+     */
+    public function estaApagadaTodoElDia(): bool
+    {
+        return $this->horaEncendido?->format('H:i') === '00:00' && $this->horaApagado?->format('H:i') === '00:00';
+    }
+
     public function getNivelBrillo(): int { return $this->nivelBrillo; }
-    public function setNivelBrillo(int $nivelBrillo): static { $this->nivelBrillo = max(0, min(100, $nivelBrillo)); return $this; }
+    // null = el campo llegó vacío del formulario: se ignora y queda el valor
+    // anterior; el NotBlank del FormType es el que avisa "obligatorio".
+    public function setNivelBrillo(?int $nivelBrillo): static { if ($nivelBrillo !== null) { $this->nivelBrillo = max(0, min(100, $nivelBrillo)); } return $this; }
 }

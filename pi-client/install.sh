@@ -24,13 +24,24 @@ SERVICE_SRC="$(dirname "$0")/spui.service"
 # Usuario/grupo real que va a ejecutar el servicio. Bookworm ya no crea
 # un usuario "pi" fijo — es el que se configuró al grabar la SD (Imager).
 RUN_USER="$(whoami)"
-RUN_GROUP="$(id -gn "$RUN_USER")"
 
 if [ "$RUN_USER" = "root" ]; then
     echo "ERROR: no ejecutes este script con sudo/como root."
     echo "Corré: ./install.sh (sin sudo) — el script pide sudo cuando lo necesita."
     exit 1
 fi
+
+# Pi endurecida (hardening/endurecer.sh usuario, docs/09 §18): el reproductor
+# corre con su propio usuario "spui", sin sudo, y quien instala es el
+# administrador. Sin esto, reinstalar le devolvería el servicio al administrador.
+if [ "$RUN_USER" = spui ]; then
+    echo "ERROR: el usuario spui no administra. Instalá desde tu usuario."
+    exit 1
+fi
+if id spui > /dev/null 2>&1; then
+    RUN_USER=spui
+fi
+RUN_GROUP="$(id -gn "$RUN_USER")"
 
 echo "Instalando para el usuario: $RUN_USER (grupo: $RUN_GROUP)"
 
@@ -48,10 +59,24 @@ sudo apt-get update -qq
 # sin ningún error que lo explique.
 #
 # x11-utils trae xdpyinfo, que usa diagnostico.py para comprobar el display.
+# x11-xserver-utils trae xrandr: brillo y corte de señal del horario energético.
+# cec-utils trae cec-client: apagar y encender un TV por HDMI-CEC. Si la
+# pantalla no tiene CEC (un monitor de PC) el cliente lo detecta solo y usa
+# la señal; sin el paquete ni siquiera se puede probar si la pantalla responde.
+# ddcutil: brillo real del monitor por DDC/CI (como el brillo de Windows para
+# un monitor externo). Si la pantalla no lo soporta, el cliente oscurece la
+# imagen en su lugar.
 sudo apt-get install -y \
     vlc vlc-plugin-base \
-    x11-utils \
+    x11-utils x11-xserver-utils \
+    cec-utils ddcutil \
     python3 python3-pip python3-venv
+
+# DDC/CI viaja por el bus I2C del HDMI: hace falta el módulo i2c-dev cargado en
+# cada arranque y que el usuario del servicio pueda abrir /dev/i2c-*.
+echo i2c-dev | sudo tee /etc/modules-load.d/spui-i2c.conf > /dev/null
+sudo modprobe i2c-dev || true
+sudo usermod -aG i2c "$RUN_USER"
 
 # Módulos de salida para X11 (xcb_x11/xcb_xv). Sin ellos quedan sólo salidas
 # para Wayland o consola (drm_vout, egl_wl…) y la pantalla queda en negro
@@ -87,7 +112,17 @@ sudo "$INSTALL_DIR/venv/bin/pip" install --quiet -r "$(dirname "$0")/requirement
 # 3. Copiar cliente
 echo "[3/5] Copiando cliente a $INSTALL_DIR..."
 sudo mkdir -p "$INSTALL_DIR"
+# /opt/spui queda igual a lo que se copia: copiar encima dejaba los archivos
+# que ya no existen (pasó con spui/youtube.py, 02/11/2026). Se borra todo
+# menos el venv, que tarda en armarse y ya está al día del paso 2.
+case "$INSTALL_DIR" in
+    /opt/*) sudo find "$INSTALL_DIR" -mindepth 1 -maxdepth 1 ! -name venv -exec rm -rf {} + ;;
+esac
 sudo cp -r "$(dirname "$0")"/* "$INSTALL_DIR/"
+# Ni el caché de desarrollo de la PC (pi-client/cache, el de verdad está en
+# /var/cache/spui) ni el bytecode viejo: Python lo regenera.
+sudo rm -rf "$INSTALL_DIR/cache"
+sudo find "$INSTALL_DIR" -path "$INSTALL_DIR/venv" -prune -o -name __pycache__ -type d -exec rm -rf {} +
 sudo chown -R "$RUN_USER:$RUN_GROUP" "$INSTALL_DIR"
 
 # 4. Crear archivo de entorno
@@ -98,15 +133,25 @@ if [ ! -f "$ENV_FILE" ]; then
 # SPUI Pi Client — Variables de entorno
 # EDITAR ANTES DE INICIAR EL SERVICIO
 
-# URL del CMS (sin barra final)
-SPUI_API_URL=http://TU_SERVIDOR/api/spui
+# URL del CMS, sin barra final (docs/09 §11.2).
+#   Servidor (VM de la intranet): https://<servidor>/Intranet/public/api/spui
+#   Desarrollo (WAMP en una PC):  http://intranet/api/spui
+SPUI_API_URL=https://TU_SERVIDOR/Intranet/public/api/spui
 
 # API Key del nodo (generada desde el CMS al crear el nodo)
 SPUI_API_KEY=PEGAR_API_KEY_AQUI
 
-# MQTT (mismo host que el CMS generalmente)
-MQTT_HOST=127.0.0.1
-MQTT_PORT=1883
+# MQTT, sólo por TLS: el broker no acepta el 1883 sin cifrar desde la red.
+# MQTT_HOST es el nombre que figura en el certificado del broker, nunca una IP:
+# con una IP falla la verificación del certificado (docs/09 §11).
+#   Servidor: el mismo nombre que la URL, y MQTT_CA_CERT vacío (certificado
+#             público: se valida con las autoridades del sistema).
+#   Desarrollo: MQTT_HOST=spui-broker.unraf.local (en /etc/hosts) y
+#             MQTT_CA_CERT=/etc/spui/ca.crt (la CA propia del broker).
+MQTT_HOST=TU_SERVIDOR
+MQTT_PORT=8883
+MQTT_TLS=true
+MQTT_CA_CERT=
 
 # Salt para la credencial MQTT. TIENE QUE SER IDÉNTICO al SPUI_MQTT_SALT del
 # CMS (está en su .env.local.php): la contraseña con la que este equipo se
@@ -131,11 +176,20 @@ SPUI_LOG_LEVEL=INFO
 # Sólo cambiarlo si la pantalla queda en negro aunque el log diga "VLC listo":
 # alternativas xcb_xv, gl, glx.
 # SPUI_VOUT=xcb_x11
+
+# Resolución fija, para un TV que no le informa a la Pi sus resoluciones y
+# queda en 1024x768 con franjas negras (docs/09_instalacion_raspberry.md §14):
+# SPUI_RESOLUCION=1920x1080
 EOF
     sudo chmod 640 "$ENV_FILE"
     echo "  IMPORTANTE: editar $ENV_FILE con los valores reales antes de iniciar."
 else
     echo "  $ENV_FILE ya existe — no sobreescrito."
+fi
+# Con el usuario spui, sólo él (y root) leen la configuración: tiene la API key.
+if [ "$RUN_USER" = spui ]; then
+    sudo chgrp spui "$ENV_FILE"
+    sudo chmod 640 "$ENV_FILE"
 fi
 
 # Crear directorios de caché y logs con permisos para el usuario

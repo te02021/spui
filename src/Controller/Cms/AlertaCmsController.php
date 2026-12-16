@@ -4,30 +4,39 @@ declare(strict_types=1);
 
 namespace SPUI\Controller\Cms;
 
+use SPUI\Service\FiltroListado;
+use SPUI\Service\BusquedaListado;
+use SPUI\Service\Paginador;
 use Doctrine\Persistence\ManagerRegistry;
 use SPUI\Entity\AlertaEmergencia;
 use SPUI\Form\AlertaType;
 use SPUI\Repository\AlertaEmergenciaRepository;
 use SPUI\Service\AlcanceReproductorService;
 use SPUI\Service\AlertaPublisherService;
+use SPUI\Service\MediaStorageService;
+use SPUI\Service\UsuarioResolverService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\Form\FormInterface;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
-use Symfony\Component\String\Slugger\SluggerInterface;
 
 #[Route('/spui/alertas')]
 class AlertaCmsController extends AbstractController
 {
     use BloqueoOfflineTrait;
     use CsrfProtegidoTrait;
+    use LimiteSubidaTrait;
 
     /**
      * Sólo mp3/wav — evita la ambigüedad de .ogg (audio vs video, ver
      * MediaController::tipoMime) y alcanza para un clip corto de alarma.
+     *
+     * Validación propia y no MediaStorageService::validar(): ese método sólo
+     * admite imagen/video (el sistema no reproduce audio suelto en pantalla),
+     * con límites pensados para eso — un video institucional puede pesar
+     * mucho más que el clip corto de una alarma.
      */
     private const SONIDO_MIME_PERMITIDOS = ['audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/x-wav', 'audio/wave'];
     private const SONIDO_EXTENSIONES_PERMITIDAS = ['mp3', 'wav'];
@@ -38,14 +47,75 @@ class AlertaCmsController extends AbstractController
         private readonly AlertaPublisherService $publisher,
         private readonly AlcanceReproductorService $alcance,
         private readonly ManagerRegistry $doctrine,
-        private readonly SluggerInterface $slugger,
-        #[Autowire('%kernel.project_dir%/public/uploads/spui')]
-        private readonly string $uploadDir,
+        private readonly MediaStorageService $media,
+        private readonly UsuarioResolverService $usuarios,
     ) {}
 
     private function em()
     {
         return $this->doctrine->getManager('SPUI');
+    }
+
+    /**
+     * Activa la alerta y la publica a sus pantallas: lo mismo para el botón
+     * Activar del listado y para "Guardar y activar" del alta.
+     *
+     * @return string|null Por qué no se activó, en palabras del operador, o null si se activó.
+     */
+    private function activarYPublicar(AlertaEmergencia $alerta): ?string
+    {
+        if ($alerta->haExpirado()) {
+            return 'Su fecha de vencimiento ya pasó.';
+        }
+        if ($motivo = $this->alcance->bloqueoPara($this->alcance->deAlerta($alerta))) {
+            return $motivo;
+        }
+        $alerta->activar();
+        $this->em()->flush();
+        $this->publisher->publicarActivacion($alerta);
+        return null;
+    }
+
+    /** "todas las pantallas" o "3 pantallas", para los avisos. */
+    private function destinoTexto(AlertaEmergencia $alerta): string
+    {
+        if ($alerta->esGlobal()) {
+            return 'todas las pantallas';
+        }
+        $n = $alerta->getPantallas()->count();
+        return $n === 1 ? '1 pantalla' : $n . ' pantallas';
+    }
+
+    /**
+     * HTML del formulario de alerta (alta si $alerta es null).
+     *
+     * Le pasa siempre el peso máximo real del sonido, para que
+     * validacion-vivo.js avise debajo del campo apenas se elige uno demasiado
+     * pesado, sin mandarlo.
+     */
+    private function vistaFormulario(FormInterface $form, ?AlertaEmergencia $alerta = null, ?string $errorSonido = null): string
+    {
+        $vars = [
+            'form'             => $form,
+            'max_bytes_sonido' => $this->limiteArchivoBytes(self::SONIDO_TAMANIO_MAXIMO),
+            'error_sonido'     => $errorSonido,
+        ];
+        if ($alerta !== null) {
+            $vars += ['alerta' => $alerta, 'modo' => 'edicion'];
+        }
+
+        return $this->renderView('@SPUI/alertas/_form.html.twig', $vars);
+    }
+
+    /** Error del archivo de sonido: el form redibujado con el mensaje debajo del campo. */
+    private function errorSonido(Request $request, FormInterface $form, string $mensaje, ?AlertaEmergencia $alerta = null): Response
+    {
+        if (!$request->isXmlHttpRequest()) {
+            $this->addFlash('error', $mensaje);
+            return $this->redirectToRoute('spui_cms_alertas_index');
+        }
+
+        return $this->json(['success' => false, 'html' => $this->vistaFormulario($form, $alerta, $mensaje)]);
     }
 
     /**
@@ -75,15 +145,22 @@ class AlertaCmsController extends AbstractController
                 return 'Formato de sonido no admitido. Se aceptan MP3 y WAV.';
             }
 
-            $this->borrarSonido($alerta->getSonidoArchivo());
+            // Se guarda ANTES de borrar el viejo: si el almacenamiento falla
+            // (S3 caído, disco lleno), la alerta no se queda sin sonido.
+            //
+            // sonidoArchivo guarda la ruta relativa completa
+            // ('uploads/spui/alertas/<nombre>'), igual formato que
+            // Contenido::rutaArchivo — así MediaStorageService::rutaParaUrl()
+            // sabe en qué subcarpeta buscarlo sin adivinar nada.
+            $anterior = $alerta->getSonidoArchivo();
+            $hash     = $this->media->hashArchivoSubido($archivo);
+            $ruta     = $this->media->guardar($archivo, 'alertas');
 
-            $slug     = $this->slugger->slug(pathinfo($archivo->getClientOriginalName(), PATHINFO_FILENAME));
-            $filename = 'alerta-sonido-' . $slug . '-' . uniqid() . '.' . $ext;
-            $archivo->move($this->uploadDir, $filename);
-
-            $alerta->setSonidoArchivo($filename);
-            $alerta->setSonidoHashArchivo(hash_file('sha256', $this->uploadDir . '/' . $filename));
+            $alerta->setSonidoArchivo($ruta);
+            $alerta->setSonidoHashArchivo($hash);
             $alerta->setSonidoNombreOriginal($archivo->getClientOriginalName());
+
+            $this->borrarSonido($anterior);
 
             return null;
         }
@@ -98,22 +175,40 @@ class AlertaCmsController extends AbstractController
         return null;
     }
 
-    private function borrarSonido(?string $archivo): void
+    private function borrarSonido(?string $rutaRelativa): void
     {
-        if ($archivo === null) {
-            return;
-        }
-        $ruta = $this->uploadDir . '/' . basename($archivo);
-        if (is_file($ruta)) {
-            @unlink($ruta);
-        }
+        $this->media->borrar($rutaRelativa);
     }
 
     #[Route('', name: 'spui_cms_alertas_index', methods: ['GET'])]
-    public function index(): Response
+    public function index(Request $request, Paginador $paginador, FiltroListado $filtro, BusquedaListado $busqueda): Response
     {
+        // Buscador (?q=, a medida que se escribe: core/busqueda-lista.js), sobre
+        // e.titulo, e.mensaje.
+        $q      = $busqueda->texto($request);
+        $campos = ['e.titulo', 'e.mensaje'];
+        $joins  = [];
+        $contar = $busqueda->contador($this->repo, $q, $campos, $joins);
+        // Chips de filtro (?estado=…) y de orden (?orden=…), que se combinan;
+        // paginado en el servidor, de a Paginador::POR_PAGINA (?pagina=N).
+        // Con "Todas", las activas siguen arriba de todo.
+        $estado = $filtro->grupo($contar, $request, 'estado', 'Estado', [
+            ''          => ['Todas', []],
+            'activas'   => ['Activas', ['activa' => true]],
+            'inactivas' => ['Inactivas', ['activa' => false]],
+        ]);
+        $orden = $filtro->orden($request, 'orden', 'Orden', [
+            ''      => ['Mayor prioridad primero', ['activa' => 'DESC', 'prioridad' => 'DESC', 'creadaEn' => 'DESC']],
+            'menor' => ['Menor prioridad primero', ['activa' => 'DESC', 'prioridad' => 'ASC', 'creadaEn' => 'DESC']],
+        ]);
+        $paginacion = $paginador->paginarConsulta($busqueda->consulta($this->repo, $estado['criterio'], $q, $campos, $joins, $orden['orden']), $request);
+
         return $this->render('@SPUI/alertas/index.html.twig', [
-            'alertas' => $this->repo->findBy([], ['activa' => 'DESC', 'prioridad' => 'DESC', 'creadaEn' => 'DESC']),
+            'alertas'     => $paginacion['items'],
+            'filtros'     => [$estado, $orden],
+            'paginacion'  => $paginacion,
+            'busqueda'    => $q,
+            'ids_offline' => $this->alcance->idsOfflineDeUnaVez(),
         ]);
     }
 
@@ -127,35 +222,54 @@ class AlertaCmsController extends AbstractController
         ]);
         $form->handleRequest($request);
 
+        if ($request->isMethod('POST') && ($errLimite = $this->excedioLimiteSubida($request))) {
+            if ($request->isXmlHttpRequest()) {
+                return $this->json(['success' => false, 'message' => $errLimite, 'type' => 'error'], 422);
+            }
+            $this->addFlash('error', $errLimite);
+            return $this->redirectToRoute('spui_cms_alertas_index');
+        }
+
         if ($form->isSubmitted() && $form->isValid()) {
             if ($errorSonido = $this->aplicarSonido($alerta, $request)) {
-                // Sin 'html' a propósito: el JS del modal sólo muestra el
-                // flash con 'message' cuando la respuesta NO trae 'html' (si
-                // trae las dos, sólo re-renderiza el form y el mensaje se
-                // pierde en silencio — el archivo es un campo sin mapear al
-                // form, así que no hay dónde mostrar un error inline).
-                if ($request->isXmlHttpRequest()) {
-                    return $this->json(['success' => false, 'message' => $errorSonido, 'type' => 'error'], 422);
-                }
-                $this->addFlash('error', $errorSonido);
-                return $this->redirectToRoute('spui_cms_alertas_index');
+                // Error de campo: se redibuja el form con el mensaje debajo
+                // del sonido (sólo 'html', sin 'message': modal.js ignora el
+                // message cuando hay html). El archivo no es un campo del
+                // FormType, por eso va como variable aparte.
+                return $this->errorSonido($request, $form, $errorSonido);
             }
 
             $alerta->setCreadoPorId((int) $this->getUser()->getId());
             $this->em()->persist($alerta);
             $this->em()->flush();
-            $msg = 'Alerta "' . $alerta->getTitulo() . '" creada.';
-            if ($request->isXmlHttpRequest()) {
-                return $this->json(['success' => true, 'message' => $msg]);
+
+            // "Guardar y activar" (sólo en el alta): primero se guarda, como
+            // "Solo guardar", y después se activa igual que con el botón Activar
+            // del listado. Si no se puede activar (un reproductor del destino
+            // desconectado, o la alerta ya vencida), queda guardada e inactiva,
+            // y el aviso lo dice. Evaluación heurística H1, 15/12/2026.
+            if ($request->request->getString('accion') === 'activar') {
+                $noActivada = $this->activarYPublicar($alerta);
+                $msg = $noActivada === null
+                    ? 'Alerta «' . $alerta->getTitulo() . '» guardada y activada: ya se muestra en ' . $this->destinoTexto($alerta) . '.'
+                    : 'Alerta «' . $alerta->getTitulo() . '» guardada, pero no se activó. ' . $noActivada;
+                $tipo = $noActivada === null ? 'success' : 'warning';
+            } else {
+                $msg  = 'Alerta «' . $alerta->getTitulo() . '» guardada. Todavía no se muestra en ninguna pantalla: '
+                    . 'activala desde el listado cuando corresponda.';
+                $tipo = 'success';
             }
-            $this->addFlash('success', $msg);
+            if ($request->isXmlHttpRequest()) {
+                return $this->json(['success' => true, 'message' => $msg, 'type' => $tipo]);
+            }
+            $this->addFlash($tipo, $msg);
             return $this->redirectToRoute('spui_cms_alertas_index');
         }
 
         if ($request->isXmlHttpRequest()) {
             return $this->json([
-                'title' => 'Nueva alerta de emergencia',
-                'html'  => $this->renderView('@SPUI/alertas/_form.html.twig', ['form' => $form]),
+                'title' => 'Nueva alerta',
+                'html'  => $this->vistaFormulario($form),
             ]);
         }
 
@@ -174,7 +288,10 @@ class AlertaCmsController extends AbstractController
         if ($request->isXmlHttpRequest()) {
             return $this->json([
                 'title' => 'Alerta: ' . $alerta->getTitulo(),
-                'html'  => $this->renderView('@SPUI/alertas/_view.html.twig', ['alerta' => $alerta]),
+                'html'  => $this->renderView('@SPUI/alertas/_view.html.twig', [
+                    'alerta'           => $alerta,
+                    'creado_por_email' => $this->usuarios->email($alerta->getCreadoPorId()),
+                ]),
             ]);
         }
 
@@ -218,17 +335,21 @@ class AlertaCmsController extends AbstractController
         ]);
         $form->handleRequest($request);
 
+        if ($request->isMethod('POST') && ($errLimite = $this->excedioLimiteSubida($request))) {
+            if ($request->isXmlHttpRequest()) {
+                return $this->json(['success' => false, 'message' => $errLimite, 'type' => 'error'], 422);
+            }
+            $this->addFlash('error', $errLimite);
+            return $this->redirectToRoute('spui_cms_alertas_index');
+        }
+
         if ($form->isSubmitted() && $form->isValid()) {
             if ($errorSonido = $this->aplicarSonido($alerta, $request)) {
-                if ($request->isXmlHttpRequest()) {
-                    return $this->json(['success' => false, 'message' => $errorSonido, 'type' => 'error'], 422);
-                }
-                $this->addFlash('error', $errorSonido);
-                return $this->redirectToRoute('spui_cms_alertas_index');
+                return $this->errorSonido($request, $form, $errorSonido, $alerta);
             }
 
             $this->em()->flush();
-            $msg = 'Alerta "' . $alerta->getTitulo() . '" actualizada.';
+            $msg = 'Alerta «' . $alerta->getTitulo() . '» actualizada.';
             if ($request->isXmlHttpRequest()) {
                 return $this->json(['success' => true, 'message' => $msg]);
             }
@@ -239,7 +360,7 @@ class AlertaCmsController extends AbstractController
         if ($request->isXmlHttpRequest()) {
             return $this->json([
                 'title' => 'Editar: ' . $alerta->getTitulo(),
-                'html'  => $this->renderView('@SPUI/alertas/_form.html.twig', ['form' => $form, 'alerta' => $alerta, 'modo' => 'edicion']),
+                'html'  => $this->vistaFormulario($form, $alerta),
             ]);
         }
 
@@ -274,10 +395,8 @@ class AlertaCmsController extends AbstractController
             return $r;
         }
 
-        $alerta->activar();
-        $this->em()->flush();
-        $this->publisher->publicarActivacion($alerta, $request->getSchemeAndHttpHost());
-        $msg = 'Alerta "' . $alerta->getTitulo() . '" ACTIVADA. Reproductores notificados vía MQTT.';
+        $this->activarYPublicar($alerta);
+        $msg = 'Alerta «' . $alerta->getTitulo() . '» activada: ya se muestra en ' . $this->destinoTexto($alerta) . '.';
         if ($request->isXmlHttpRequest()) {
             return $this->json(['success' => true, 'message' => $msg]);
         }
@@ -308,7 +427,7 @@ class AlertaCmsController extends AbstractController
         $alerta->desactivar();
         $this->em()->flush();
         $this->publisher->publicarDesactivacion($alerta);
-        $msg = 'Alerta "' . $alerta->getTitulo() . '" desactivada.';
+        $msg = 'Alerta «' . $alerta->getTitulo() . '» desactivada.';
         if ($request->isXmlHttpRequest()) {
             return $this->json(['success' => true, 'message' => $msg]);
         }
@@ -336,7 +455,7 @@ class AlertaCmsController extends AbstractController
         $this->borrarSonido($alerta->getSonidoArchivo());
         $this->em()->remove($alerta);
         $this->em()->flush();
-        $msg = 'Alerta "' . $titulo . '" eliminada.';
+        $msg = 'Alerta «' . $titulo . '» eliminada.';
         if ($request->isXmlHttpRequest()) {
             return $this->json(['success' => true, 'message' => $msg]);
         }
@@ -358,15 +477,21 @@ class AlertaCmsController extends AbstractController
             throw $this->createNotFoundException();
         }
 
-        $ruta = $this->uploadDir . '/' . basename($alerta->getSonidoArchivo());
-        if (!is_file($ruta)) {
+        $rutaRelativa = $alerta->getSonidoArchivo();
+
+        // No BinaryFileResponse: eso sólo sirve un archivo del disco local, y
+        // con S3 el sonido no vive ahí. media->leer() abstrae los dos casos
+        // igual que ya hace MediaController para la Pi — acá el destino es el
+        // navegador del CMS, no la Pi, pero el mecanismo es el mismo.
+        $contenido = $this->media->leer($rutaRelativa);
+        if ($contenido === null) {
             throw $this->createNotFoundException();
         }
 
-        $response = new BinaryFileResponse($ruta);
+        $response = new Response($contenido, Response::HTTP_OK);
         $response->headers->set(
             'Content-Type',
-            str_ends_with(strtolower($ruta), '.wav') ? 'audio/wav' : 'audio/mpeg',
+            str_ends_with(strtolower($rutaRelativa), '.wav') ? 'audio/wav' : 'audio/mpeg',
         );
         return $response;
     }

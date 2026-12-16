@@ -1,0 +1,14 @@
+{# Etiqueta del estado de una regla (listado y modal Ver). "En horario" es que su
+   horario incluye este momento; si hay otra regla de más prioridad para la misma
+   pantalla, se muestra esa. El cálculo es HorarioProgramacionService::estado(). #}
+{%- if estado == 'en_horario' -%}
+    <span class="spui-etiqueta is-ok" title="Su horario incluye este momento"><span class="spui-etiqueta-latido"></span>En horario</span>
+{%- elseif estado == 'fuera_de_horario' -%}
+    <span class="spui-etiqueta" title="Activa: se muestra en su horario">Fuera de horario</span>
+{%- elseif estado == 'por_empezar' -%}
+    <span class="spui-etiqueta" title="Activa: todavía no empezó su vigencia">Desde el {{ prog.fechaInicio|date('d/m') }}</span>
+{%- elseif estado == 'vencida' -%}
+    <span class="spui-etiqueta is-aviso" title="Su vigencia ya terminó: no se muestra más">Vencida</span>
+{%- else -%}
+    <span class="spui-etiqueta" title="Desactivada: no se muestra hasta activarla">Inactiva</span>
+{%- endif -%}

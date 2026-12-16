@@ -1,112 +1,141 @@
-{{ form_start(form, {'attr': {'data-spui-ajax': '1', 'novalidate': 'novalidate'}}) }}
+{# Alta y edición de una alerta (rediseñado el 05/11/2026). A qué pantallas llega es una
+   decisión explícita: en el alta no viene nada elegido, porque antes, sin marcar ninguna,
+   la alerta salía a todo el campus (AlertaType). #}
+{% import '@SPUI/_macros/form.html.twig' as f %}
+{{ form_start(form, {'attr': {'data-spui-ajax': '1', 'novalidate': 'novalidate', 'class': 'spui-form'}}) }}
 
 {# Errores del form raíz (típicamente el CSRF vencido). Sin esto el modal se
    recargaba sin ningún mensaje y el guardado parecía no responder. #}
 {% for e in form.vars.errors %}
-    <div class="alert alert-danger mb-3">{{ e.message }}</div>
+    <div class="alert alert-danger mb-0">{{ e.message }}</div>
 {% endfor %}
 
-<div class="mb-3">
-    {{ form_label(form.titulo) }}
-    {{ form_widget(form.titulo) }}
-    {% for e in form.titulo.vars.errors %}
-        <p class="text-danger small mt-1">{{ e.message }}</p>
-    {% endfor %}
-</div>
-
-<div class="mb-3">
-    {{ form_label(form.mensaje) }}
-    {{ form_widget(form.mensaje) }}
-    {% for e in form.mensaje.vars.errors %}
-        <p class="text-danger small mt-1">{{ e.message }}</p>
-    {% endfor %}
-</div>
-
-<div class="row g-3 mb-3 justify-content-center">
-    <div class="col-auto spui-hora-field">
-        {{ form_label(form.prioridad) }}
-        {{ form_widget(form.prioridad) }}
-        {% for e in form.prioridad.vars.errors %}
-            <p class="text-danger small mt-1">{{ e.message }}</p>
-        {% endfor %}
-        <small class="text-muted mt-1 d-block text-center">Mayor número = mayor prioridad.</small>
+<section class="spui-ver-seccion" aria-labelledby="spui-form-mensaje">
+    <h5 class="spui-ver-titulo" id="spui-form-mensaje">Mensaje</h5>
+    {# La fila se acomoda al ancho del bloque, no al de la pantalla (style.css, .spui-form-fila-alerta):
+       cada campo tiene un mínimo en el que entra completo, y si no entran los tres, el título pasa arriba. #}
+    <div class="spui-ver-bloque spui-form-medido">
+        <div class="spui-form-fila-alerta">
+            <div>{{ f.campo(form.titulo) }}</div>
+            <div>
+                {{ f.campo(form.prioridad) }}
+                <small class="spui-form-ayuda">Más alto, más prioridad.</small>
+            </div>
+            <div class="spui-fecha-field">{{ f.campo(form.expiraEn) }}</div>
+        </div>
+        <div class="spui-form-separado">{{ f.campo(form.mensaje) }}</div>
     </div>
-    <div class="col-auto spui-hora-field">
-        {{ form_label(form.expiraEn) }}
-        {{ form_widget(form.expiraEn) }}
-        {% for e in form.expiraEn.vars.errors %}
-            <p class="text-danger small mt-1">{{ e.message }}</p>
-        {% endfor %}
+</section>
+
+<section class="spui-ver-seccion" aria-labelledby="spui-form-destino">
+    <h5 class="spui-ver-titulo" id="spui-form-destino">¿A qué pantallas llega?</h5>
+    {# Fichas (15/12/2026, pedido de Mateo): el alcance en dos fichas y, con "Elegir
+       pantallas", una ficha de ancho fijo por pantalla, una al lado de la otra, con
+       desplazamiento horizontal cuando no entran. Antes era una lista estirada a todo
+       el ancho. Las casillas y los radios son los reales del form (los que viajan),
+       ocultos; la ficha es su <label>. validacion-vivo.js pide una opción de cada
+       grupo antes de enviar (data-spui-requiere-alguno), con los textos del servidor
+       (AlertaType). #}
+    <div class="spui-ver-bloque spui-alerta-alcance" data-spui-alcance>
+        <div data-spui-campo>
+            <div class="spui-chips" role="radiogroup" aria-labelledby="spui-form-destino"
+                 data-spui-requiere-alguno="Elegí a qué pantallas llega la alerta.">
+                {% for op in form.alcance %}
+                    <input type="radio" class="spui-opcion-input" name="{{ op.vars.full_name }}" id="{{ op.vars.id }}"
+                           value="{{ op.vars.value }}" {{ op.vars.checked ? 'checked' }}>
+                    <label class="spui-chip" for="{{ op.vars.id }}">
+                        <img src="{{ asset(op.vars.value == 'todas' ? 'unraf-ui/icons/broadcast.svg' : 'unraf-ui/icons/monitor.svg') }}" alt="">
+                        {{ op.vars.label }}
+                    </label>
+                {% endfor %}
+                {% do form.alcance.setRendered() %}
+            </div>
+            {% for e in form.alcance.vars.errors %}<p class="spui-campo-error">{{ e.message }}</p>{% endfor %}
+        </div>
+        <p class="spui-ver-texto" data-spui-si-alcance="todas" hidden>La alerta interrumpe <strong>todas las pantallas</strong> del sistema.</p>
+        <div data-spui-si-alcance="elegir" data-spui-campo hidden>
+            {% if form.pantallas|length > 0 %}
+                <div class="spui-alerta-destinos" role="group" aria-label="Pantallas que reciben la alerta"
+                     data-spui-requiere-alguno="Elegí al menos una pantalla.">
+                    {% for pantalla in form.pantallas %}
+                        {# El label del form es "Pantalla — Edificio": se separa en dos renglones. #}
+                        {% set partes = pantalla.vars.label|split(' — ', 2) %}
+                        <input type="checkbox" class="spui-opcion-input" name="{{ pantalla.vars.full_name }}" id="{{ pantalla.vars.id }}"
+                               value="{{ pantalla.vars.value }}" {{ pantalla.vars.checked ? 'checked' }}>
+                        <label class="spui-chip-pantalla" for="{{ pantalla.vars.id }}" title="{{ pantalla.vars.label }}">
+                            <span class="spui-chip-pantalla-nombre" data-spui-nombre>{{ partes[0] }}</span>
+                            {% if partes[1] is defined %}<small class="spui-chip-pantalla-lugar">{{ partes[1] }}</small>{% endif %}
+                        </label>
+                        {% do pantalla.setRendered() %}
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="spui-ver-texto">No hay pantallas cargadas todavía.</p>
+            {% endif %}
+            {% do form.pantallas.setRendered() %}
+            {% for e in form.pantallas.vars.errors %}<p class="spui-campo-error">{{ e.message }}</p>{% endfor %}
+        </div>
     </div>
-</div>
+</section>
 
-<div class="mb-4">
-    {{ form_label(form.contenido) }}
-    {{ form_widget(form.contenido) }}
-    {% for e in form.contenido.vars.errors %}
-        <p class="text-danger small mt-1">{{ e.message }}</p>
-    {% endfor %}
-    <small class="text-muted d-block mt-1">Si se selecciona, los reproductores mostrarán esta imagen/video junto al mensaje.</small>
-</div>
-
-{# Campo sin mapear al form (igual que 'archivo' en el de Contenido): se lee
-   directo de request.files en el controller, ver AlertaCmsController::aplicarSonido().
-   El JS (alerta-sonido-field.js) arma la preview del archivo recién elegido y
-   maneja el botón de quitar — ver ese archivo para el detalle de por qué el
-   flag 'sonido_quitar' queda prendido en vez de usarse un checkbox aparte. #}
-{% set tieneSonido = alerta is defined and alerta.sonidoArchivo %}
-<div class="mb-4 spui-sonido-field" data-spui-sonido-field>
-    <div class="spui-sonido-field-header">
-        <label class="unraf-form-label">Sonido de alerta (opcional)</label>
-        <label class="unraf-btn spui-btn-back unraf-btn-icon spui-file-trigger" title="Elegir archivo de sonido">
-            <img src="{{ asset('unraf-ui/icons/upload-simple.svg') }}" class="spui-action-icon" alt="Elegir archivo de sonido">
-            <input type="file" name="sonido_archivo" accept="audio/mpeg,audio/wav,.mp3,.wav" data-spui-sonido-input>
-        </label>
+<section class="spui-ver-seccion" aria-labelledby="spui-form-adjuntos">
+    <h5 class="spui-ver-titulo" id="spui-form-adjuntos">Adjuntos</h5>
+    {# Una sola fila: el contenido, el sonido cargado (si hay) y el botón, en ese orden. #}
+    <div class="spui-ver-bloque spui-form-medido">
+    <div class="spui-form-adjuntos">
+        <div>
+            {{ f.campo(form.contenido) }}
+            <small class="spui-form-ayuda">Se muestra junto al mensaje.</small>
+        </div>
+        {# Campo sin mapear al form (igual que 'archivo' en el de Contenido): se lee directo de
+           request.files en el controller, ver AlertaCmsController::aplicarSonido(). El JS
+           (alerta-sonido-field.js) arma la preview y maneja el botón de quitar. #}
+        {% set tieneSonido = alerta is defined and alerta.sonidoArchivo %}
+        <div class="spui-sonido-field" data-spui-sonido-field data-spui-campo>
+            <span class="unraf-form-label d-block">Sonido (opcional)</span>
+            <div class="spui-sonido-linea">
+                <div class="spui-sonido-row" data-spui-sonido-row {{ tieneSonido ? '' : 'hidden' }}>
+                    <audio controls preload="none" {% if tieneSonido %}src="{{ path('spui_cms_alertas_sonido_preview', {id: alerta.id}) }}"{% endif %}></audio>
+                    <span class="spui-sonido-nombre">{{ tieneSonido ? (alerta.sonidoNombreOriginal ?? 'sonido personalizado') : '' }}</span>
+                    <button type="button" class="unraf-btn spui-btn-eliminar unraf-btn-icon" data-spui-sonido-quitar title="Quitar sonido">
+                        <img src="{{ asset('unraf-ui/icons/trash.svg') }}" class="spui-action-icon" alt="Quitar">
+                    </button>
+                </div>
+                <label class="spui-file-trigger spui-sonido-btn">
+                    <img src="{{ asset('unraf-ui/icons/music-notes.svg') }}" alt="">
+                    {# El texto lo cambia alerta-sonido-field.js: "Cambiar" mientras haya un sonido. #}
+                    <span data-spui-sonido-btn-texto>{{ tieneSonido ? 'Cambiar' : 'Elegir sonido' }}</span>
+                    <input type="file" name="sonido_archivo" accept="audio/mpeg,audio/wav,.mp3,.wav" data-spui-sonido-input
+                           data-spui-formatos="mp3,wav" data-spui-formatos-texto="MP3 o WAV"
+                           {% if max_bytes_sonido is defined %}data-spui-max-bytes="{{ max_bytes_sonido }}"{% endif %}>
+                </label>
+            </div>
+            <input type="hidden" name="sonido_quitar" value="0" data-spui-sonido-quitar-flag>
+            <small class="spui-form-ayuda">MP3 o WAV, hasta 5 MB. Sin archivo, suena un tono de alerta.</small>
+            {% if error_sonido is defined and error_sonido %}<p class="spui-campo-error">{{ error_sonido }}</p>{% endif %}
+        </div>
     </div>
+    </div>
+</section>
 
-    <div class="spui-sonido-row" data-spui-sonido-row {{ tieneSonido ? '' : 'hidden' }}>
-        <audio controls preload="none" {% if tieneSonido %}src="{{ path('spui_cms_alertas_sonido_preview', {id: alerta.id}) }}"{% endif %}></audio>
-        <span class="spui-sonido-nombre">{{ tieneSonido ? (alerta.sonidoNombreOriginal ?? 'sonido personalizado') : '' }}</span>
-        <button type="button" class="unraf-btn spui-btn-eliminar unraf-btn-icon" data-spui-sonido-quitar title="Quitar sonido">
-            <img src="{{ asset('unraf-ui/icons/trash.svg') }}" class="spui-action-icon" alt="Quitar">
+{% if modo|default('alta') == 'edicion' %}
+    {{ f.pie('spui-btn-editar') }}
+{% else %}
+    {# Alta: "Solo guardar" deja la alerta inactiva; "Guardar y activar" la guarda y la
+       activa igual que el botón Activar del listado, con la misma confirmación (modal.js,
+       data-spui-confirmar, en un modal propio). "Solo guardar" va primero: es el que usa Enter, que nunca
+       tiene que activar una alerta por accidente. Evaluación heurística H1, 15/12/2026. #}
+    <div class="spui-form-pie d-flex spui-form-pie-alerta">
+        <button type="button" class="unraf-btn spui-btn-back" data-spui-close>Cancelar</button>
+        <button type="submit" name="accion" value="guardar" class="unraf-btn spui-btn-crear">Solo guardar</button>
+        <button type="submit" name="accion" value="activar" class="unraf-btn spui-btn-activar"
+                data-spui-confirm-titulo="¿Guardar y activar la alerta?"
+                data-spui-confirmar="Va a interrumpir de inmediato lo que muestran {destino}."
+                data-spui-confirm-label="Guardar y activar"
+                data-spui-variant="activar">
+            <img src="{{ asset('unraf-ui/icons/lightning.svg') }}" class="spui-action-icon" alt=""> Guardar y activar
         </button>
     </div>
-
-    <input type="hidden" name="sonido_quitar" value="0" data-spui-sonido-quitar-flag>
-
-    <small class="text-muted d-block mt-1">
-        MP3 o WAV, hasta 5 MB. Si no se sube ninguno, el reproductor emite un tono generado automáticamente.
-    </small>
-</div>
-
-<div class="mb-4">
-    {{ form_label(form.pantallas) }}
-    <small class="text-muted d-block mb-2">
-        Si no elegís ninguna, la alerta llega a <strong>todas las pantallas</strong>.
-    </small>
-    {% if form.pantallas|length > 0 %}
-        {# form_row() ya emite el checkbox y su etiqueta (tema bootstrap_5).
-           Antes acá se agregaba un <span> con pantalla.vars.label además del
-           widget, y el nombre de cada pantalla salía escrito dos veces. #}
-        <div class="spui-alerta-destinos">
-            {% for pantalla in form.pantallas %}
-                <div class="spui-alerta-destino form-check">
-                    {{ form_widget(pantalla) }}
-                    {{ form_label(pantalla) }}
-                </div>
-            {% endfor %}
-        </div>
-    {% else %}
-        <p class="spui-view-empty mb-0">No hay pantallas cargadas todavía.</p>
-    {% endif %}
-    {% for e in form.pantallas.vars.errors %}
-        <p class="text-danger small mt-1">{{ e.message }}</p>
-    {% endfor %}
-</div>
-
-<div class="d-flex justify-content-end gap-2 pt-3 border-top">
-    <button type="button" class="unraf-btn spui-btn-back" data-spui-close>Cancelar</button>
-    <button type="submit" class="unraf-btn {{ modo|default('alta') == 'edicion' ? 'spui-btn-editar' : 'spui-btn-crear' }}">Guardar</button>
-</div>
+{% endif %}
 
 {{ form_end(form) }}

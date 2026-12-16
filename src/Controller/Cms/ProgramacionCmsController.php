@@ -4,12 +4,17 @@ declare(strict_types=1);
 
 namespace SPUI\Controller\Cms;
 
+use SPUI\Service\FiltroListado;
+use SPUI\Service\BusquedaListado;
+use SPUI\Service\Paginador;
 use Doctrine\Persistence\ManagerRegistry;
 use SPUI\Entity\Programacion;
 use SPUI\Form\ProgramacionType;
 use SPUI\Repository\ProgramacionRepository;
 use SPUI\Service\AlcanceReproductorService;
 use SPUI\Service\ComandoPublisherService;
+use SPUI\Service\UsuarioResolverService;
+use SPUI\Service\HorarioProgramacionService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -26,6 +31,8 @@ class ProgramacionCmsController extends AbstractController
         private readonly AlcanceReproductorService $alcance,
         private readonly ComandoPublisherService $comandoPublisher,
         private readonly ManagerRegistry $doctrine,
+        private readonly UsuarioResolverService $usuarios,
+        private readonly HorarioProgramacionService $horario,
     ) {}
 
     private function em()
@@ -34,10 +41,44 @@ class ProgramacionCmsController extends AbstractController
     }
 
     #[Route('', name: 'spui_cms_programacion_index', methods: ['GET'])]
-    public function index(): Response
+    public function index(Request $request, Paginador $paginador, FiltroListado $filtro, BusquedaListado $busqueda): Response
     {
+        // Buscador (?q=, a medida que se escribe: core/busqueda-lista.js), sobre
+        // pl.nombre, pa.nombre, u.sector, ue.nombre, ed.nombre.
+        $q      = $busqueda->texto($request);
+        $campos = ['pl.nombre', 'pa.nombre', 'u.sector', 'ue.nombre', 'ed.nombre'];
+        $joins  = ['pl' => 'e.playlist', 'pa' => 'e.pantalla', 'u' => 'e.ubicacion', 'ue' => 'u.edificio', 'ed' => 'e.edificio'];
+        $contar = $busqueda->contador($this->repo, $q, $campos, $joins);
+        // Chips de filtro (?estado=…) y de orden (?orden=…), que se combinan;
+        // paginado en el servidor, de a Paginador::POR_PAGINA (?pagina=N).
+        $estado = $filtro->grupo($contar, $request, 'estado', 'Estado', [
+            ''          => ['Todas', []],
+            'activas'   => ['Activas', ['activo' => true]],
+            'inactivas' => ['Inactivas', ['activo' => false]],
+        ]);
+        $orden = $filtro->orden($request, 'orden', 'Orden', [
+            ''      => ['Mayor prioridad primero', ['prioridad' => 'DESC', 'creadoEn' => 'DESC']],
+            'menor' => ['Menor prioridad primero', ['prioridad' => 'ASC', 'creadoEn' => 'DESC']],
+        ]);
+        $paginacion = $paginador->paginarConsulta($busqueda->consulta($this->repo, $estado['criterio'], $q, $campos, $joins, $orden['orden']), $request);
+
+        // Si cada regla está en horario ahora (no sólo si está activa: "Activa" a las
+        // 19:05 de una regla de 19:06 confundía, 15/12/2026), y cuándo cambia eso,
+        // para que la página se refresque sola justo ahí (refresco-en.js).
+        $ahora   = new \DateTimeImmutable();
+        $estados = [];
+        foreach ($paginacion['items'] as $p) {
+            $estados[$p->getId()] = $this->horario->estado($p, $ahora);
+        }
+        $activas = array_filter($paginacion['items'], fn(Programacion $p) => $p->isActivo());
+
         return $this->render('@SPUI/programacion/index.html.twig', [
-            'programaciones' => $this->repo->findBy([], ['prioridad' => 'DESC', 'creadoEn' => 'DESC']),
+            'estados'        => $estados,
+            'refrescar_en'   => $this->horario->segundosHasta($this->horario->proximoCambio($activas, $ahora), $ahora) + 2,
+            'programaciones' => $paginacion['items'],
+            'filtros'        => [$estado, $orden],
+            'paginacion'      => $paginacion,
+            'busqueda'        => $q,
             'dias'           => ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'],
             'ids_offline'    => $this->alcance->idsOfflineDeUnaVez(),
         ]);
@@ -52,8 +93,12 @@ class ProgramacionCmsController extends AbstractController
 
         if ($request->isXmlHttpRequest()) {
             return $this->json([
-                'title' => 'Regla de programación',
-                'html'  => $this->renderView('@SPUI/programacion/_view.html.twig', ['prog' => $prog]),
+                'title' => $prog->getPlaylist()?->getNombre() ?? 'Regla de programación',
+                'html'  => $this->renderView('@SPUI/programacion/_view.html.twig', [
+                    'prog'             => $prog,
+                    'estado'           => $this->horario->estado($prog, new \DateTimeImmutable()),
+                    'creado_por_email' => $this->usuarios->email($prog->getCreadoPorId()),
+                ]),
             ]);
         }
 
@@ -64,6 +109,8 @@ class ProgramacionCmsController extends AbstractController
     public function nueva(Request $request): Response
     {
         $prog = new Programacion();
+        // Por defecto rige desde hoy: es lo habitual y evita un campo vacío obligatorio (H8, 15/12/2026).
+        $prog->setFechaInicio(new \DateTimeImmutable('today'));
         $form = $this->createForm(ProgramacionType::class, $prog, [
             'action' => $this->generateUrl('spui_cms_programacion_nueva_form'),
         ]);
@@ -73,7 +120,7 @@ class ProgramacionCmsController extends AbstractController
             $diasArray = $form->get('diasSemana')->getData() ?? [];
             $bitmask   = 0;
             foreach ($diasArray as $bit) { $bitmask |= (1 << (int) $bit); }
-            $prog->setDiasSemana($bitmask ?: 127);
+            $prog->setDiasSemana($bitmask);
             $prog->setCreadoPorId((int) $this->getUser()->getId());
 
             // El objeto ya está poblado por el formulario, así que se puede
@@ -125,7 +172,7 @@ class ProgramacionCmsController extends AbstractController
             $diasArray = $form->get('diasSemana')->getData() ?? [];
             $bitmask   = 0;
             foreach ($diasArray as $bit) { $bitmask |= (1 << (int) $bit); }
-            $prog->setDiasSemana($bitmask ?: 127);
+            $prog->setDiasSemana($bitmask);
 
             $reproductores = $this->alcance->deProgramacion($prog);
             if ($r = $this->bloquearSiOffline($reproductores, $request, 'spui_cms_programacion_index')) {

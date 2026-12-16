@@ -38,17 +38,9 @@ class Pantalla
     #[ORM\JoinColumn(nullable: true)]
     private ?Playlist $playlistFallback = null;
 
-    #[ORM\Column(length: 45, nullable: true)]
-    private ?string $ipAddress = null;
-
-    #[ORM\Column(length: 17, nullable: true)]
-    private ?string $macAddress = null;
-
-    #[ORM\Column(type: 'smallint', options: ['unsigned' => true])]
-    private int $resolucionAncho = 1920;
-
-    #[ORM\Column(type: 'smallint', options: ['unsigned' => true])]
-    private int $resolucionAlto = 1080;
+    // IP, MAC y resolución se sacaron el 30/10/2026: se cargaban a mano, nada
+    // los usaba (la Pi reproduce a pantalla completa en lo que detecta por
+    // HDMI e informa su propia red) y se desactualizaban solos.
 
     #[ORM\Column(enumType: EstadoPantalla::class)]
     private EstadoPantalla $estado = EstadoPantalla::Activo;
@@ -104,20 +96,16 @@ class Pantalla
     public function getPlaylistFallback(): ?Playlist { return $this->playlistFallback; }
     public function setPlaylistFallback(?Playlist $playlist): static { $this->playlistFallback = $playlist; return $this; }
 
-    public function getIpAddress(): ?string { return $this->ipAddress; }
-    public function setIpAddress(?string $ipAddress): static { $this->ipAddress = $ipAddress; return $this; }
-
-    public function getMacAddress(): ?string { return $this->macAddress; }
-    public function setMacAddress(?string $macAddress): static { $this->macAddress = $macAddress; return $this; }
-
-    public function getResolucionAncho(): int { return $this->resolucionAncho; }
-    public function setResolucionAncho(int $resolucionAncho): static { $this->resolucionAncho = $resolucionAncho; return $this; }
-
-    public function getResolucionAlto(): int { return $this->resolucionAlto; }
-    public function setResolucionAlto(int $resolucionAlto): static { $this->resolucionAlto = $resolucionAlto; return $this; }
-
     public function getEstado(): EstadoPantalla { return $this->estado; }
-    public function setEstado(EstadoPantalla $estado): static { $this->estado = $estado; return $this; }
+
+    /** El switch Activa/Inactiva del formulario (PantallaType) lee y escribe por acá. */
+    public function isActiva(): bool { return $this->estado === EstadoPantalla::Activo; }
+    public function setActiva(?bool $activa): static
+    {
+        $this->estado = $activa ? EstadoPantalla::Activo : EstadoPantalla::Inactivo;
+        return $this;
+    }
+    public function setEstado(?EstadoPantalla $estado): static { if ($estado !== null) { $this->estado = $estado; } return $this; }
 
     public function getCreadoEn(): DateTimeImmutable { return $this->creadoEn; }
     public function getActualizadoEn(): DateTimeImmutable { return $this->actualizadoEn; }

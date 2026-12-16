@@ -1,88 +1,118 @@
-{{ form_start(form, {'attr': {'data-spui-ajax': '1', 'novalidate': 'novalidate', 'enctype': 'multipart/form-data'}}) }}
+{# Alta de un contenido (rediseñado el 05/11/2026). La edición (_edit_form) comparte la
+   parte de presentación, pero es otro archivo: sus campos viajan con otros nombres.
+   content-type-fields.js muestra lo que corresponde a cada tipo. #}
+{% import '@SPUI/_macros/form.html.twig' as f %}
+{{ form_start(form, {'attr': {'data-spui-ajax': '1', 'novalidate': 'novalidate', 'enctype': 'multipart/form-data', 'class': 'spui-form'}}) }}
 
-{# Archivo/texto/QR no son campos del FormType, así que sus errores llegan por
-   acá y no por form.vars.errors. #}
-{% if error|default(null) %}
-    <div class="alert alert-danger mb-3">{{ error }}</div>
-{% endif %}
+{# Archivo, texto y los datos del código QR no son campos del FormType, así que
+   sus errores llegan en `errores` (name del campo → mensaje) y se muestran
+   debajo de cada uno, no por form.vars.errors. #}
+{% set err = errores|default({}) %}
 
 {# Errores del form raíz (típicamente el CSRF vencido). Sin esto el modal se
    recargaba en blanco de errores y el guardado parecía no responder. #}
 {% for e in form.vars.errors %}
-    <div class="alert alert-danger mb-3">{{ e.message }}</div>
+    <div class="alert alert-danger mb-0">{{ e.message }}</div>
 {% endfor %}
 
-<div class="row g-2 mb-3">
-    <div class="col">
-        {{ form_label(form.titulo) }}
-        {{ form_widget(form.titulo) }}
-        {% for e in form.titulo.vars.errors %}
-            <p class="text-danger small mt-1">{{ e.message }}</p>
-        {% endfor %}
-    </div>
-    <div class="col-12 col-sm-auto" style="min-width:160px">
-        {{ form_label(form.tipo) }}
-        {{ form_widget(form.tipo) }}
-        {% for e in form.tipo.vars.errors %}
-            <p class="text-danger small mt-1">{{ e.message }}</p>
-        {% endfor %}
-    </div>
-</div>
-
-<div class="mb-3">
-    {{ form_label(form.duracionSegundos) }}
-    <div class="spui-input-with-addon">
-        {{ form_widget(form.duracionSegundos) }}
-        {% for e in form.duracionSegundos.vars.errors %}
-            <p class="text-danger small mt-1">{{ e.message }}</p>
-        {% endfor %}
-        <span class="spui-input-addon">seg <small class="text-muted">(vacío = permanente)</small></span>
-    </div>
-    <small class="text-muted d-block mt-1">Puede sobreescribirse por ítem en la playlist.</small>
-</div>
-
-<div id="campoArchivo" class="mb-3" style="display:none">
-    <label class="unraf-form-label">Archivo <span class="text-danger">*</span></label>
-    <input type="file" name="archivo" id="archivoInput" class="form-control" accept="image/*,video/*">
-    <small class="text-muted">Imágenes: JPG, PNG, GIF, WebP. Video: MP4, WebM.</small>
-</div>
-
-<div id="campoTexto" class="mb-3" style="display:none">
-    <label class="unraf-form-label" id="labelTexto">Texto <span class="text-danger">*</span></label>
-    <textarea name="contenido_texto" id="textareaTexto" class="unraf-form-control" rows="4" placeholder="Ingresá el texto a mostrar…">{{ contenido_texto|default('') }}</textarea>
-</div>
-
-<div id="campoCronograma" class="mb-3" style="display:none">
-    <div class="p-3" style="background:#f0f7ff;border:1px solid #b8d4ec;border-radius:.5rem">
-        <strong style="color:var(--unraf-azul)">Cronograma de actividades</strong><br>
-        <small class="text-muted">Después de guardar serás redirigido al editor de ítems donde podés agregar horarios, materias y eventos.</small>
-    </div>
-</div>
-
-<div id="campoQr" class="mb-3" style="display:none">
-    <label class="unraf-form-label" for="codigoQrSelect">Código QR <span class="text-danger">*</span></label>
-    {% if codigos_qr|default([])|length > 0 %}
-        <select name="codigo_qr_id" id="codigoQrSelect" class="unraf-form-select">
-            <option value="">— seleccionar —</option>
-            {% for c in codigos_qr %}
-                <option value="{{ c.id }}"{% if codigo_qr_id|default(null) == c.id %} selected{% endif %}>{{ c.etiqueta }} — {{ c.urlDestino|slice(0, 60) }}{% if c.urlDestino|length > 60 %}…{% endif %}</option>
-            {% endfor %}
-        </select>
-        <small class="text-muted d-block mt-1">
-            La imagen del QR se genera automáticamente. Los escaneos se cuentan y podés cambiar
-            el destino después sin volver a publicar el contenido.
-        </small>
-    {% else %}
-        <div class="alert alert-info mb-0">
-            No hay códigos QR creados todavía.<br>
-            <small>Creá uno desde <strong>Códigos QR</strong> y volvé acá para mostrarlo en pantalla.</small>
+<section class="spui-ver-seccion" aria-labelledby="spui-form-datos">
+    <h5 class="spui-ver-titulo" id="spui-form-datos">Datos</h5>
+    <div class="spui-ver-bloque">
+        {# El tipo se elige con botones; el <select> real sigue siendo el que viaja y el que mira el resto del script. #}
+        <div data-spui-campo>
+            <span class="unraf-form-label d-block" id="spui-form-tipo-lbl">Tipo</span>
+            <div class="spui-opciones" role="radiogroup" aria-labelledby="spui-form-tipo-lbl">
+                {% for op in form.tipo.vars.choices %}
+                    <input type="radio" class="spui-opcion-input" name="spui_tipo_opcion" id="spui_tipo_{{ op.value }}"
+                           value="{{ op.value }}" data-spui-tipo-opcion {{ form.tipo.vars.value == op.value ? 'checked' }}>
+                    <label class="spui-opcion" for="spui_tipo_{{ op.value }}">{{ op.label }}</label>
+                {% endfor %}
+            </div>
+            {{ form_widget(form.tipo, {'attr': {'class': 'spui-select-nativo', 'tabindex': '-1', 'aria-hidden': 'true', 'data-spui-tipo-contenido': '1', 'data-spui-requerido-mensaje': 'Elegí un tipo de contenido.'}}) }}
+            {% for e in form.tipo.vars.errors %}<p class="spui-campo-error">{{ e.message }}</p>{% endfor %}
         </div>
-    {% endif %}
+        <div class="spui-form-separado spui-form-fila spui-form-fila-dato">
+            <div>{{ f.campo(form.titulo) }}</div>
+            <div>
+                {# content-type-fields.js oculta el campo en un video o un cronograma, y muestra de dónde sale. #}
+                <div id="campoDuracion">
+                    {{ f.campo(form.duracionSegundos) }}
+                    <small class="spui-form-ayuda">{{ include('@SPUI/contenidos/_ayuda_duracion.html.twig') }}</small>
+                </div>
+                <div id="notaDuracionVideo" hidden>
+                    <span class="unraf-form-label d-block">Duración</span>
+                    <div class="unraf-form-control spui-form-fijo">La del archivo</div>
+                    <small class="spui-form-ayuda">La lee el CMS al guardar, y la playlist muestra el video completo.</small>
+                </div>
+                <div id="notaDuracionCronograma" hidden>
+                    <span class="unraf-form-label d-block">Duración</span>
+                    <div class="unraf-form-control spui-form-fijo">Según sus páginas</div>
+                    <small class="spui-form-ayuda">Depende de cuántas actividades queden en el día.</small>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="spui-ver-seccion" aria-labelledby="spui-form-contenido" data-spui-solo-tipos="texto imagen video qr cronograma" hidden>
+    <h5 class="spui-ver-titulo" id="spui-form-contenido">Contenido</h5>
+    <div class="spui-ver-bloque">
+        {# data-spui-campo: los errores del archivo (del servidor y de validacion-vivo.js) van al final de este bloque. #}
+        <div id="campoArchivo" hidden data-spui-campo>
+            <span class="unraf-form-label d-block">Archivo</span>
+            {# Formatos según el tipo: content-type-fields.js toma de data-spui-formatos-por-tipo el
+               accept, las extensiones que valida validacion-vivo.js y el texto de ayuda. #}
+            <label class="spui-archivo-zona" data-spui-archivo-zona>
+                <input type="file" name="archivo" id="archivoInput" class="{{ err.archivo is defined ? 'is-invalid' }}"
+                       data-spui-formatos-por-tipo="{{ constant('SPUI\\Service\\MediaStorageService::FORMATOS')|json_encode }}"
+                       data-spui-video-max="{{ constant('SPUI\\Service\\VideoInspectorService::LADO_MAYOR_MAXIMO') }}x{{ constant('SPUI\\Service\\VideoInspectorService::LADO_MENOR_MAXIMO') }}"
+                       {% if max_bytes_archivo is defined %}data-spui-max-bytes="{{ max_bytes_archivo }}"{% endif %}>
+                <img src="{{ asset('unraf-ui/icons/upload-simple.svg') }}" alt="">
+                <strong data-spui-zona-nombre>Elegí un archivo</strong>
+                <small id="archivoAyuda"></small>
+            </label>
+            {% if err.archivo is defined %}<p class="spui-campo-error">{{ err.archivo }}</p>{% endif %}
+        </div>
+
+        <div id="campoTexto" hidden>
+            <label class="unraf-form-label" id="labelTexto" for="textareaTexto">Texto a mostrar</label>
+            <textarea name="contenido_texto" id="textareaTexto" class="unraf-form-control{{ err.contenido_texto is defined ? ' is-invalid' }}" rows="3" placeholder="Ingresá el texto">{{ contenido_texto|default('') }}</textarea>
+            {% if err.contenido_texto is defined %}<p class="spui-campo-error">{{ err.contenido_texto }}</p>{% endif %}
+        </div>
+
+        <div id="campoCronograma" class="spui-form-accion" hidden>
+            <p class="spui-ver-texto">Al guardar se abre el listado de ítems, donde se cargan los horarios, las materias y los eventos.</p>
+            {# Importar vive acá: sólo tiene sentido para un cronograma. Abre el asistente en esta misma ventana. #}
+            <button type="button" class="unraf-btn spui-btn-back unraf-btn-sm"
+                    data-spui-abrir="{{ path('spui_cms_contenidos_importar') }}"
+                    data-spui-title="Importar cronograma" data-spui-size="modal-lg"
+                    title="Cargar los horarios desde el Excel">
+                <img src="{{ asset('unraf-ui/icons/file-arrow-up.svg') }}" class="spui-action-icon" alt=""> Importar desde Excel
+            </button>
+        </div>
+
+        {# El código QR se carga acá mismo. La etiqueta del código la toma del título del contenido. #}
+        <div id="campoQr" class="spui-form-fila spui-form-fila-dato" hidden>
+            <div>
+                <label class="unraf-form-label" for="qrUrlDestino">Enlace de destino</label>
+                {{ include('@SPUI/contenidos/_qr_destinos.html.twig', {id: 'qrUrlDestino', destinos: qr_destinos|default([]), err: err}) }}
+                <small class="spui-form-ayuda">Se puede cambiar después sin reimprimir el código.</small>
+            </div>
+            <div class="spui-fecha-field">
+                <label class="unraf-form-label" for="qrExpiraEn">Vence el (opcional)</label>
+                <input type="datetime-local" name="qr_expira_en" id="qrExpiraEn" class="unraf-form-control{{ err.qr_expira_en is defined ? ' is-invalid' }}" value="{{ qr_expira_en|default('') }}">
+                {% if err.qr_expira_en is defined %}<p class="spui-campo-error">{{ err.qr_expira_en }}</p>{% endif %}
+                <small class="spui-form-ayuda">Después de esa fecha el código deja de redirigir.</small>
+            </div>
+        </div>
+    </div>
+</section>
+
+{# Hasta elegir un tipo no hay nada que presentar. #}
+<div class="spui-form-grupo" data-spui-solo-tipos="texto imagen video qr cronograma" hidden>
+    {{ include('@SPUI/contenidos/_presentacion.html.twig', {pv: presentacion, err: err, edificios: edificios}) }}
 </div>
 
-<div class="d-flex justify-content-end gap-2 pt-3 border-top">
-    <button type="button" class="unraf-btn spui-btn-back" data-spui-close>Cancelar</button>
-    <button type="submit" class="unraf-btn spui-btn-crear">Guardar</button>
-</div>
+{{ f.pie('spui-btn-crear') }}
 
 {{ form_end(form) }}

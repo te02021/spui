@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace SPUI\Controller\Cms;
 
+use SPUI\Enum\EstadoPantalla;
+use SPUI\Service\FiltroListado;
+use SPUI\Service\BusquedaListado;
+use SPUI\Service\Paginador;
 use Doctrine\Persistence\ManagerRegistry;
 use SPUI\Entity\Pantalla;
-use SPUI\Enum\EstadoPantalla;
 use SPUI\Form\PantallaType;
 use SPUI\Repository\PantallaRepository;
 use SPUI\Service\AlcanceReproductorService;
@@ -35,10 +38,28 @@ class PantallaCmsController extends AbstractController
     }
 
     #[Route('', name: 'spui_cms_pantallas_index', methods: ['GET'])]
-    public function index(): Response
+    public function index(Request $request, Paginador $paginador, FiltroListado $filtro, BusquedaListado $busqueda): Response
     {
+        // Buscador (?q=, a medida que se escribe: core/busqueda-lista.js), sobre
+        // e.nombre, u.sector, ed.nombre, r.hostname.
+        $q      = $busqueda->texto($request);
+        $campos = ['e.nombre', 'u.sector', 'ed.nombre', 'r.hostname'];
+        $joins  = ['u' => 'e.ubicacion', 'ed' => 'u.edificio', 'r' => 'e.reproductor'];
+        $contar = $busqueda->contador($this->repo, $q, $campos, $joins);
+        // Chips de filtro (?estado=…) y paginado en el servidor, de a
+        // Paginador::POR_PAGINA (?pagina=N).
+        $estado = $filtro->grupo($contar, $request, 'estado', 'Estado', [
+            ''          => ['Todos', []],
+            'activas'   => ['Activas', ['estado' => EstadoPantalla::Activo]],
+            'inactivas' => ['Inactivas', ['estado' => EstadoPantalla::Inactivo]],
+        ]);
+        $paginacion = $paginador->paginarConsulta($busqueda->consulta($this->repo, $estado['criterio'], $q, $campos, $joins, ['nombre' => 'ASC']), $request);
+
         return $this->render('@SPUI/pantallas/index.html.twig', [
-            'pantallas'   => $this->repo->findBy([], ['nombre' => 'ASC']),
+            'pantallas'   => $paginacion['items'],
+            'filtros'    => [$estado],
+            'paginacion' => $paginacion,
+            'busqueda'   => $q,
             // Una sola consulta por request: resolverlo por fila dispararía la
             // cadena de relaciones por cada pantalla.
             'ids_offline' => $this->alcance->idsOfflineDeUnaVez(),
@@ -84,7 +105,7 @@ class PantallaCmsController extends AbstractController
             $this->em()->persist($pantalla);
             $this->em()->flush();
             $this->comandoPublisher->pedirSyncAhora($reproductores, 'pantalla');
-            $msg = 'Pantalla "' . $pantalla->getNombre() . '" creada correctamente.';
+            $msg = 'Pantalla «' . $pantalla->getNombre() . '» creada correctamente.';
             if ($request->isXmlHttpRequest()) {
                 return $this->json(['success' => true, 'message' => $msg]);
             }
@@ -123,7 +144,7 @@ class PantallaCmsController extends AbstractController
 
             $this->em()->flush();
             $this->comandoPublisher->pedirSyncAhora($reproductores, 'pantalla');
-            $msg = 'Pantalla "' . $pantalla->getNombre() . '" actualizada.';
+            $msg = 'Pantalla «' . $pantalla->getNombre() . '» actualizada.';
             if ($request->isXmlHttpRequest()) {
                 return $this->json(['success' => true, 'message' => $msg]);
             }
@@ -158,16 +179,11 @@ class PantallaCmsController extends AbstractController
             return $r;
         }
 
-        $nuevo = match ($pantalla->getEstado()) {
-            EstadoPantalla::Activo        => EstadoPantalla::Inactivo,
-            EstadoPantalla::Inactivo      => EstadoPantalla::Activo,
-            EstadoPantalla::Mantenimiento => EstadoPantalla::Activo,
-        };
-
-        $pantalla->setEstado($nuevo);
+        // Mismo efecto que el switch del formulario: activa ↔ inactiva.
+        $pantalla->setActiva(!$pantalla->isActiva());
         $this->em()->flush();
         $this->comandoPublisher->pedirSyncAhora($reproductores, 'pantalla');
-        $msg = 'Pantalla "' . $pantalla->getNombre() . '" → ' . $nuevo->value . '.';
+        $msg = 'Pantalla «' . $pantalla->getNombre() . '» ' . ($pantalla->isActiva() ? 'activada' : 'desactivada') . '.';
         if ($request->isXmlHttpRequest()) {
             return $this->json(['success' => true, 'message' => $msg]);
         }
@@ -184,6 +200,14 @@ class PantallaCmsController extends AbstractController
         }
         if ($r = $this->denegarSiCsrfInvalido($request)) { return $r; }
 
+        // Antes que la validación de reproductor asignado: si el equipo está
+        // caído, el operador tiene que ver el mismo motivo que en el resto de
+        // las acciones de esa pantalla, y no un mensaje distinto que lo mande
+        // a desasignar algo que tampoco va a poder tocar hasta que vuelva.
+        if ($r = $this->bloquearSiOffline($this->alcance->dePantalla($pantalla), $request, 'spui_cms_pantallas_index')) {
+            return $r;
+        }
+
         if ($pantalla->getReproductor() !== null) {
             $msg = 'No se puede eliminar: tiene un reproductor asociado ("' . $pantalla->getReproductor()->getHostname() . '"). Desasignálo primero desde la edición de la pantalla.';
             if ($request->isXmlHttpRequest()) {
@@ -196,7 +220,7 @@ class PantallaCmsController extends AbstractController
         $nombre = $pantalla->getNombre();
         $this->em()->remove($pantalla);
         $this->em()->flush();
-        $msg = 'Pantalla "' . $nombre . '" eliminada.';
+        $msg = 'Pantalla «' . $nombre . '» eliminada.';
         if ($request->isXmlHttpRequest()) {
             return $this->json(['success' => true, 'message' => $msg]);
         }

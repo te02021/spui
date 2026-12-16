@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace SPUI\Controller\Cms;
 
+use SPUI\Service\FiltroListado;
+use SPUI\Service\BusquedaListado;
+use SPUI\Service\Paginador;
 use Doctrine\Persistence\ManagerRegistry;
 use SPUI\Entity\Edificio;
 use SPUI\Form\EdificioType;
@@ -29,10 +32,28 @@ class EdificioCmsController extends AbstractController
     }
 
     #[Route('', name: 'spui_cms_edificios_index', methods: ['GET'])]
-    public function index(): Response
+    public function index(Request $request, Paginador $paginador, FiltroListado $filtro, BusquedaListado $busqueda): Response
     {
+        // Buscador (?q=, a medida que se escribe: core/busqueda-lista.js), sobre
+        // e.nombre, e.descripcion.
+        $q      = $busqueda->texto($request);
+        $campos = ['e.nombre', 'e.descripcion'];
+        $joins  = [];
+        $contar = $busqueda->contador($this->repo, $q, $campos, $joins);
+        // Chips de filtro (?estado=…) y paginado en el servidor, de a
+        // Paginador::POR_PAGINA (?pagina=N).
+        $estado = $filtro->grupo($contar, $request, 'estado', 'Estado', [
+            ''          => ['Todos', []],
+            'activos'   => ['Activos', ['activo' => true]],
+            'inactivos' => ['Inactivos', ['activo' => false]],
+        ]);
+        $paginacion = $paginador->paginarConsulta($busqueda->consulta($this->repo, $estado['criterio'], $q, $campos, $joins, ['nombre' => 'ASC']), $request);
+
         return $this->render('@SPUI/edificios/index.html.twig', [
-            'edificios' => $this->repo->findBy([], ['nombre' => 'ASC']),
+            'edificios' => $paginacion['items'],
+            'filtros'    => [$estado],
+            'paginacion' => $paginacion,
+            'busqueda'   => $q,
         ]);
     }
 
@@ -64,9 +85,9 @@ class EdificioCmsController extends AbstractController
             $this->em()->persist($edificio);
             $this->em()->flush();
             if ($request->isXmlHttpRequest()) {
-                return $this->json(['success' => true, 'message' => 'Edificio "' . $edificio->getNombre() . '" creado correctamente.']);
+                return $this->json(['success' => true, 'message' => 'Edificio «' . $edificio->getNombre() . '» creado correctamente.']);
             }
-            $this->addFlash('success', 'Edificio "' . $edificio->getNombre() . '" creado correctamente.');
+            $this->addFlash('success', 'Edificio «' . $edificio->getNombre() . '» creado correctamente.');
             return $this->redirectToRoute('spui_cms_edificios_index');
         }
 
@@ -97,9 +118,9 @@ class EdificioCmsController extends AbstractController
         if ($form->isSubmitted() && $form->isValid()) {
             $this->em()->flush();
             if ($request->isXmlHttpRequest()) {
-                return $this->json(['success' => true, 'message' => 'Edificio "' . $edificio->getNombre() . '" actualizado.']);
+                return $this->json(['success' => true, 'message' => 'Edificio «' . $edificio->getNombre() . '» actualizado.']);
             }
-            $this->addFlash('success', 'Edificio "' . $edificio->getNombre() . '" actualizado.');
+            $this->addFlash('success', 'Edificio «' . $edificio->getNombre() . '» actualizado.');
             return $this->redirectToRoute('spui_cms_edificios_index');
         }
 
@@ -165,7 +186,7 @@ class EdificioCmsController extends AbstractController
         $nombre = $edificio->getNombre();
         $this->em()->remove($edificio);
         $this->em()->flush();
-        $msg = 'Edificio "' . $nombre . '" eliminado.';
+        $msg = 'Edificio «' . $nombre . '» eliminado.';
         if ($request->isXmlHttpRequest()) {
             return $this->json(['success' => true, 'message' => $msg]);
         }

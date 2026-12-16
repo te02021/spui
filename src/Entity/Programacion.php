@@ -112,6 +112,16 @@ class Programacion
     public function setHoraInicio(?DateTimeImmutable $horaInicio): static { $this->horaInicio = $horaInicio; return $this; }
 
     public function getHoraFin(): ?DateTimeImmutable { return $this->horaFin; }
+
+    /**
+     * "Todo el día" se guarda como 00:00 a 00:00: un fin a las 00:00 es la
+     * medianoche del final del día (SyncController::resolverProgramacionActiva).
+     * Con 00:00 a 23:59 quedaba afuera el último minuto. Evaluación heurística H8, 15/12/2026.
+     */
+    public function esTodoElDia(): bool
+    {
+        return $this->horaInicio?->format('H:i') === '00:00' && $this->horaFin?->format('H:i') === '00:00';
+    }
     public function setHoraFin(?DateTimeImmutable $horaFin): static { $this->horaFin = $horaFin; return $this; }
 
     public function getDiasSemana(): int { return $this->diasSemana; }
@@ -121,7 +131,9 @@ class Programacion
     public function setRepetirSemanal(bool $repetirSemanal): static { $this->repetirSemanal = $repetirSemanal; return $this; }
 
     public function getPrioridad(): int { return $this->prioridad; }
-    public function setPrioridad(int $prioridad): static { $this->prioridad = $prioridad; return $this; }
+    // null = el campo llegó vacío del formulario: se ignora y queda el valor
+    // anterior; el NotBlank del FormType es el que avisa "obligatorio".
+    public function setPrioridad(?int $prioridad): static { if ($prioridad !== null) { $this->prioridad = $prioridad; } return $this; }
 
     public function isActivo(): bool { return $this->activo; }
     public function setActivo(bool $activo): static { $this->activo = $activo; return $this; }
@@ -133,7 +145,13 @@ class Programacion
 
     public function aplicaHoy(): bool
     {
-        $bit = (int)(new DateTimeImmutable())->format('N') - 1;
+        return $this->aplicaEl(new DateTimeImmutable());
+    }
+
+    /** La regla incluye el día de la semana de $dia (HorarioProgramacionService). */
+    public function aplicaEl(DateTimeImmutable $dia): bool
+    {
+        $bit = (int) $dia->format('N') - 1;
         return (bool)($this->diasSemana & (1 << $bit));
     }
 }

@@ -14,13 +14,21 @@ use SPUI\Entity\PlaylistItem;
 use SPUI\Entity\Playlist;
 use SPUI\Entity\Programacion;
 use SPUI\Entity\ProgramacionEnergetica;
+use SPUI\Enum\EstadoConexion;
+use SPUI\Enum\PlantillaPantalla;
 use SPUI\Enum\TipoContenido;
 use SPUI\Repository\AlertaEmergenciaRepository;
 use SPUI\Repository\CronogramaItemRepository;
 use SPUI\Repository\ProgramacionEnergeticaRepository;
 use SPUI\Repository\ProgramacionRepository;
+use SPUI\Service\ConexionPublisherService;
+use SPUI\Service\HorarioProgramacionService;
+use SPUI\Service\MediaStorageService;
+use SPUI\Service\PantallaTvService;
+use SPUI\Service\MqttSecurityService;
 use SPUI\Service\ReproductorAuthService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -41,9 +49,16 @@ class SyncController extends AbstractController
         private readonly CronogramaItemRepository $cronogramaItemRepo,
         private readonly ProgramacionEnergeticaRepository $energiaRepo,
         private readonly ManagerRegistry $doctrine,
+        private readonly MediaStorageService $media,
         private readonly RateLimiterFactory $spuiReproductorSyncLimiter,
         private readonly RateLimiterFactory $spuiReproductorHeartbeatLimiter,
         private readonly LoggerInterface $logger,
+        private readonly ConexionPublisherService $conexionPublisher,
+        private readonly MqttSecurityService $mqttSeguridad,
+        private readonly PantallaTvService $tv,
+        private readonly HorarioProgramacionService $horario,
+        #[Autowire('%env(int:default:spui_umbral_conexion_default:SPUI_UMBRAL_CONEXION_SEG)%')]
+        private readonly int $umbralConexionSeg,
     ) {}
 
     /**
@@ -67,6 +82,11 @@ class SyncController extends AbstractController
                 ['Retry-After' => $limit->getRetryAfter()->getTimestamp() - time()],
             );
         }
+
+        // Permisos MQTT por equipo: los reproductores que ya existían pasan
+        // solos a su rol propio en el próximo sync (cacheado una hora; no
+        // frena el sync aunque el broker esté caído).
+        $this->mqttSeguridad->asegurarPermisos($reproductor);
 
         $ahora = new DateTimeImmutable();
 
@@ -94,21 +114,29 @@ class SyncController extends AbstractController
 
         // Para cada pantalla del reproductor, resolver programación + fallback
         $pantallasData = [];
+        $proximoCambio = null;
         foreach ($reproductor->getPantallas() as $pantalla) {
-            $progActiva   = $this->resolverProgramacionActiva($pantalla, $ahora);
+            $vigentes     = $this->progRepo->findVigentesParaPantalla($pantalla);
+            $progActiva   = $this->resolverProgramacionActiva($vigentes, $ahora);
+            $cambio       = $this->horario->proximoCambio($vigentes, $ahora);
+            $proximoCambio = $proximoCambio === null || $cambio < $proximoCambio ? $cambio : $proximoCambio;
             $playlistData = null;
 
             if ($progActiva !== null) {
-                $playlistData = $this->serializePlaylist($progActiva->getPlaylist(), $request);
-            } elseif ($pantalla->getPlaylistFallback() !== null) {
-                $playlistData = $this->serializePlaylist($pantalla->getPlaylistFallback(), $request);
+                $playlistData = $this->serializePlaylist($progActiva->getPlaylist(), $request, $ahora);
+            }
+            // Si la playlist de la regla no tiene nada que mostrar (todos sus
+            // contenidos archivados), la pantalla cae a su playlist de
+            // respaldo, como si no hubiera regla, y no a la pantalla de espera.
+            if (($playlistData === null || $playlistData['items'] === []) && $pantalla->getPlaylistFallback() !== null) {
+                $playlistData = $this->serializePlaylist($pantalla->getPlaylistFallback(), $request, $ahora);
             }
 
             $pantallasData[] = [
                 'id'                  => $pantalla->getId(),
                 'nombre'              => $pantalla->getNombre(),
-                'resolucion_ancho'    => $pantalla->getResolucionAncho(),
-                'resolucion_alto'     => $pantalla->getResolucionAlto(),
+                // El pie de la plantilla institucional: dónde está la pantalla.
+                'lugar'               => $this->lugar($pantalla),
                 'programacion_activa' => $progActiva !== null ? $this->serializeProgMeta($progActiva) : null,
                 'playlist'            => $playlistData,
                 // CU-11: horario energético semanal. Lista vacía = sin gestión de
@@ -117,12 +145,27 @@ class SyncController extends AbstractController
             ];
         }
 
+        // Se registra para mostrarlo en el CMS (último y próximo sync).
+        $reproductor->registrarSync($ahora);
+        $this->doctrine->getManager('SPUI')->flush();
+
         return $this->json([
             'reproductor_id'    => $reproductor->getId(),
             'pantallas'         => $pantallasData,
             'alerta_emergencia' => $alerta !== null ? $this->serializeAlerta($alerta, $request) : null,
             'servidor_ts'       => $ahora->format('c'),
-            'proxima_sync_seg'  => 300,
+            // Desde qué hora el tema "Automático" es claro y desde cuál oscuro.
+            'tema_horario'      => $this->tv->horarioTema(),
+            // Cada cuánto tiene que volver a sincronizar por su cuenta: lo
+            // configura el operador por reproductor (en minutos) y la Pi lo usa
+            // en vez del SPUI_SYNC_INTERVAL de su spui.env.
+            'proxima_sync_seg'  => $reproductor->getIntervaloSyncMin() * 60,
+            // Cuántos segundos faltan para que empiece o termine una regla de
+            // Programación de esta pantalla (o para la medianoche): si es antes
+            // del intervalo, la Pi vuelve a sincronizar justo ahí, así el cambio
+            // entra a horario y no con el atraso del intervalo (15/12/2026). Un
+            // segundo de margen: a esa hora el CMS ya resuelve la regla nueva.
+            'proximo_cambio_seg' => $proximoCambio !== null ? $this->horario->segundosHasta($proximoCambio, $ahora) + 1 : null,
         ]);
     }
 
@@ -146,6 +189,11 @@ class SyncController extends AbstractController
                 ['Retry-After' => $limit->getRetryAfter()->getTimestamp() - time()],
             );
         }
+
+        // Si venía desconectado (o nunca se había reportado), este heartbeat
+        // es la vuelta: hay que avisarle al panel. Se mira ANTES de registrar,
+        // con el mismo cálculo que usa el bloqueo de acciones.
+        $volvio = $reproductor->estadoCalculado($this->umbralConexionSeg) !== EstadoConexion::Conectado;
 
         $reproductor->registrarHeartbeat();
 
@@ -180,6 +228,12 @@ class SyncController extends AbstractController
 
         $this->doctrine->getManager('SPUI')->flush();
 
+        // Después del flush, no antes: el aviso hace que el navegador vuelva a
+        // pedir la tabla, y tiene que encontrar el heartbeat ya grabado.
+        if ($volvio) {
+            $this->conexionPublisher->avisar([$reproductor->getId()], ConexionPublisherService::CONECTADO);
+        }
+
         return $this->json([
             'ok'          => true,
             'servidor_ts' => (new DateTimeImmutable())->format('c'),
@@ -188,19 +242,12 @@ class SyncController extends AbstractController
 
     // -------------------------------------------------------------------------
 
-    private function resolverProgramacionActiva(Pantalla $pantalla, DateTimeImmutable $ahora): ?Programacion
+    /** @param Programacion[] $vigentes las de findVigentesParaPantalla(), ya ordenadas por prioridad */
+    private function resolverProgramacionActiva(array $vigentes, DateTimeImmutable $ahora): ?Programacion
     {
-        $minutos = (int) $ahora->format('H') * 60 + (int) $ahora->format('i');
-
-        foreach ($this->progRepo->findVigentesParaPantalla($pantalla) as $prog) {
-            if (!$prog->aplicaHoy()) {
-                continue;
-            }
-
-            $inicio = (int) $prog->getHoraInicio()->format('H') * 60 + (int) $prog->getHoraInicio()->format('i');
-            $fin    = (int) $prog->getHoraFin()->format('H') * 60 + (int) $prog->getHoraFin()->format('i');
-
-            if ($minutos >= $inicio && $minutos < $fin) {
+        // Gana la primera que está en horario.
+        foreach ($vigentes as $prog) {
+            if ($this->horario->dentroDelHorario($prog, $ahora)) {
                 return $prog;
             }
         }
@@ -261,36 +308,48 @@ class SyncController extends AbstractController
         ];
     }
 
-    private function serializePlaylist(Playlist $playlist, Request $request): array
+    /** "Campus E4 · Hall de entrada": el edificio y, si tiene, el sector. */
+    private function lugar(Pantalla $pantalla): string
+    {
+        $ubicacion = $pantalla->getUbicacion();
+        return implode(' · ', array_filter([$ubicacion->getEdificio()->getNombre(), $ubicacion->getSector()]));
+    }
+
+    private function serializePlaylist(Playlist $playlist, Request $request, DateTimeImmutable $ahora): array
     {
         return [
             'id'     => $playlist->getId(),
             'nombre' => $playlist->getNombre(),
+            // Sin los archivados: archivar saca el contenido de las pantallas.
             'items'  => array_map(
-                fn(PlaylistItem $item) => $this->serializeItem($item, $request),
-                $playlist->getItems()->toArray(),
+                fn(PlaylistItem $item) => $this->serializeItem($item, $request, $ahora),
+                $playlist->getItemsVigentes(),
             ),
         ];
     }
 
-    private function serializeItem(PlaylistItem $item, Request $request): array
+    private function serializeItem(PlaylistItem $item, Request $request, DateTimeImmutable $ahora): array
     {
         $c = $item->getContenido();
 
         $cronogramaItems = null;
+        $cronograma      = null;
         if ($c->getTipo() === TipoContenido::Cronograma) {
-            $bit  = (int)(new DateTimeImmutable())->format('N') - 1; // 0=Lun … 6=Dom
-            $mask = 1 << $bit;
+            // La semana entera: la Pi elige el día y la hora.
+            $cronograma = $this->tv->cronogramaParaReproductor($c, $ahora);
+            // Formato anterior (sólo lo de hoy), para una Pi sin actualizar.
+            // Los del día: clases por día de la semana, eventos por su fecha.
             $cronogramaItems = array_values(array_map(
                 fn(CronogramaItem $ci) => [
                     'nombre'      => $ci->getNombre(),
                     'aula'        => $ci->getAula(),
                     'hora_inicio' => $ci->getHoraInicio()->format('H:i'),
-                    'hora_fin'    => $ci->getHoraFin()->format('H:i'),
+                    // Un evento puede no tener hora de fin: va vacía.
+                    'hora_fin'    => $ci->getHoraFin()?->format('H:i') ?? '',
                 ],
                 array_filter(
                     $this->cronogramaItemRepo->findByContenidoOrdenado($c),
-                    fn(CronogramaItem $ci) => (bool)($ci->getDiasSemana() & $mask),
+                    fn(CronogramaItem $ci) => $ci->aplicaHoy(),
                 ),
             ));
         }
@@ -304,10 +363,15 @@ class SyncController extends AbstractController
                 'tipo'             => $c->getTipo()->value,
                 'contenido_texto'  => $c->getContenidoTexto(),
                 'hash_archivo'     => $c->getHashArchivo(),
-                'url_descarga'     => $c->getRutaArchivo() !== null
-                    ? $request->getSchemeAndHttpHost() . '/api/spui/media/' . rawurlencode(basename($c->getRutaArchivo()))
-                    : null,
+                'url_descarga'     => $this->media->urlDescarga($c->getRutaArchivo()),
                 'cronograma_items' => $cronogramaItems,
+                // Cómo se dibuja en el TV (noviembre 2026). Un video va
+                // siempre sin plantilla, como en la vista previa del CMS.
+                'presentacion'     => [
+                    'plantilla'  => $c->getTipo() === TipoContenido::Video ? PlantillaPantalla::Ninguna->value : $c->getPlantilla()->value,
+                    'tema'       => $c->getTema()->value,
+                ],
+                'cronograma'       => $cronograma,
             ],
         ];
     }
@@ -321,17 +385,21 @@ class SyncController extends AbstractController
             'mensaje'   => $alerta->getMensaje(),
             'prioridad' => $alerta->getPrioridad(),
             'expira_en' => $alerta->getExpiraEn()?->format('c'),
-            'sonido_url'  => $alerta->getSonidoArchivo() !== null
-                ? $request->getSchemeAndHttpHost() . '/api/spui/media/' . rawurlencode($alerta->getSonidoArchivo())
-                : null,
+            'sonido_url'  => $this->media->urlDescarga($alerta->getSonidoArchivo()),
             'sonido_hash' => $alerta->getSonidoHashArchivo(),
+            // Mismas claves planas que publica AlertaPublisherService por MQTT
+            // (ver el docblock ahí) — Player.mostrar_alerta() del pi-client usa
+            // sólo estas tres, sea cual sea el canal por el que llegó la alerta.
+            // 'contenido' (el objeto anidado de abajo) queda además por si algo
+            // más necesita la forma completa (contenido_texto, id, etc.).
+            'contenido_tipo' => $c?->getTipo()->value,
+            'contenido_url'  => $this->media->urlDescarga($c?->getRutaArchivo()),
+            'contenido_hash' => $c?->getHashArchivo(),
             'contenido' => $c !== null ? [
                 'id'              => $c->getId(),
                 'tipo'            => $c->getTipo()->value,
                 'contenido_texto' => $c->getContenidoTexto(),
-                'url_descarga'    => $c->getRutaArchivo() !== null
-                    ? $request->getSchemeAndHttpHost() . '/api/spui/media/' . rawurlencode(basename($c->getRutaArchivo()))
-                    : null,
+                'url_descarga'    => $this->media->urlDescarga($c->getRutaArchivo()),
             ] : null,
         ];
     }

@@ -1,122 +1,147 @@
-{# Detalle de un contenido.
-   Las filas opcionales van dentro de un {% if %}: si el dato no está cargado
-   se omite la fila entera en vez de mostrar un guión. #}
-<div class="spui-view-header">
-    <div>
-        <p class="spui-view-title">{{ contenido.titulo }}</p>
-        <p class="spui-view-subtitle">Creado el {{ contenido.creadoEn|date('d/m/Y') }} a las {{ contenido.creadoEn|date('H:i') }}</p>
+{# Detalle de un contenido (rediseñado el 05/11/2026, pedido de Mateo). El título
+   es el del modal. Cada sección es un bloque a todo el ancho, sin un marco por
+   dato, y lo que tiene adentro lo llena: las columnas salen de cuántos datos hay
+   (style.css). Abajo, la única vista previa: "Ampliar" abre el visor con todo (core/media-viewer.js).
+   Un dato sin cargar se omite, no se muestra un guión. #}
+{% macro enlace(etiqueta, icono, url) %}
+    <div class="spui-ver-enlace">
+        <img src="{{ asset('unraf-ui/icons/' ~ icono ~ '.svg') }}" class="spui-ver-enlace-icono" alt="">
+        <div class="spui-ver-enlace-texto">
+            <span class="spui-ver-enlace-etiqueta">{{ etiqueta }}</span>
+            <span class="spui-ver-enlace-url" title="{{ url }}">{{ url }}</span>
+        </div>
+        <button type="button" class="spui-ver-icono-btn" data-spui-copiar="{{ url }}" title="Copiar el enlace" aria-label="Copiar el enlace de {{ etiqueta }}">
+            <img src="{{ asset('unraf-ui/icons/copy.svg') }}" alt="">
+        </button>
+        <a class="spui-ver-icono-btn" href="{{ url }}" target="_blank" rel="noopener noreferrer" title="Abrir en una pestaña nueva" aria-label="Abrir el enlace de {{ etiqueta }}">
+            <img src="{{ asset('unraf-ui/icons/arrow-square-out.svg') }}" alt="">
+        </a>
     </div>
-    {% if contenido.tipo.value == 'cronograma' %}
-        <span class="unraf-badge-turquesa flex-shrink-0">{{ contenido.tipo.etiqueta }}</span>
-    {% elseif contenido.tipo.value in ['imagen', 'qr'] %}
-        <span class="unraf-badge-info flex-shrink-0">{{ contenido.tipo.etiqueta }}</span>
-    {% elseif contenido.tipo.value in ['video', 'youtube'] %}
-        <span class="unraf-badge-azul flex-shrink-0">{{ contenido.tipo.etiqueta }}</span>
-    {% else %}
-        <span class="unraf-badge-turquesa flex-shrink-0">{{ contenido.tipo.etiqueta }}</span>
-    {% endif %}
-</div>
+{% endmacro %}
+<div class="spui-ver">
+    <section class="spui-ver-seccion" aria-labelledby="spui-ver-detalles">
+        <div class="spui-ver-cabecera">
+            <h5 class="spui-ver-titulo" id="spui-ver-detalles">Detalles</h5>
+            {% if contenido.esCronograma %}
+                {# data-spui-abrir: reemplaza este modal por el listado de ítems (modal.js).
+                   data-spui-volver: el listado muestra "Volver" para regresar a este Ver (15/12/2026).
+                   Abierto desde el botón del listado de contenidos, no lo muestra. #}
+                <button type="button" class="unraf-btn spui-btn-items unraf-btn-sm"
+                        data-spui-volver
+                        data-spui-abrir="{{ path('spui_cms_cronograma_items', {id: contenido.id}) }}"
+                        data-spui-title="Editar ítems de «{{ contenido.titulo }}»"
+                        data-spui-size="modal-lg">
+                    {# Los ítems del cronograma se editan en esa ventana también desde Ver: el texto lo dice (H7). #}
+                    <img src="{{ asset('unraf-ui/icons/list-bullets.svg') }}" class="spui-action-icon" alt=""> Editar ítems
+                </button>
+            {% endif %}
+        </div>
+        <dl class="spui-ver-datos spui-ver-bloque">
+            <div><dt>Tipo</dt><dd>{{ contenido.tipo.etiqueta }}</dd></div>
+            <div><dt>Estado</dt><dd><span class="spui-badge-{{ contenido.estado.value }}">{{ contenido.estado.etiqueta }}</span></dd></div>
+            <div><dt>Duración</dt><dd>{{ contenido.etiquetaDuracion }}</dd></div>
+            <div><dt>Plantilla</dt><dd>{{ contenido.plantilla.etiqueta }}</dd></div>
+            {# El horario del tema automático lo dice la línea debajo de la vista previa. #}
+            <div><dt>Tema</dt><dd>{{ contenido.tema.etiqueta }}</dd></div>
+            {% if contenido.esCronograma %}
+                <div><dt>Edificio</dt><dd>{{ contenido.cronogramaEdificio ? contenido.cronogramaEdificio.nombre : 'Sin edificio' }}</dd></div>
+                <div>
+                    <dt>Vigencia</dt>
+                    <dd>
+                        {% if contenido.vigenciaDesde or contenido.vigenciaHasta %}
+                            {{ contenido.vigenciaDesde ? 'Desde el ' ~ contenido.vigenciaDesde|date('d/m/Y') }}{{ contenido.vigenciaDesde and contenido.vigenciaHasta ? ' ' }}{{ contenido.vigenciaHasta ? (contenido.vigenciaDesde ? 'hasta' : 'Hasta') ~ ' el ' ~ contenido.vigenciaHasta|date('d/m/Y') }}
+                        {% else %}
+                            Siempre
+                        {% endif %}
+                    </dd>
+                </div>
+                <div><dt>Cada página</dt><dd>{{ contenido.segundosPorPagina ?? constant('SPUI\\Service\\PresentacionContenidoService::SEG_PAGINA_DEFECTO') }} s</dd></div>
+            {% endif %}
+            <div><dt>Creado</dt><dd>{{ contenido.creadoEn|date('d/m/Y H:i') }}</dd></div>
+            <div class="spui-ver-dato-largo"><dt>Última modificación</dt><dd>{{ contenido.actualizadoEn|date('d/m/Y H:i') }}</dd></div>
+            <div class="spui-ver-dato-largo"><dt>Creado por</dt><dd>{{ creado_por_email|default('Usuario #' ~ contenido.creadoPorId) }}</dd></div>
+            {% if contenido.rutaArchivo and contenido.tipo.value != 'qr' %}
+                <div class="spui-ver-dato-largo"><dt>Archivo</dt><dd>{{ contenido.rutaArchivo|split('/')|last }}</dd></div>
+            {% endif %}
+        </dl>
+    </section>
 
-<div class="spui-view-section">
-    <p class="spui-view-section-title">Detalles</p>
-    <div class="spui-view-row">
-        <span class="spui-view-row-label">Tipo</span>
-        <span class="spui-view-row-value">{{ contenido.tipo.etiqueta }}</span>
-    </div>
-    <div class="spui-view-row">
-        <span class="spui-view-row-label">Estado</span>
-        <span class="spui-view-row-value"><span class="spui-badge-{{ contenido.estado.value }}">{{ contenido.estado.etiqueta }}</span></span>
-    </div>
-    <div class="spui-view-row">
-        <span class="spui-view-row-label">Duración</span>
-        <span class="spui-view-row-value">{{ contenido.duracionSegundos ? contenido.duracionSegundos ~ ' segundos' : '∞ Permanente' }}</span>
-    </div>
-    <div class="spui-view-row">
-        <span class="spui-view-row-label">Última modificación</span>
-        <span class="spui-view-row-value">{{ contenido.actualizadoEn|date('d/m/Y H:i') }}</span>
-    </div>
-    <div class="spui-view-row">
-        <span class="spui-view-row-label">Creado por</span>
-        <span class="spui-view-row-value">Usuario #{{ contenido.creadoPorId }}</span>
-    </div>
-</div>
+    {# En un QR el texto guarda el destino, que ya se muestra en su propia sección. #}
+    {% if contenido.contenidoTexto and contenido.tipo.value != 'qr' %}
+        <section class="spui-ver-seccion" aria-labelledby="spui-ver-texto">
+            <h5 class="spui-ver-titulo" id="spui-ver-texto">Texto</h5>
+            <div class="spui-ver-bloque"><p class="spui-ver-texto">{{ contenido.contenidoTexto }}</p></div>
+        </section>
+    {% endif %}
 
-{% if contenido.contenidoTexto or contenido.rutaArchivo or contenido.hashArchivo or contenido.codigoQr %}
-<div class="spui-view-section">
-    <p class="spui-view-section-title">Contenido</p>
-    {% if contenido.contenidoTexto %}
-    <div class="spui-view-row">
-        <span class="spui-view-row-label">Texto</span>
-        <span class="spui-view-row-value text-muted" style="font-size:.85rem;white-space:pre-line;line-height:1.6">{{ contenido.contenidoTexto }}</span>
-    </div>
-    {% endif %}
-    {% if contenido.rutaArchivo %}
-    <div class="spui-view-row">
-        <span class="spui-view-row-label">Archivo</span>
-        <span class="spui-view-row-value"><code style="font-size:.8rem;word-break:break-all">{{ contenido.rutaArchivo }}</code></span>
-    </div>
-    {% endif %}
-    {% if contenido.hashArchivo %}
-    <div class="spui-view-row">
-        <span class="spui-view-row-label">Hash SHA-256</span>
-        <span class="spui-view-row-value">
-            <code style="font-size:.72rem;word-break:break-all" title="{{ contenido.hashArchivo }}">{{ contenido.hashArchivo|slice(0, 16) }}…</code>
-        </span>
-    </div>
-    {% endif %}
     {% if contenido.codigoQr %}
-    <div class="spui-view-row">
-        <span class="spui-view-row-label">Código QR</span>
-        <span class="spui-view-row-value">{{ contenido.codigoQr.etiqueta }}</span>
-    </div>
-    <div class="spui-view-row">
-        <span class="spui-view-row-label">Destino del QR</span>
-        <span class="spui-view-row-value"><code style="font-size:.78rem;word-break:break-all">{{ contenido.codigoQr.urlDestino }}</code></span>
-    </div>
-    {% endif %}
-</div>
-{% endif %}
-
-{# En qué playlists se usa: un mismo contenido puede estar en varias. #}
-<div class="spui-view-section">
-    <p class="spui-view-section-title">Playlists que lo usan · {{ contenido.playlistItems|length }}</p>
-    {% if contenido.playlistItems|length > 0 %}
-        <div class="spui-view-list">
-        {% for item in contenido.playlistItems %}
-            <div class="spui-view-list-item">
-                <span class="spui-view-list-bullet"></span>
-                <span>{{ item.playlist.nombre }}</span>
-                {# La duración ya no se pisa por playlist, así que lo útil acá es
-                   en qué posición aparece dentro de cada una. #}
-                <span class="spui-view-list-meta">posición {{ item.orden }}</span>
+        {% set qr = contenido.codigoQr %}
+        {% set tiendas = qr.enlacesDeTienda %}
+        <section class="spui-ver-seccion" aria-labelledby="spui-ver-qr">
+            <h5 class="spui-ver-titulo" id="spui-ver-qr">Código QR</h5>
+            <div class="spui-ver-bloque">
+            <div class="spui-ver-enlaces">
+                {% if tiendas %}
+                    {{ _self.enlace('Android', 'android-logo', tiendas.android) }}
+                    {{ _self.enlace('iPhone', 'apple-logo', tiendas.ios) }}
+                {% else %}
+                    {{ _self.enlace('Destino', 'link', qr.urlDestino) }}
+                {% endif %}
             </div>
-        {% endfor %}
-        </div>
-    {% else %}
-        <p class="spui-view-empty">No se usa en ninguna playlist todavía</p>
+            {% if tiendas %}
+                <p class="spui-ver-nota">Cada teléfono va a su tienda. Una computadora o un iPad ven una página con las dos.</p>
+            {% endif %}
+            <dl class="spui-ver-datos">
+                <div><dt>Vencimiento</dt><dd>{{ qr.expiraEn ? qr.expiraEn|date('d/m/Y H:i') : 'Sin vencimiento' }}</dd></div>
+                <div><dt>Vigencia</dt><dd>{{ qr.estaVigente ? 'Vigente' : 'Vencido: ya no redirige' }}</dd></div>
+                {# El número arranca con lo que dice la base y después lo mueve el broker:
+                   qr-escaneos-vivo.js se suscribe por WebSocket al topic de este código.
+                   Los data-* viajan con este fragmento porque se inyecta por AJAX. Sin
+                   mqtt_web queda el número de la base y el modal no se conecta a nada. #}
+                <div>
+                    <dt>Escaneos</dt>
+                    <dd data-spui-qr-escaneos
+                        {% if mqtt_web|default(null) %}
+                            data-spui-mqtt-url="{{ mqtt_web.url }}"
+                            data-spui-mqtt-usuario="{{ mqtt_web.usuario }}"
+                            data-spui-mqtt-password="{{ mqtt_web.password }}"
+                            data-spui-mqtt-topic="{{ mqtt_web.topic }}"
+                        {% endif %}>{{ qr.usosCount }}</dd>
+                </div>
+            </dl>
+            </div>
+        </section>
     {% endif %}
-</div>
 
-{% if contenido.alertas|length > 0 %}
-<div class="spui-view-section">
-    <p class="spui-view-section-title">Alertas que lo usan · {{ contenido.alertas|length }}</p>
-    <div class="spui-view-list">
-    {% for alerta in contenido.alertas %}
-        <div class="spui-view-list-item">
-            <span class="spui-view-list-bullet"></span>
-            <span>{{ alerta.titulo }}</span>
-            <span class="spui-view-list-meta">{{ alerta.activa ? 'Activa' : 'Inactiva' }}</span>
-        </div>
-    {% endfor %}
-    </div>
-</div>
-{% endif %}
+    <section class="spui-ver-seccion" aria-labelledby="spui-ver-uso">
+        <h5 class="spui-ver-titulo" id="spui-ver-uso">¿Dónde se usa?</h5>
+        {% if contenido.playlistItems|length > 0 or contenido.alertas|length > 0 %}
+            <div class="spui-ver-bloque">
+            <ul class="spui-ver-usos">
+                {# La duración ya no se pisa por playlist: lo útil es la posición en cada una. #}
+                {% for item in contenido.playlistItems %}
+                    <li><small>Playlist</small><span>{{ item.playlist.nombre }}</span><small>Posición {{ item.orden }}</small></li>
+                {% endfor %}
+                {% for alerta in contenido.alertas %}
+                    <li><small>Alerta</small><span>{{ alerta.titulo }}</span><small>{{ alerta.activa ? 'Activa' : 'Inactiva' }}</small></li>
+                {% endfor %}
+            </ul>
+            </div>
+        {% else %}
+            <div class="spui-ver-bloque"><p class="spui-ver-texto">Todavía no está en ninguna playlist ni alerta.</p></div>
+        {% endif %}
+    </section>
 
-{% if contenido.tipo.value == 'cronograma' %}
-<div class="spui-view-section">
-    <a href="{{ path('spui_cms_cronograma_builder', {id: contenido.id}) }}"
-       class="unraf-btn spui-btn-items unraf-btn-sm">
-        <img src="{{ asset('unraf-ui/icons/calendar-dots.svg') }}" class="spui-action-icon" alt=""> Ver ítems del cronograma
-    </a>
+    {# La única vista previa. La pide sola core/vista-tv.js; si hay archivo, Ampliar lo abre con todo en el visor. #}
+    <section class="spui-ver-seccion spui-ver-previa" aria-labelledby="spui-ver-previa-titulo">
+        <h5 class="spui-ver-titulo" id="spui-ver-previa-titulo">Vista previa</h5>
+        <div class="spui-vista-previa spui-vista-previa-ver"
+             data-spui-vista-previa-url="{{ path('spui_cms_contenidos_pantalla', {id: contenido.id}) }}"
+             {% if contenido.rutaArchivo %}
+                 data-spui-archivo-url="{{ path('spui_cms_contenidos_archivo_preview', {id: contenido.id}) }}"
+                 data-spui-archivo-tipo="{{ contenido.tipo.value }}"
+                 data-spui-archivo-nombre="{{ contenido.titulo }}"
+             {% endif %}
+             aria-live="polite"></div>
+    </section>
 </div>
-{% endif %}

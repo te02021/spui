@@ -1,0 +1,203 @@
+# 11 — Mantenimiento: procedimientos y bitácora
+
+**SPUI — Sistema de Pantallas Informativas Universitarias (UNRaf)**
+
+Qué hacer con SPUI **después de instalado**, en producción y en las Pi. La instalación del servidor está en `08_pendientes_vm.md` §3; la de la Pi, en `09_instalacion_raspberry.md`. Acá van los procedimientos que se repiten y, al final, la **bitácora**: cada intervención se anota ahí, con fecha y resultado.
+
+**Regla:** si se hace algo nuevo de operación (un arreglo, un cambio de configuración, un paso que no estaba), se escribe acá en el momento, como procedimiento si se va a repetir y siempre en la bitácora. Placeholders según `README.md` §4; `<intranet>` es la carpeta del monorepo en la VM (`/var/www/html/Intranet`).
+
+---
+
+## 1. Actualizar SPUI en producción
+
+**Cuándo:** cada vez que haya una versión nueva en el repositorio (GitLab, cuando exista; mientras tanto, el que corresponda). Fuera del horario de más uso: las Pi siguen mostrando lo que tienen en caché mientras dura.
+
+**Antes:** anotar el commit actual, que es al que se vuelve si algo sale mal, y respaldar la base (§8).
+
+```bash
+cd <intranet>/apps/spui
+git log -1 --format='%h %s'          # anotarlo en la bitácora
+stat -c %U .                          # dueño de la carpeta: git se corre con ese usuario
+```
+
+**Los pasos:**
+
+```bash
+cd <intranet>/apps/spui
+git pull                                                   # con el usuario dueño de la carpeta
+cd <intranet>
+git diff --quiet HEAD@{1} -- composer.lock || composer install --no-dev --optimize-autoloader   # sólo si cambió el lock del monorepo
+sudo -u www-data php bin/console doctrine:migrations:migrate --id=spui -n
+sudo -u www-data php bin/console cache:clear --id=spui
+sudo -u www-data php bin/console asset-map:compile --id=spui
+sudo systemctl restart spui-telemetria
+```
+
+- `composer install` va sólo si la versión nueva necesita una librería más. SPUI no tiene `composer.json` propio: es el del monorepo, y lo coordina su mantenedor.
+- `cache:clear` y `asset-map:compile` como `www-data`, que es quien después escribe en `var/cache`. Si se corren con otro usuario, la caché queda con un dueño que PHP-FPM no puede pisar.
+- **El reinicio de `spui-telemetria` no se puede saltear:** es un proceso que dura días, y sigue con el código viejo hasta que se reinicia.
+
+**Cómo saber que salió bien:**
+
+| Qué | Cómo | Esperado |
+|---|---|---|
+| La API responde | `curl -s -o /dev/null -w '%{http_code}\n' -X POST https://intranet.unraf.edu.ar/Intranet/public/api/spui/reproductores/sync` | `401` (sin clave) |
+| El servicio arrancó | `systemctl status spui-telemetria` y `journalctl -u spui-telemetria -n 30` | `active (running)`, sin excepciones |
+| Las Pi siguen | Dashboard del panel | Todas **Conectado** en uno o dos minutos |
+| El panel | Entrar a Contenidos y a Alertas | Sin errores, con estilos |
+
+**Vuelta atrás:** `git checkout <commit_anotado>` en `apps/spui` y repetir los pasos. Si la versión nueva traía una migración, antes de volver el código hay que deshacerla: `sudo -u www-data php bin/console doctrine:migrations:migrate prev --id=spui`. Si no hay forma, se restaura el respaldo de la base del §8.
+
+### 1.1. VM de ensayo (`spui-vm`): con un `git bundle`, sin remoto
+
+La VM de ensayo (`08_pendientes_vm.md` §4.1) no tiene de dónde hacer `git pull`: los commits de la rama de trabajo están sólo en la PC de desarrollo, sin subir a GitHub. Se llevan en un **`git bundle`**, un archivo con los commits que el repo de la VM lee como si fuera un remoto. Lo demás es igual que en §1.
+
+**En la PC de desarrollo** (PowerShell):
+
+```powershell
+cd C:\wamp64\www\intranet\apps\spui
+git log -1 --oneline                                        # la versión que se lleva
+git bundle create D:\VMs\spui-app.bundle fix/contenidos-duracion-video
+scp D:\VMs\spui-app.bundle <usuario>@<vm>:/tmp/
+```
+
+**En la VM** (`ssh <usuario>@<vm>`):
+
+```bash
+cd /var/www/html/Intranet/apps/spui
+git log -1 --oneline                                        # anotarla: es la vuelta atrás
+git status --short                                          # tiene que salir vacío
+git fetch /tmp/spui-app.bundle fix/contenidos-duracion-video
+git merge --ff-only FETCH_HEAD && git log -1 --oneline      # tiene que dar la misma que en la PC
+cd /var/www/html/Intranet
+sudo -u www-data php bin/console doctrine:migrations:migrate --id=spui -n
+sudo -u www-data php bin/console cache:clear --id=spui
+sudo -u www-data php bin/console asset-map:compile --id=spui
+sudo systemctl restart spui-telemetria
+```
+
+- **Si `git status` no sale vacío,** alguien tocó archivos en la VM: mirar qué es antes de seguir y no pisarlo.
+- **Si `merge --ff-only` se niega,** la VM tiene commits que la PC no tiene. No forzar: revisar con `git log --oneline -5` en los dos lados.
+- **Si `asset-map:compile` dice `Permission denied` en `public/assets/...`** (pasó el 15/12/2026):
+  - **No cambiar el dueño con `chown`.** `public/` y `var/cache/` son de `mateo` a propósito y le dan escritura a `www-data` con ACL (el `+` de `ls -l`). Un `chown` desarma ese diseño.
+  - **Diagnóstico:** `getfacl` sobre el archivo que nombra el error. Si dice `user:www-data:rwx  #effective:r-x` con `mask::r-x`, la máscara de la ACL le recorta la escritura. Pasa en archivos que se crearon compilando como `mateo`: el archivo nace sin escritura para el grupo, y en un archivo con ACL la máscara toma ese valor.
+  - **Arreglo:** volver a aplicar las mismas entradas, lo que recalcula la máscara, y repetir la compilación:
+    ```bash
+    sudo setfacl -R -m u:www-data:rwX -m u:mateo:rwX public/assets
+    getfacl <archivo_del_error> | grep -E 'mask|www-data'   # mask::rwx, sin "effective"
+    ```
+  - **Para que no vuelva:** compilar siempre como `www-data`, como en los pasos de arriba.
+- **Comprobar:** igual que en §1, con `https://<nombre_vm>.<tailnet>.ts.net/Intranet/public/...` en lugar del dominio de la intranet. Entrar al panel con Ctrl+F5, para que el navegador no use el JS y el CSS viejos.
+
+**Vuelta atrás:** `git checkout <commit_anotado>` en `apps/spui` y repetir los pasos de la VM.
+
+## 2. El certificado del broker (8883)
+
+Se renueva solo cada ~60 días con el *deploy hook* de `08` §3, paso 3. **Revisar una vez por mes**, junto con §4:
+
+```bash
+# Las dos fechas tienen que coincidir. Si la del 8883 es más vieja, el hook no corrió
+openssl s_client -connect intranet.unraf.edu.ar:443  -servername intranet.unraf.edu.ar </dev/null 2>/dev/null | openssl x509 -noout -enddate
+openssl s_client -connect intranet.unraf.edu.ar:8883 -servername intranet.unraf.edu.ar </dev/null 2>/dev/null | openssl x509 -noout -enddate
+```
+
+Si no coinciden: `sudo /etc/letsencrypt/renewal-hooks/deploy/spui-mosquitto.sh` y repetir la comprobación. Después, averiguar por qué no corrió solo (`journalctl -u certbot`).
+
+**Síntoma si se pasó:** todas las Pi aparecen desconectadas a la vez, las alertas no llegan, y en el journal de la Pi hay `certificate has expired` en la conexión MQTT, mientras el `Sync OK` sigue apareciendo.
+
+## 3. Actualizar el cliente de una Pi
+
+**Cuándo:** hay cambios en `pi-client/` (el código del reproductor, no los scripts de prueba).
+
+Desde la PC, con la llave SSH de la Pi (`09` §18) y en una red desde la que se llegue a ella:
+
+```powershell
+cd c:\wamp64\www\intranet\apps\spui\pi-client
+.\deploy.ps1 -PiHost <ip_de_la_pi> -PiUser <tu_usuario>
+```
+
+En una Pi endurecida, `sudo` pide la contraseña del usuario de administración (`09` §18), una vez o dos. El reproductor sigue corriendo como `spui` y el endurecimiento se conserva. El paso `[1/5]` muestra varios `W: Failed to fetch`: es el cortafuegos, que no deja salir a los repositorios. **No es un error:** los paquetes ya están instalados y la instalación sigue.
+
+**Comprobar**, desde la PC:
+
+```powershell
+ssh -t <tu_usuario>@<ip_de_la_pi> "sudo spui-endurecer estado; systemctl show spui -p User --value; stat -c '%U:%G %a' /etc/spui/spui.env /opt/spui; cat /opt/spui/VERSION; sudo journalctl -u spui -n 30 --no-pager"
+```
+
+Lo esperado:
+- el estado, con todo en ✔;
+- `spui`;
+- `root:spui 640` y `spui:spui 755`;
+- el commit que se subió;
+- en el journal, `SPUI Client iniciado` con esa versión, `Sync OK` y `MQTT: estado online publicado`.
+
+Además, mirar que la pantalla muestre lo que corresponde. **Con varias Pi, primero una**, mirarla un día, y después el resto.
+
+Probado sobre la Pi endurecida del banco el 15/12/2026 (bitácora).
+
+## 4. Parches del sistema de cada Pi
+
+Las actualizaciones **no son automáticas** (decisión de Mateo, diciembre 2026): una vez por mes, antes de cada demo y cuando se publique un fallo grave de Raspberry Pi OS o de Debian. Procedimiento completo en `09` §18.3:
+
+```bash
+sudo bash /opt/spui/hardening/endurecer.sh actualizaciones
+```
+
+La actualización corre aparte y sigue aunque se corte el SSH. Si al final dice **HACE FALTA REINICIAR**, se reinicia (`sudo reboot`) cuando no moleste, sin cortar la corriente durante el reinicio. Después, `sudo spui-endurecer estado` ya no tiene que mostrar la línea `reinicio`.
+
+Anotar en la bitácora cada Pi, cuántas se aplicaron y si se reinició. El resumen queda en `/var/log/spui-actualizaciones.log` de la Pi, y el detalle de la última corrida en `/var/log/spui-actualizaciones-detalle.log`.
+
+## 5. Sumar o reemplazar una Pi
+
+1. **Si reemplaza a otra:** primero eliminar el reproductor viejo en el panel (`07` §2.4). Eliminar no se bloquea aunque esté desconectado, y revoca también su usuario del broker. Editar la pantalla sí se bloquea mientras su reproductor esté desconectado, por eso va primero.
+2. Dar de alta el reproductor nuevo y anotar su clave (`07` §2.4), y asignarlo a la pantalla desde el formulario de Pantallas (`07` §2.3).
+3. Instalar la Pi con `09` completo, incluido §18 (endurecimiento) y la Wi-Fi del campus (`09` §6.3).
+
+## 6. Cambiar la clave de un reproductor
+
+Si se filtró la clave. En el panel, ficha del reproductor → **Regenerar clave** (`07` §2.4): la anterior deja de valer de inmediato. El botón sólo funciona con el reproductor **conectado**, así que se cambia la clave en la Pi enseguida. En la Pi, `sudo nano /etc/spui/spui.env`, `SPUI_API_KEY` con la nueva, y `sudo systemctl restart spui`. La contraseña del broker sale de la clave, así que también cambia sola.
+
+**Si se perdió la clave** (se reinstaló la Pi sin guardar su `spui.env`), el reproductor queda desconectado y no se puede regenerar. Se lo trata como un reemplazo (§5): eliminarlo, darlo de alta de nuevo y asignarlo a su pantalla. Por eso conviene guardar una copia del `spui.env` de cada Pi en un lugar seguro, nunca en el repositorio.
+
+## 7. Mosquitto
+
+- **Después de reinstalarlo o de un cambio grande de la VM:** `config/mosquitto/README.md`, *Recuperación ante reinstalación de Mosquitto*. Si se perdió `dynamic-security.json`, los usuarios `spui-repro-{id}` se rehacen como en `08` §3, paso 3: regenerar la clave de cada uno o recrearlos con la contraseña que ya usan.
+- **Comprobar que escucha bien:** `ss -tlnp | grep -E '1883|8883|9001'`. El 1883 sólo en `127.0.0.1`; el 9001 no tiene que estar abierto en ufw.
+
+## 8. Respaldo
+
+| Qué | Dónde | Cómo |
+|---|---|---|
+| La base | Schema `spui` en el MySQL de la VM | `mysqldump --single-transaction -u <usuario> -p spui > spui_<fecha>.sql`, antes de cada actualización. **Falta confirmar** si el respaldo de MySQL de la intranet ya incluye schemas nuevos |
+| Imágenes, videos y sonidos | Bucket S3, carpeta `spui/media/` | Lo cubre el respaldo del S3 de la universidad (confirmar con Infraestructura) |
+| Configuración | `<intranet>/.env.local.php`, `/etc/mosquitto/`, `/etc/systemd/system/spui-telemetria.service` | El `rsync` semanal de `/var/www/html` cubre el primero; los otros dos están fuera de esa carpeta |
+| El código | El repositorio | — |
+
+La Pi no se respalda: se reinstala con `09` y la clave del reproductor.
+
+## 9. Diagnóstico rápido
+
+| Síntoma | Primero mirar | Dónde sigue |
+|---|---|---|
+| Todas las Pi desconectadas a la vez | Si el servidor responde (`curl` del §1); si el 8883 sigue vigente (§2) | `08` §5 |
+| Una Pi desconectada | Si tiene corriente y red; `journalctl -u spui -n 100` en la Pi | `09` §14 |
+| Las alertas no llegan, el contenido sí | El 8883: certificado (§2), ufw, el broker (`systemctl status mosquitto`) | `config/mosquitto/README.md`, *Diagnóstico* |
+| Telemetría vacía en el panel | `systemctl status spui-telemetria` | `06`, MQTT |
+| `certificate is not yet valid` en la Pi | La hora de la Pi: `timedatectl` | `09` §11.3 |
+| Un error en el panel | `<intranet>/var/log/spui/` | — |
+
+## 10. Bitácora
+
+Una fila por intervención, la más nueva arriba. Si algo falló, se anota igual, con lo que se hizo para resolverlo.
+
+| Fecha | Dónde | Qué se hizo | Quién | Resultado |
+|---|---|---|---|---|
+| 15/12/2026 | VM de ensayo y Pi del banco | Código a `a45527f` en la VM (§1.1) y en la Pi (`deploy.ps1`, §3): Programación a horario | Mateo | ✅ Regla de prueba de 21:00 a 21:02: la Pi anotó «Cambio de programación en 1 min», entró a las 21:00:01 y salió a las 21:02:01 (sync periódico en 5 min). El listado pasó a «En horario» y volvió a «Fuera de horario» a esas horas |
+| 15/12/2026 | VM de ensayo (`spui-vm`) | Código a `8b8fa59` (§1.1): Energía con «Apagada todo el día» e íconos. Horario del piloto cargado: lunes a viernes de 8 a 15, sábado y domingo apagada todo el día | Mateo | ✅ Versión y assets verificados; `spui-telemetria` activo |
+| 15/12/2026 | Pi del banco (`spui-pi-01`), por la red local | Actualizaciones del sistema (§4): 107, 82 de seguridad; reinicio por kernel (6.12.96 → 6.12.119), firmware y programa de arranque | Mateo | ✅ Arrancó con el kernel nuevo, endurecimiento intacto, `Sync OK` y MQTT `online`, cronograma en pantalla. `estado` seguía diciendo «falta reiniciar» después del reinicio: corregido en `endurecer.sh`, llega a la Pi con el próximo `deploy.ps1` |
+| 15/12/2026 | Pi del banco (`spui-pi-01`), por la red local | `deploy.ps1` (§3), versión `f5eb594`, para llevar el `endurecer.sh` nuevo antes de las actualizaciones (§4) | Mateo | ✅ Endurecimiento intacto, corre como `spui`, permisos de `spui.env` y `/opt/spui` correctos, `Sync OK` y MQTT `online` contra la VM de ensayo |
+| 15/12/2026 | VM de ensayo (`spui-vm`) | Código de `df0835d` a `55caa63` (§1.1): alertas con confirmación en un modal y pantallas en fichas | Mateo | ✅ Sin errores de permisos. Compilado, con los cambios en el JS y el CSS servidos; `spui-telemetria` reiniciado a las 17:14 |
+| 15/12/2026 | VM de ensayo (`spui-vm`) | Código de `1e633b0` a `df0835d` con un `git bundle` (§1.1), para el piloto | Mateo | ✅ Sin migraciones; caché limpia. `asset-map:compile` falló con `Permission denied`: la máscara de la ACL de los archivos del 04/12 recortaba la escritura de `www-data`. Se arregló con `setfacl` (§1.1), sin `chown`. Compilado y `spui-telemetria` reiniciado |
+| 15/12/2026 | Pi del banco (`spui-pi-01`), por Tailscale | Primer `deploy.ps1` sobre la Pi endurecida (§3), versión `7eb06de` | Mateo | ✅ Instaló como `spui`, `apt` sin salida pero sin cortar, PID nuevo, endurecimiento intacto, `Sync OK` y MQTT contra la VM de ensayo. Quedan 49 actualizaciones del sistema sin aplicar |
+| 15/12/2026 | VM de producción | Relevado sin cambios: certbot con su timer, carpeta de acciones post-renovación vacía, S3 responde `200` | Mateo | ✅ `08` §1 y §2 |
+| 15/12/2026 | Documentación | Se crea esta guía | Mateo | — |

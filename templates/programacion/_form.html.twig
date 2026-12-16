@@ -1,119 +1,142 @@
-{{ form_start(form, {'attr': {'data-spui-ajax': '1', 'novalidate': 'novalidate'}}) }}
+{# Alta y edición de una regla de programación (rediseñado el 05/11/2026): tres
+   secciones con el mismo estilo que los modales Ver. Formulario de muestra del
+   estilo .spui-form.
+
+   Dónde: un solo selector de alcance y sólo la lista que corresponde
+   (core/alcance-campo.js). ProgramacionType valida que esté elegida y limpia las
+   otras dos al guardar: antes eran tres listas sueltas y se podían completar varias. #}
+{{ form_start(form, {'attr': {'data-spui-ajax': '1', 'novalidate': 'novalidate', 'class': 'spui-form'}}) }}
 
 {# Errores del form raíz (típicamente el CSRF vencido). Sin esto el modal se
    recargaba sin ningún mensaje y el guardado parecía no responder. #}
 {% for e in form.vars.errors %}
-    <div class="alert alert-danger mb-3">{{ e.message }}</div>
+    <div class="alert alert-danger mb-0">{{ e.message }}</div>
 {% endfor %}
 
-{% set swActivoId  = form.activo.vars.id %}
-{% set swRepetirId = form.repetirSemanal.vars.id %}
+{% import '@SPUI/_macros/form.html.twig' as campos %}
 
-<div class="mb-3">
-    {{ form_label(form.playlist) }}
-    {{ form_widget(form.playlist) }}
-    {% for e in form.playlist.vars.errors %}
-        <p class="text-danger small mt-1">{{ e.message }}</p>
-    {% endfor %}
-</div>
-
-<p class="unraf-form-label mb-1" style="font-weight:600">Destino <small class="text-muted fw-normal">(elegí uno o ninguno para global)</small></p>
-
-<div class="row g-2 mb-1">
-    <div class="col-12 col-sm">
-        {{ form_label(form.pantalla) }}
-        {{ form_widget(form.pantalla) }}
+<section class="spui-ver-seccion" aria-labelledby="spui-form-que">
+    <h5 class="spui-ver-titulo" id="spui-form-que">¿Qué se muestra?</h5>
+    <div class="spui-ver-bloque spui-form-fila spui-form-fila-principal">
+        <div>
+            {{ form_label(form.playlist) }}
+            {{ form_widget(form.playlist) }}
+            {% for e in form.playlist.vars.errors %}<p class="spui-campo-error">{{ e.message }}</p>{% endfor %}
+        </div>
+        <div>
+            {{ form_label(form.prioridad) }}
+            {{ form_widget(form.prioridad) }}
+            {% for e in form.prioridad.vars.errors %}<p class="spui-campo-error">{{ e.message }}</p>{% endfor %}
+            <small class="spui-form-ayuda">A mayor número, más prioridad.</small>
+        </div>
+        <div>{{ campos.estado(form.activo, 'Activa', 'Inactiva') }}</div>
     </div>
-    <div class="col-12 col-sm">
-        {{ form_label(form.ubicacion) }}
-        {{ form_widget(form.ubicacion) }}
-    </div>
-    <div class="col-12 col-sm">
-        {{ form_label(form.edificio) }}
-        {{ form_widget(form.edificio) }}
-    </div>
-</div>
-<small class="text-muted d-block mb-3">Pantalla &gt; Ubicación &gt; Edificio &gt; Global (en orden de prioridad).</small>
+</section>
 
-<div class="row g-3 mb-3">
-    <div class="col-6 spui-hora-field">
-        {{ form_label(form.horaInicio) }}
-        {{ form_widget(form.horaInicio) }}
-        {% for e in form.horaInicio.vars.errors %}
-            <p class="text-danger small mt-1">{{ e.message }}</p>
+<section class="spui-ver-seccion" aria-labelledby="spui-form-donde">
+    <h5 class="spui-ver-titulo" id="spui-form-donde">¿Dónde?</h5>
+    <div class="spui-ver-bloque spui-form-alcance" data-spui-alcance>
+        <div>
+            <span class="unraf-form-label d-block" id="spui-form-alcance-lbl">Pantallas</span>
+            <div class="spui-opciones" role="radiogroup" aria-labelledby="spui-form-alcance-lbl">
+                {% for op in form.alcance %}
+                    <input type="radio" class="spui-opcion-input" name="{{ op.vars.full_name }}" id="{{ op.vars.id }}"
+                           value="{{ op.vars.value }}" {{ op.vars.checked ? 'checked' }}>
+                    <label class="spui-opcion" for="{{ op.vars.id }}">{{ op.vars.label }}</label>
+                {% endfor %}
+                {% do form.alcance.setRendered() %}
+            </div>
+        </div>
+        {# Del mismo alto que una lista: cambiar de opción no mueve lo de abajo. #}
+        <div data-spui-si-alcance="todas" hidden>
+            <span class="unraf-form-label d-block">Destino</span>
+            <div class="unraf-form-control spui-form-fijo">Todas las pantallas activas</div>
+        </div>
+        {% for destino in [form.edificio, form.ubicacion, form.pantalla] %}
+            <div data-spui-si-alcance="{{ destino.vars.name }}" hidden>
+                {{ form_label(destino) }}
+                {{ form_widget(destino, {'attr': {'required': 'required'}}) }}
+                {% for e in destino.vars.errors %}<p class="spui-campo-error">{{ e.message }}</p>{% endfor %}
+            </div>
         {% endfor %}
     </div>
-    <div class="col-6 spui-hora-field">
-        {{ form_label(form.horaFin) }}
-        {{ form_widget(form.horaFin) }}
-        {% for e in form.horaFin.vars.errors %}
-            <p class="text-danger small mt-1">{{ e.message }}</p>
-        {% endfor %}
-    </div>
-</div>
+</section>
 
-<div class="row g-3 mb-3">
-    <div class="col-6 spui-hora-field">
-        {{ form_label(form.fechaInicio) }}
-        {{ form_widget(form.fechaInicio) }}
-        {% for e in form.fechaInicio.vars.errors %}
-            <p class="text-danger small mt-1">{{ e.message }}</p>
-        {% endfor %}
-    </div>
-    <div class="col-6 spui-hora-field">
-        {{ form_label(form.fechaFin) }}
-        {{ form_widget(form.fechaFin) }}
-        {% for e in form.fechaFin.vars.errors %}
-            <p class="text-danger small mt-1">{{ e.message }}</p>
-        {% endfor %}
-    </div>
-</div>
-
-<div class="mb-3">
-    {{ form_label(form.diasSemana) }}
-    <div class="spui-dias-switches mt-2">
-        {% for child in form.diasSemana %}
-            <div class="spui-dia-switch">
-                {{ form_label(child, null, {'label_attr': {'class': 'spui-dia-label'}}) }}
-                <div class="form-switch d-flex justify-content-center">
-                    {{ form_widget(child, {'attr': {'class': 'form-check-input', 'role': 'switch'}}) }}
+<section class="spui-ver-seccion" aria-labelledby="spui-form-cuando">
+    <h5 class="spui-ver-titulo" id="spui-form-cuando">¿Cuándo?</h5>
+    <div class="spui-ver-bloque">
+        {# Horario: "Todo el día" o "Un horario", con el mismo selector que el alcance
+           (alcance-campo.js). Las horas se ven sólo con "Un horario"; todo el día se guarda
+           como 00:00 a 00:00 (ProgramacionType, PRE_SUBMIT). Evaluación heurística H8, 15/12/2026. #}
+        <div class="spui-form-fila spui-form-fila-cuando" data-spui-alcance>
+            <div>
+                <span class="unraf-form-label d-block" id="spui-form-horario-lbl">{{ form.horario.vars.label }}</span>
+                <div class="spui-opciones" role="radiogroup" aria-labelledby="spui-form-horario-lbl">
+                    {% for op in form.horario %}
+                        <input type="radio" class="spui-opcion-input" name="{{ op.vars.full_name }}" id="{{ op.vars.id }}"
+                               value="{{ op.vars.value }}" {{ op.vars.checked ? 'checked' }}>
+                        <label class="spui-opcion" for="{{ op.vars.id }}">{{ op.vars.label }}</label>
+                    {% endfor %}
+                    {% do form.horario.setRendered() %}
                 </div>
             </div>
-        {% endfor %}
-    </div>
-</div>
-
-<div class="mb-4 d-flex flex-column" style="max-width:fit-content">
-    <label class="unraf-form-label mb-2" for="{{ swRepetirId }}">Repetir semanalmente</label>
-    <div class="d-flex align-items-center gap-2">
-        <div class="form-switch m-0">
-            {{ form_widget(form.repetirSemanal, {'attr': {'class': 'form-check-input spui-switch-secondary', 'role': 'switch', 'data-spui-switch': '1', 'data-switch-on': 'Sí', 'data-switch-off': 'No', 'data-switch-variant': 'azul'}}) }}
+            {# Fin posterior al inicio (N1): la misma regla que Energía, en vivo y en el servidor.
+               00:00 de fin es "hasta la medianoche" y vale (data-spui-permitir-medianoche). #}
+            {% set reglaHoras = {
+                (form.horaFin.vars.id): {
+                    'data-spui-validar-posterior': '#' ~ form.horaInicio.vars.id,
+                    'data-spui-validar-mensaje': constant('SPUI\\Form\\ProgramacionType::MSG_FIN_POSTERIOR'),
+                    'data-spui-permitir-medianoche': '',
+                },
+            } %}
+            {% for campo in [form.horaInicio, form.horaFin] %}
+                <div class="spui-fecha-field" data-spui-si-alcance="franja">
+                    {{ form_label(campo) }}
+                    {{ form_widget(campo, {attr: campo.vars.attr|merge(reglaHoras[campo.vars.id] ?? {})}) }}
+                    {% for e in campo.vars.errors %}<p class="spui-campo-error">{{ e.message }}</p>{% endfor %}
+                </div>
+            {% endfor %}
+            <p class="spui-ver-texto spui-form-todo-el-dia" data-spui-si-alcance="todo" hidden>Se muestra las 24 horas de cada día elegido.</p>
         </div>
-        <span class="spui-switch-status on-azul" id="{{ swRepetirId }}_lbl">Sí</span>
-    </div>
-</div>
 
-<div class="row g-3 mb-4 justify-content-center">
-    <div class="col-auto spui-hora-field">
-        <label class="unraf-form-label" for="{{ form.prioridad.vars.id }}">Prioridad</label>
-        {{ form_widget(form.prioridad) }}
-        {% for e in form.prioridad.vars.errors %}
-            <p class="text-danger small mt-1">{{ e.message }}</p>
-        {% endfor %}
-        <small class="text-muted mt-1 d-block text-center">Mayor número = mayor prioridad.</small>
-    </div>
-    <div class="col-auto spui-hora-field">
-        <label class="unraf-form-label" for="{{ swActivoId }}">Activa al crear</label>
-        <div class="d-flex align-items-center gap-2">
-            <div class="form-switch m-0">
-                {{ form_widget(form.activo, {'attr': {'class': 'form-check-input spui-switch-input', 'role': 'switch', 'data-spui-switch': '1', 'data-switch-on': 'Sí', 'data-switch-off': 'No'}}) }}
+        <div class="spui-form-fila spui-form-fila-cuando spui-form-fila-fechas">
+            {# "Hasta" puede ser el mismo día que "Vigente desde" (una regla de un solo día). #}
+            {% set reglaFechas = {
+                (form.fechaFin.vars.id): {
+                    'data-spui-validar-posterior': '#' ~ form.fechaInicio.vars.id,
+                    'data-spui-validar-mensaje': constant('SPUI\\Form\\ProgramacionType::MSG_HASTA_POSTERIOR'),
+                    'data-spui-permitir-igual': '',
+                },
+            } %}
+            {% for campo in [form.fechaInicio, form.fechaFin] %}
+                <div class="spui-fecha-field">
+                    {{ form_label(campo) }}
+                    {{ form_widget(campo, {attr: campo.vars.attr|merge(reglaFechas[campo.vars.id] ?? {})}) }}
+                    {% for e in campo.vars.errors %}<p class="spui-campo-error">{{ e.message }}</p>{% endfor %}
+                </div>
+            {% endfor %}
+        </div>
+
+        <div class="spui-form-separado" data-spui-campo>
+            <span class="unraf-form-label d-block">{{ form.diasSemana.vars.label }}</span>
+            {# Checkboxes reales, con la etiqueta como botón: los mismos colores que el modal Ver. #}
+            <div class="spui-form-dias{{ form.diasSemana.vars.errors|length ? ' is-invalid' }}"
+                 data-spui-requiere-alguno="{{ constant('SPUI\\Form\\ProgramacionType::MSG_DIAS_REQUERIDOS') }}">
+                {% for dia in form.diasSemana %}
+                    <div>
+                        <input type="checkbox" class="spui-opcion-input" name="{{ dia.vars.full_name }}" id="{{ dia.vars.id }}"
+                               value="{{ dia.vars.value }}" {{ dia.vars.checked ? 'checked' }}>
+                        <label class="spui-form-dia" for="{{ dia.vars.id }}">{{ dia.vars.label }}</label>
+                    </div>
+                {% endfor %}
+                {% do form.diasSemana.setRendered() %}
             </div>
-            <span class="spui-switch-status on" id="{{ swActivoId }}_lbl">Sí</span>
+            {% for e in form.diasSemana.vars.errors %}<p class="spui-campo-error">{{ e.message }}</p>{% endfor %}
         </div>
     </div>
-</div>
+</section>
 
-<div class="d-flex justify-content-end gap-2 pt-3 border-top">
+<div class="spui-form-pie d-flex">
     <button type="button" class="unraf-btn spui-btn-back" data-spui-close>Cancelar</button>
     <button type="submit" class="unraf-btn {{ submit_label is defined ? 'spui-btn-editar' : 'spui-btn-crear' }}">Guardar</button>
 </div>
