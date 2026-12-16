@@ -55,7 +55,7 @@ import subprocess
 import threading
 import time as _time
 from dataclasses import dataclass
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from typing import Callable, Optional
 
 from spui.brillo import ControlBrillo
@@ -210,6 +210,33 @@ class GestorEnergia:
         if nuevas != self._reglas:
             logger.info('Horario energético actualizado: %d día(s) configurado(s).', len(nuevas))
             self._reglas = nuevas
+
+    def segundos_hasta_proximo_cambio(self, ahora: datetime) -> Optional[float]:
+        """
+        Cuánto falta para el próximo encendido o apagado del horario de hoy, o
+        para la medianoche (cambia el día y con él la regla). None sin horario.
+
+        El ciclo principal duerme hasta el próximo sync; sin esto, el horario se
+        aplicaba recién en ese sync y el apagado podía llegar hasta un intervalo
+        tarde (16/12/2026: con sync cada 5 min, una regla de las 13:20 apagó a
+        las 13:23). El horario ya está en la Pi: no hace falta preguntarle nada
+        al CMS, sólo despertar a esa hora. Un segundo de margen, para que al
+        despertar ya esté del otro lado del borde.
+        """
+        if not self._reglas:
+            return None
+        # La hora local, sin zona: RELOJ.ahora() puede traerla y las comparaciones
+        # de abajo son contra horas sin zona (como en _dentro_de_horario).
+        ahora = ahora.replace(tzinfo=None)
+        medianoche = datetime.combine(ahora.date() + timedelta(days=1), time(0, 0))
+        proximo = medianoche
+        regla = self._regla_de_hoy(ahora)
+        if regla is not None:
+            for clave, defecto in (('hora_encendido', time(0, 0)), ('hora_apagado', time(23, 59))):
+                borde = datetime.combine(ahora.date(), self._parse_hora(regla.get(clave), defecto))
+                if ahora < borde < proximo:
+                    proximo = borde
+        return (proximo - ahora).total_seconds() + 1
 
     def aplicar(self, ahora: Optional[datetime] = None, hay_alerta: bool = False,
                 verificar_brillo: bool = False, hora_confiable: bool = True) -> None:
