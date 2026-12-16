@@ -192,10 +192,21 @@ La Pi guarda varias redes y se conecta sola a la que tenga al alcance. Se puede 
 # Pide la clave sin mostrarla ni dejarla en el historial
 read -rsp "Clave de la red: " CLAVE; echo
 sudo nmcli connection add type wifi ifname wlan0 con-name "<nombre_red>" ssid "<nombre_red>" \
-  wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$CLAVE" connection.autoconnect yes connection.autoconnect-priority 10
+  wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$CLAVE" connection.autoconnect yes connection.autoconnect-priority 10 \
+  802-11-wireless.powersave 2
 unset CLAVE
 nmcli -f NAME,AUTOCONNECT,AUTOCONNECT-PRIORITY connection show   # tiene que aparecer junto a la de ahora
 ```
+
+**`802-11-wireless.powersave 2` desactiva el ahorro de energía del Wi-Fi** en esa red, y es obligatorio. Con el ahorro activado (lo que trae Raspberry Pi OS), la radio se duerme entre paquetes y, con señal floja, la Pi se desconecta al rato de arrancar: pasó el 16/12/2026 en la UNRaf, con señal del 47 %, a los 10 minutos (`11_mantenimiento.md`, bitácora). Para una red que ya estaba cargada:
+
+```bash
+sudo nmcli connection modify "<nombre_red>" 802-11-wireless.powersave 2   # queda guardado
+sudo iw dev wlan0 set power_save off                                      # lo apaga ya, sin reiniciar
+/usr/sbin/iw dev wlan0 get power_save                                     # tiene que decir: Power save: off
+```
+
+Para ver la calidad de la señal: `nmcli -f IN-USE,SSID,SIGNAL,CHAN device wifi list` (la marcada con `*` es la actual). Menos de 50 % es floja: si se puede, acercar la Pi al punto de acceso o usar cable.
 
 - No hace falta estar en esa red para cargarla. Con prioridad 10, si alcanza las dos, elige esa.
 - Las redes del campus relevadas (clave fija, sin portal) están en `08_pendientes_vm.md` §2. Con un portal de usuario y contraseña esto no alcanza.
