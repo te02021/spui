@@ -377,8 +377,12 @@ class Player:
             audio = {}
         nuevo = (_volumen(audio.get('contenido'), 100),
                  _volumen(audio.get('alertas'), config.ALERTA_SONIDO_VOLUMEN))
-        if nuevo != (getattr(self, '_volumen_contenido', None), getattr(self, '_volumen_alertas', None)):
+        # Al journal la primera vez (qué tomó al arrancar, aunque sea 100/100)
+        # y en cada cambio: así se ve qué volumen tiene sin ir a escuchar.
+        if (not getattr(self, '_volumen_anunciado', False)
+                or nuevo != (getattr(self, '_volumen_contenido', None), getattr(self, '_volumen_alertas', None))):
             logger.info('Volumen de la pantalla: contenido %d %%, alertas %d %%.', *nuevo)
+            self._volumen_anunciado = True
         self._volumen_contenido, self._volumen_alertas = nuevo
 
     def _volumen_deseado(self) -> int:

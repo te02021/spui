@@ -68,6 +68,18 @@ class FijarAudioTest(unittest.TestCase):
         self.assertEqual((p._volumen_contenido, p._volumen_alertas), (100, config.ALERTA_SONIDO_VOLUMEN))
 
 
+class JournalTest(unittest.TestCase):
+    def test_al_arrancar_y_en_cada_cambio_y_no_repetido(self):
+        p = _player()
+        with self.assertLogs('spui.player', level='INFO') as log:
+            p.fijar_audio({'contenido': 100, 'alertas': 100})   # primera vez: aunque no cambie
+            p.fijar_audio({'contenido': 100, 'alertas': 100})   # igual: no se repite
+            p.fijar_audio({'contenido': 30, 'alertas': 100})    # cambio
+        lineas = [r.getMessage() for r in log.records if 'Volumen de la pantalla' in r.getMessage()]
+        self.assertEqual(lineas, ['Volumen de la pantalla: contenido 100 %, alertas 100 %.',
+                                  'Volumen de la pantalla: contenido 30 %, alertas 100 %.'])
+
+
 class AplicarVolumenTest(unittest.TestCase):
     def test_video_con_el_del_contenido(self):
         p = _player()

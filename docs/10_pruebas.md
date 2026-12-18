@@ -1240,7 +1240,7 @@ Con el TV en un volumen cómodo, que **no se toca** en toda la prueba: el del CM
    ```powershell
    ssh -t mateo@spui-pi-01 "journalctl -u spui -n 300 --no-pager | grep 'Volumen de la pantalla'"
    ```
-   Una línea por cada cambio: `contenido 100 %`, `contenido 30 %`, `contenido 0 %`. En **Ver** de la pantalla, la sección **Sonido** dice «Sin sonido».
+   Una línea al arrancar el programa (con lo que tomó, aunque sea 100/100) y una por cada cambio: `contenido 30 %`, `contenido 0 %`. Un **Guardar** sin cambiar nada no agrega línea. En **Ver** de la pantalla, la sección **Sonido** dice «Sin sonido».
 3. **Alertas al 100, al 30 y al 0,** con el contenido todavía en 0, así se oye sólo la alerta. **Alertas → + Nueva alerta**, título `Prueba de volumen`, un mensaje cualquiera, **¿A qué pantallas llega?: Todas las pantallas**, sin sonido propio (suena el tono del reproductor) → **Guardar y activar** → confirmar. Con **Volumen de las alertas** en 100 suena fuerte; pasarlo a 30 → **Guardar** con la alerta activa: la repetición siguiente suena más bajo; a 0, no suena. En la Pi:
    ```powershell
    ssh -t mateo@spui-pi-01 "journalctl -u spui -n 300 --no-pager | grep -E 'Volumen de la pantalla|Sonido de alerta reproduciendo'"
