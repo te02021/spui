@@ -118,13 +118,11 @@
                         </ul>
                     </div>
                 </span>
-                {% if reinicio %}
-                    <span class="spui-chip {{ reinicio.claseChip }}"
-                          title="{{ reinicio.resultado ? reinicio.resultado ~ ' · ' }}Pedido el {{ reinicio.pedidoEn|date('d/m H:i') }}{{ reinicio.pedidoPor ? ' por ' ~ reinicio.pedidoPor }}">
-                        <img src="{{ asset('unraf-ui/icons/arrow-counter-clockwise.svg') }}" alt=""> {{ reinicio.textoChip(fallos_seguidos[r.id] ?? 0) }}
-                    </span>
-                {% endif %}
             </div>
+            {# El último reinicio pedido en 24 h: un aviso completo, no un chip recortado. #}
+            {% if reinicio %}
+                {{ include('@SPUI/reproductores/_reinicio.html.twig', {reinicio: reinicio, fallos: fallos_seguidos[r.id] ?? 0}) }}
+            {% endif %}
         </div>
 
         <div class="spui-acciones spui-item-acciones">

@@ -160,32 +160,51 @@ class ComandoReproductor
     }
 
     /**
-     * Lo que dice el chip de la tarjeta, corto porque es de un renglón:
-     * "Reiniciando el programa…" mientras espera, y después el resultado en
-     * pocas palabras. El texto completo (getResultado) va en su title y en el
-     * modal Ver.
+     * El aviso de la tarjeta y del modal Ver (18/12/2026, reemplaza al chip:
+     * el texto va completo, en los renglones que haga falta, nunca recortado).
      */
-    public function textoChip(int $fallosSeguidos = 0): string
+    public function avisoTitulo(): string
+    {
+        return 'Reinicio ' . ($this->esEquipo() ? 'del equipo' : 'del programa')
+            . ' · pedido el ' . $this->pedidoEn->format('d/m') . ' a las ' . $this->pedidoEn->format('H:i')
+            . ($this->pedidoPor ? ' por ' . $this->pedidoPor : '');
+    }
+
+    public function avisoTexto(int $fallosSeguidos = 0): string
     {
         $tardo = $this->tardoSeg();
-        $volvio = 'volvió' . ($tardo !== null ? ' en ' . ($tardo < 60 ? $tardo . ' s' : intdiv($tardo, 60) . ' min') : '');
-        $siguen = count($this->problemasDespues ?? []);
-
-        // Enviado y recibido se distinguen (18/12/2026): "Reiniciando…" con
-        // un pedido que nunca llegó a la Pi hacía creer que sí se reiniciaba.
-        $texto = match (true) {
-            $this->estado === self::ENVIADO => 'Esperando que la Pi confirme el reinicio…',
-            $this->estado === self::RECIBIDO => 'La Pi lo recibió: reiniciando ' . $this->que() . '…',
-            $this->estado === self::VOLVIO => 'Volvió del reinicio: revisando…',
-            $this->estado === self::FALLO => 'Reinicio: no se pudo hacer',
-            // Sin "recibido": la Pi nunca confirmó el pedido.
-            $this->estado === self::SIN_RESPUESTA => $this->recibidoEn === null ? 'Reinicio: la Pi no confirmó el pedido' : 'Reinicio: no volvió en 5 min',
-            $siguen > 0 => 'Reinicio: ' . $volvio . ', pero sigue con ' . $siguen . ($siguen === 1 ? ' problema' : ' problemas'),
-            default => 'Reinicio: ' . $volvio . ', sin problemas informados',
+        $texto = match ($this->estado) {
+            self::ENVIADO  => 'Esperando que la Pi confirme el pedido. Lo hace en segundos; si en un minuto no lo confirma, se avisa acá.',
+            self::RECIBIDO => 'La Pi lo recibió y se está reiniciando. La pantalla queda en negro '
+                . ($this->esEquipo() ? 'alrededor de un minuto.' : 'unos 15 segundos.'),
+            self::VOLVIO   => 'Volvió' . ($tardo !== null ? ' en ' . ($tardo < 60 ? $tardo . ' s' : intdiv($tardo, 60) . ' min ' . ($tardo % 60) . ' s') : '')
+                . '. En un minuto se comparan los problemas de antes y de ahora.',
+            default        => (string) $this->resultado,
         };
 
-        // Varios fallidos seguidos: que no parezca el primero.
-        return $this->esFallo() && $fallosSeguidos > 1 ? $texto . ' (' . $fallosSeguidos . '.º intento fallido seguido)' : $texto;
+        return $this->esFallo() && $fallosSeguidos > 1
+            ? $texto . ' Es el ' . $fallosSeguidos . '.º intento fallido seguido.'
+            : $texto;
+    }
+
+    /**
+     * Los pasos mientras está en curso: [etiqueta, 'hecho'|'actual'|'pendiente'].
+     *
+     * @return list<array{0: string, 1: string}>
+     */
+    public function pasos(): array
+    {
+        $actual = match ($this->estado) {
+            self::ENVIADO => 1,
+            self::RECIBIDO => 2,
+            self::VOLVIO => 3,
+            default => 4,
+        };
+        $pasos = [];
+        foreach (['Pedido', 'La Pi lo recibió', 'Volvió', 'Revisado'] as $i => $etiqueta) {
+            $pasos[] = [$etiqueta, $i < $actual ? 'hecho' : ($i === $actual ? 'actual' : 'pendiente')];
+        }
+        return $pasos;
     }
 
     /** is-ok / is-aviso / is-grave, como las etiquetas de los listados; '' mientras espera. */

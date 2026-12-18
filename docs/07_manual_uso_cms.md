@@ -125,13 +125,13 @@ En el listado, la columna **Última actividad** muestra el último heartbeat y e
 - **Reiniciar equipo** reinicia la Raspberry Pi entera: alrededor de un minuto en negro. Para problemas de red, de la pantalla o del sistema.
 - **Sólo con el reproductor conectado,** como el resto de las acciones (ver 6), y **de a uno:** mientras uno espera a la Pi los dos botones quedan trabados («Ya hay un reinicio en curso»), y entre un pedido y el siguiente tienen que pasar 2 minutos. Aunque dos personas aprieten en el mismo instante, entra un solo pedido.
 - **Antes, una confirmación** que dice cuánto tiempo queda la pantalla en negro.
-- **La tarjeta dice en qué paso está, y cambia sola en el momento** (no hace falta recargar), durante 24 horas:
-  - «Esperando que la Pi confirme el reinicio…»: el pedido salió, pero la Pi todavía no avisó que lo tiene. Lo avisa en segundos.
-  - «La Pi lo recibió: reiniciando el programa…».
-  - «Volvió del reinicio: revisando…»: volvió y en un minuto se sabe cómo quedó.
-  - El resultado: «Reinicio: volvió en 48 s, sin problemas informados» (verde), «…pero sigue con 1 problema» (ámbar), o en rojo «la Pi no confirmó el pedido», «no volvió en 5 min» o «no se pudo hacer».
-  - **Varios fallidos seguidos se cuentan:** «(2.º intento fallido seguido)», para que no parezca el primero.
-  - Al pasar el mouse se ve el texto completo, y en **Ver** está en el bloque **Último reinicio pedido**, con quién lo pidió.
+- **La tarjeta muestra un aviso del reinicio, completo y en el momento** (no hace falta recargar), durante 24 horas. Arriba dice qué se reinició, cuándo y quién lo pidió. Mientras espera a la Pi, una línea de pasos marca en cuál está (**Pedido → La Pi lo recibió → Volvió → Revisado**) y abajo se explica qué se espera:
+  - «Esperando que la Pi confirme el pedido…»: el pedido salió, pero la Pi todavía no avisó que lo tiene. Lo avisa en segundos.
+  - «La Pi lo recibió y se está reiniciando…», con cuánto queda la pantalla en negro.
+  - «Volvió en 48 s. En un minuto se comparan los problemas de antes y de ahora».
+  - Al terminar, el resultado entero, en verde («Volvió en 48 s, sin problemas informados…»), ámbar («…pero sigue: el TV no responde por CEC») o rojo («La Pi no confirmó el pedido…», «No volvió en 5 minutos», «No se pudo hacer: …»).
+  - **Varios fallidos seguidos se cuentan:** «Es el 2.º intento fallido seguido», para que no parezca el primero.
+  - El texto nunca se corta: si es largo, ocupa más renglones. El mismo aviso está en **Ver**, en el bloque **Último reinicio pedido**.
 - **Cómo se decide el resultado:** al pedirlo, el CMS guarda los problemas que informaba la Pi. Al minuto de volver, los compara con los de ese momento: «Volvió en 48 s. Antes: el TV no responde por CEC; ahora: sin problemas informados», o «Volvió en 49 s, pero sigue: …». Se espera ese minuto porque al arrancar la Pi tarda unos segundos en detectar la pantalla. **«Sin problemas informados» no garantiza que haya imagen:** la Pi sólo informa lo que detecta. Después de un reinicio, conviene mirar la pantalla.
 - **«La Pi no confirmó el pedido»:** pasó un minuto y la Pi no avisó que lo recibió, así que **puede que no se haya reiniciado**. Puede estar sin conexión con el servidor, tener un cliente anterior al 18/12/2026 (`11` §3), o el servidor no estar recibiendo sus eventos (`11` §9). Si la confirmación llega después, el reinicio se reabre solo y sigue. **«No se pudo hacer»:** la Pi lo recibió pero no puede reiniciar el equipo; el motivo está en el Historial (normalmente, le falta instalar `spui-reiniciar`, `09` §10).
 - Todo queda en el **Historial**: el pedido, que la Pi lo recibió, el arranque y el resultado.

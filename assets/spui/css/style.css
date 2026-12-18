@@ -3551,9 +3551,62 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
     .spui-hist-datos dd { font-size: 1.05rem; }
 }
 
-/* Resultado del último reinicio en el modal Ver de un reproductor (diciembre
-   2026): el texto completo, con el color del nivel como en los chips. */
-.spui-ver-resultado { font-weight: 600; }
-.spui-ver-resultado.is-ok { color: #2f6d1c; }
-.spui-ver-resultado.is-aviso { color: #8a5806; }
-.spui-ver-resultado.is-grave { color: #b3142a; }
+/* ----- Aviso del último reinicio pedido (18/12/2026) -----
+   En la tarjeta de Reproductores y en su modal Ver. Un bloque propio en vez
+   de un chip: el texto va completo, en los renglones que haga falta, nunca
+   recortado con "…". Mientras espera a la Pi, una línea de pasos; al
+   terminar, el color del resultado (los mismos de las etiquetas). */
+.spui-reinicio {
+    display: flex;
+    align-items: flex-start;
+    gap: .65rem;
+    margin-top: .6rem;
+    padding: .6rem .75rem;
+    border-radius: 8px;
+    border: 1px solid #dfe6ee;
+    border-left: 4px solid #3387ef;
+    background: #f3f8fe;
+    color: #2b3a4a;
+}
+.spui-reinicio.is-ok { border-color: #cfe5c6; border-left-color: #4A9930; background: #f3faf0; }
+.spui-reinicio.is-aviso { border-color: #f2dfb6; border-left-color: #C77F0A; background: #fffaf0; }
+.spui-reinicio.is-grave { border-color: #ffd3da; border-left-color: #FF223D; background: #fff7f8; }
+.spui-reinicio-icono { width: 1.1rem; height: 1.1rem; flex-shrink: 0; margin-top: .15rem; opacity: .75; }
+.spui-reinicio-cuerpo { flex: 1 1 auto; min-width: 0; }
+.spui-reinicio-titulo { margin: 0; font-size: .8rem; font-weight: 600; color: #5f6b76; overflow-wrap: anywhere; }
+.spui-reinicio-texto { margin: .2rem 0 0; font-size: .9rem; line-height: 1.4; overflow-wrap: anywhere; }
+.spui-reinicio.is-ok .spui-reinicio-texto { color: #2f6d1c; }
+.spui-reinicio.is-aviso .spui-reinicio-texto { color: #7a4e05; }
+.spui-reinicio.is-grave .spui-reinicio-texto { color: #b3142a; }
+.spui-reinicio-pasos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem .9rem;
+    margin: .4rem 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: .8rem;
+    color: #8a96a3;
+}
+.spui-reinicio-pasos li { display: inline-flex; align-items: center; gap: .35rem; }
+.spui-reinicio-pasos li::before {
+    content: '';
+    width: .6rem;
+    height: .6rem;
+    border-radius: 50%;
+    border: 2px solid #c4ced8;
+    background: #fff;
+    flex-shrink: 0;
+}
+.spui-reinicio-pasos li.is-hecho { color: #2f6d1c; }
+.spui-reinicio-pasos li.is-hecho::before { border-color: #4A9930; background: #4A9930; }
+.spui-reinicio-pasos li.is-actual { color: #1f5fae; font-weight: 600; }
+.spui-reinicio-pasos li.is-hecho::after { content: none; }
+/* El paso que se espera: anillo vacío que late (todavía no pasó), distinto
+   del punto lleno de lo ya hecho. */
+.spui-reinicio-pasos li.is-actual::before { border-color: #3387ef; background: #fff; animation: spui-reinicio-latido 1.4s ease-out infinite; }
+@keyframes spui-reinicio-latido {
+    0% { box-shadow: 0 0 0 0 rgba(51, 135, 239, .55); }
+    100% { box-shadow: 0 0 0 .4rem rgba(51, 135, 239, 0); }
+}
+@media (prefers-reduced-motion: reduce) { .spui-reinicio-pasos li.is-actual::before { animation: none; } }

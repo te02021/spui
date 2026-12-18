@@ -26,7 +26,7 @@ use SPUI\Repository\ComandoReproductorRepository;
  *   revisarVencidos()    el mantenimiento: a los 5 minutos sin volver, "No
  *                        volvió en 5 minutos".
  *
- * El resultado va a la tarjeta del reproductor (ComandoReproductor::textoChip)
+ * El resultado va a la tarjeta del reproductor (ComandoReproductor::avisoTexto, templates/reproductores/_reinicio.html.twig)
  * y a su Historial, como evento del CMS de tipo "comando".
  */
 final class ReinicioRemotoService

@@ -91,15 +91,8 @@
     {% if reinicio|default(null) %}
         <section class="spui-ver-seccion" aria-labelledby="spui-ver-reinicio">
             <h5 class="spui-ver-titulo" id="spui-ver-reinicio">Último reinicio pedido</h5>
-            <dl class="spui-ver-datos spui-ver-bloque">
-                <div><dt>Qué</dt><dd>{{ reinicio.esEquipo ? 'El equipo' : 'El programa' }}</dd></div>
-                <div><dt>Cuándo</dt><dd>{{ reinicio.pedidoEn|date('d/m/Y H:i') }}</dd></div>
-                {% if reinicio.pedidoPor %}<div class="spui-ver-dato-largo"><dt>Lo pidió</dt><dd>{{ reinicio.pedidoPor }}</dd></div>{% endif %}
-                <div class="spui-ver-dato-largo"><dt>Resultado</dt><dd>
-                    {# Completo, en varios renglones si hace falta (en la tarjeta va corto). #}
-                    {% if reinicio.enCurso %}{{ reinicio.textoChip }}{% else %}<span class="spui-ver-resultado {{ reinicio.claseChip }}">{{ reinicio.resultado }}</span>{% if reinicio.esFallo and fallos_seguidos|default(0) > 1 %}<small class="d-block">Es el {{ fallos_seguidos }}.º intento fallido seguido.</small>{% endif %}{% endif %}
-                </dd></div>
-            </dl>
+            {# El mismo aviso que la tarjeta: qué, cuándo, quién y el resultado completo. #}
+            {{ include('@SPUI/reproductores/_reinicio.html.twig', {reinicio: reinicio, fallos: fallos_seguidos|default(0)}) }}
         </section>
     {% endif %}
 
