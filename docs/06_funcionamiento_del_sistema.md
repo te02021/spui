@@ -151,7 +151,11 @@ El usuario MQTT de cada Pi es `spui-repro-{id}` (el id llega en el primer sync) 
 4. **Si no hay red:** se usa lo último guardado y se reintenta a los 30 segundos (±10 s al azar) en vez de esperar 5 minutos. El azar es a propósito: si se corta la red del campus, todas las Pi pierden la conexión a la vez y, con un reintento fijo, vuelven a la vez y le caen juntas al CMS (y al límite de 2 syncs por minuto). Con ±10 s llegan repartidas en 20 segundos.
 5. **Se aplica el horario energético:** si está fuera de hora, se apaga la pantalla y no se reproduce nada.
 6. **Se decide qué mostrar** según la prioridad de la sección 4.
-7. **Se le avisa al hilo de reproducción qué mostrar,** y el ciclo espera hasta el próximo sync: el intervalo del reproductor o, **si antes empieza o termina una regla de Programación, ese momento** (`proximo_cambio_seg` del sync, `spui/sync.py` `espera_hasta_cambio()`, desde el 15/12/2026). Así una regla entra y sale con un segundo de diferencia y no con hasta un intervalo de atraso: antes, con sync cada 5 minutos, una regla de 19:06 a 19:10 aparecía tarde y se iba a las 19:13. Ver "Dos hilos: uno sincroniza, otro muestra", abajo.
+7. **Se le avisa al hilo de reproducción qué mostrar,** y el ciclo espera hasta lo que llegue primero:
+   - **el próximo sync:** el intervalo del reproductor o, **si antes empieza o termina una regla de Programación, ese momento** (`proximo_cambio_seg` del sync, `spui/sync.py` `espera_hasta_cambio()`, desde el 15/12/2026). Así una regla entra y sale con un segundo de diferencia: antes, con sync cada 5 minutos, una regla de 19:06 a 19:10 aparecía tarde y se iba a las 19:13;
+   - **el próximo encendido o apagado del horario energético,** sin sincronizar: se aplica el horario que ya tiene (`main.py::_hasta_energia()`, `GestorEnergia::segundos_hasta_proximo_cambio()`, desde el 16/12/2026). Antes se aplicaba recién en el próximo sync y el apagado llegaba hasta 5 min tarde.
+
+   Ver "Dos hilos: uno sincroniza, otro muestra", abajo.
 
 ### Dos hilos: uno sincroniza, otro muestra
 

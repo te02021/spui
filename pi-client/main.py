@@ -40,6 +40,7 @@ import signal
 import sys
 import threading
 import time
+from datetime import timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -453,7 +454,11 @@ def main() -> None:
                 f'Error al aplicar la programación ({exc}). Se reintenta en el próximo ciclo.',
             )
 
-        _esperar_hasta(proximo_sync)
+        # Despertar también a la hora del próximo encendido o apagado: el
+        # horario se aplica en cada vuelta de este ciclo, y sin esto esperaba
+        # al próximo sync (hasta 5 min tarde). Al despertar por esto no se
+        # sincroniza (proximo_sync no llegó): se aplica el horario que ya está.
+        _esperar_hasta(_hasta_energia(proximo_sync, energia))
 
     # ── Cierre limpio ────────────────────────────────────────────────────────
     reproduccion.detener()
@@ -489,6 +494,30 @@ def _espera_tras_fallo(exc: Exception) -> float:
             segundos = 15.0
         return max(1.0, min(60.0, segundos)) + random.uniform(0, 2)
     return _espera_reintento()
+
+
+_ultimo_cambio_energia_avisado = None
+
+
+def _hasta_energia(proximo_sync: float, energia) -> float:
+    """El más cercano entre el próximo sync y el próximo cambio de energía (monotonic)."""
+    global _ultimo_cambio_energia_avisado
+    try:
+        ahora = RELOJ.ahora()
+        segundos = energia.segundos_hasta_proximo_cambio(ahora)
+    except Exception as exc:   # nunca dejar al ciclo sin esperar por esto
+        logger.warning('No se pudo calcular el próximo cambio de energía: %s', exc)
+        return proximo_sync
+    if segundos is None:
+        return proximo_sync
+    momento = time.monotonic() + segundos
+    if momento < proximo_sync:
+        hora = (ahora + timedelta(seconds=segundos)).strftime('%H:%M')
+        if hora != _ultimo_cambio_energia_avisado:
+            logger.info('Próximo cambio del horario energético a las %s: se aplica a esa hora.', hora)
+            _ultimo_cambio_energia_avisado = hora
+        return momento
+    return proximo_sync
 
 
 def _esperar_hasta(momento: float) -> None:
