@@ -12,10 +12,12 @@ use Dompdf\Options;
 use Doctrine\Persistence\ManagerRegistry;
 use Psr\Log\LoggerInterface;
 use Doctrine\ORM\QueryBuilder;
+use SPUI\Entity\ComandoReproductor;
 use SPUI\Entity\EventoReproductor;
 use SPUI\Entity\Pantalla;
 use SPUI\Entity\Reproductor;
 use SPUI\Form\ReproductorType;
+use SPUI\Repository\ComandoReproductorRepository;
 use SPUI\Repository\EventoReproductorRepository;
 use SPUI\Repository\ReproductorRepository;
 use SPUI\Repository\TelemetriaHoraRepository;
@@ -23,6 +25,7 @@ use SPUI\Repository\TelemetriaRepository;
 use SPUI\Service\AlcanceReproductorService;
 use SPUI\Service\ComandoPublisherService;
 use SPUI\Service\HistorialReproductorService;
+use SPUI\Service\ReinicioRemotoService;
 use SPUI\Service\MantenimientoService;
 use SPUI\Service\MqttSecurityService;
 use SPUI\Service\XlsxSimpleService;
@@ -71,6 +74,8 @@ class ReproductorCmsController extends AbstractController
         private readonly LoggerInterface $logger,
         private readonly HistorialReproductorService $historial,
         private readonly EventoReproductorRepository $eventoRepo,
+        private readonly ComandoReproductorRepository $comandoRepo,
+        private readonly ReinicioRemotoService $reinicio,
         #[Autowire('%env(float:default:spui_temp_alerta_default:SPUI_TEMP_ALERTA_CELSIUS)%')]
         private readonly float $tempAlertaCelsius = 80.0,
     ) {}
@@ -140,6 +145,12 @@ class ReproductorCmsController extends AbstractController
             // Se resuelve una sola vez por request: consultarlo por fila
             // dispararía la cadena completa de relaciones por cada reproductor.
             'ids_offline'   => $this->alcance->idsOfflineDeUnaVez(),
+            // El último reinicio pedido de cada uno en las últimas 24 h, para su
+            // chip ("Reiniciando…", el resultado) y para trabar los botones.
+            'reinicios'     => $this->comandoRepo->ultimosDesde(
+                array_map(static fn(Reproductor $r) => (int) $r->getId(), $paginacion['items']),
+                new DateTimeImmutable('-24 hours'),
+            ),
         ]);
     }
 
@@ -616,7 +627,10 @@ class ReproductorCmsController extends AbstractController
         if ($request->isXmlHttpRequest()) {
             return $this->json([
                 'title' => $reproductor->getHostname(),
-                'html'  => $this->renderView('@SPUI/reproductores/_view.html.twig', ['reproductor' => $reproductor]),
+                'html'  => $this->renderView('@SPUI/reproductores/_view.html.twig', [
+                    'reproductor' => $reproductor,
+                    'reinicio'    => $this->comandoRepo->ultimo($reproductor),
+                ]),
             ]);
         }
 
@@ -752,6 +766,33 @@ class ReproductorCmsController extends AbstractController
 
         return $this->respuestaAccion($request, true,
             'Pedido enviado. «' . $host . '» toma los cambios en unos segundos; la última sincronización se actualiza sola en el listado.');
+    }
+
+    /**
+     * Reiniciar el programa o el equipo de la Pi (diciembre 2026, etapa 2).
+     * Como el resto de las acciones: CSRF, sólo con el reproductor conectado,
+     * y uno por vez (ReinicioRemotoService::pedir). El resultado lo completa
+     * la Pi al volver y se ve en la tarjeta y en el Historial.
+     */
+    #[Route('/{id}/reiniciar/{tipo}', name: 'spui_cms_reproductores_reiniciar', methods: ['POST'], requirements: ['id' => '\d+', 'tipo' => 'programa|equipo'])]
+    public function reiniciar(int $id, string $tipo, Request $request): Response
+    {
+        $reproductor = $this->repo->find($id);
+        if (!$reproductor) {
+            throw $this->createNotFoundException();
+        }
+        if ($r = $this->denegarSiCsrfInvalido($request)) { return $r; }
+        if ($r = $this->bloquearSiOffline([$reproductor], $request, 'spui_cms_reproductores_index')) {
+            return $r;
+        }
+
+        $r = $this->reinicio->pedir(
+            $reproductor,
+            $tipo === 'equipo' ? ComandoReproductor::EQUIPO : ComandoReproductor::PROGRAMA,
+            $this->getUser()?->getUserIdentifier(),
+        );
+
+        return $this->respuestaAccion($request, $r['ok'], $r['mensaje'], $r['tipo']);
     }
 
     /** Un sync manual, como mucho cada 30 s: deja lugar en el límite de 4 por minuto para el periódico y los avisos. */

@@ -119,6 +119,11 @@ class HeartbeatSender(threading.Thread):
                 _eventos.registrar('diagnostico', 'info', 'Se resolvió: ' + texto)
         self._problemas_previos = actuales
 
+    def enviar_eventos_ahora(self) -> None:
+        """Manda los pendientes sin esperar la vuelta (el aviso de un reinicio pedido)."""
+        if self._registro is not None:
+            self._enviar_eventos()
+
     def _enviar_eventos(self) -> None:
         for _ in range(_LOTES_POR_VUELTA):
             lote = self._registro.pendientes()

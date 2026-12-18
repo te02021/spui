@@ -49,7 +49,7 @@ from spui.cache import Cache
 from spui.cec import ClienteCec
 from spui.guardia import GuardiaContenido
 from spui.energia import GestorEnergia
-from spui import eventos
+from spui import comandos, eventos
 from spui.eventos import RegistroEventos, VigiaServidor
 from spui.heartbeat import HeartbeatSender
 from spui.mqtt_listener import MqttListener
@@ -151,6 +151,14 @@ _despertar = threading.Event()
 # había gastado activar y desactivar una alerta.
 _pedido_sync = threading.Event()
 
+def _salir_para_reiniciar() -> None:
+    """Reinicio del programa pedido desde el CMS: cierre limpio y systemd lo vuelve a levantar."""
+    global _corriendo
+    logger.info('Cerrando para reiniciar el programa (pedido desde el CMS).')
+    _corriendo = False
+    _despertar.set()
+
+
 def _manejar_senal(signum, frame) -> None:
     global _corriendo
     logger.info('Señal %d recibida — cerrando SPUI client.', signum)
@@ -176,7 +184,10 @@ def main() -> None:
     # primero que se anota es cómo terminó la ejecución anterior.
     registro_eventos = RegistroEventos(config.DB_PATH, reloj=RELOJ)
     eventos.configurar(registro_eventos)
-    eventos.registrar_arranque(eventos.causa_del_arranque(config.CACHE_DIR), config.VERSION)
+    # Si este arranque es la vuelta de un reinicio pedido desde el CMS, el
+    # evento lleva su comando_id (spui/comandos.py).
+    eventos.registrar_arranque(eventos.causa_del_arranque(config.CACHE_DIR), config.VERSION,
+                               comandos.comando_pendiente(config.CACHE_DIR))
     if cache.recreada:
         eventos.registrar('reproduccion', 'atencion', 'La base local estaba dañada (¿un corte de luz?): se rehízo vacía.')
     servidor = VigiaServidor()
@@ -289,6 +300,13 @@ def main() -> None:
         on_desactivar=desactivar_alerta_y_despertar,
         on_sync_ahora=sync_ahora,
         on_telemetria_vivo=lambda payload: telemetria.vivo(payload.get('segundos')),
+        # Reinicio pedido desde el CMS: el programa termina ordenadamente y
+        # systemd lo levanta; el equipo lo reinicia spui-reiniciar.service.
+        on_reiniciar=lambda payload: comandos.pedir_reinicio(
+            payload, dir_estado=config.CACHE_DIR,
+            enviar_eventos=heartbeat.enviar_eventos_ahora,
+            salir_programa=_salir_para_reiniciar,
+        ),
     )
     reproduccion.start()
     mqtt.start()

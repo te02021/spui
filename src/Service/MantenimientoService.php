@@ -64,6 +64,7 @@ final class MantenimientoService
         private readonly ConexionPublisherService $conexionPublisher,
         private readonly HistorialReproductorService $historial,
         private readonly EventoReproductorRepository $eventoRepo,
+        private readonly ReinicioRemotoService $reinicio,
         // Cuántos días se guarda el Historial de cada reproductor (diciembre
         // 2026, decisión de Mateo: 90). 0 = no se borra nunca.
         #[Autowire('%env(int:default:spui_historial_dias_default:SPUI_HISTORIAL_DIAS)%')]
@@ -84,6 +85,7 @@ final class MantenimientoService
      *     telemetria_purga_deshabilitada: bool,
      *     historial_purgado: int,
      *     historial_dias: int,
+     *     reinicios_vencidos: int,
      * }
      */
     public function ejecutarGeneral(int $segundosUmbral, int $retencionDias, bool $dryRun = false): array
@@ -140,6 +142,9 @@ final class MantenimientoService
             $this->telemetriaHoraRepo->purgarAnterioresA(new DateTimeImmutable(sprintf('-%d days', self::RETENCION_HORA_DIAS)));
         }
 
+        // ── Reinicios pedidos que no volvieron en 5 minutos ─────────────────
+        $reiniciosVencidos = $dryRun ? 0 : $this->reinicio->revisarVencidos();
+
         // ── Purga del Historial ──────────────────────────────────────────────
         $historialPurgado = 0;
         if (!$dryRun && $this->historialDias > 0) {
@@ -152,6 +157,7 @@ final class MantenimientoService
             'telemetria_purga_deshabilitada' => $purgaDeshabilitada,
             'historial_purgado'             => $historialPurgado,
             'historial_dias'                => $this->historialDias,
+            'reinicios_vencidos'            => $reiniciosVencidos,
         ];
     }
 

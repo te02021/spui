@@ -308,10 +308,20 @@ def marcar_cierre(directorio: str) -> None:
         logger.warning('No se pudo anotar el cierre: %s', exc)
 
 
-def registrar_arranque(causa: str, version: str) -> None:
+def registrar_arranque(causa: str, version: str, comando: Optional[dict] = None) -> None:
+    """
+    El primer evento de cada ejecución. Con `comando` (spui/comandos.py,
+    comando_pendiente()) es la vuelta de un reinicio pedido desde el CMS: lleva
+    su comando_id y el CMS lo usa para dar el resultado.
+    """
+    datos = {'causa': causa, 'version': version}
+    if comando:
+        que = 'del equipo' if comando.get('tipo') == 'equipo' else 'del programa'
+        datos['comando_id'] = comando.get('comando_id')
+        registrar('arranque', 'info', f'Arrancó después del reinicio {que} pedido desde el CMS (versión {version or "desconocida"}).', datos)
+        return
     nivel, texto = _CAUSAS.get(causa, _CAUSAS['detenido'])
-    registrar('arranque', nivel, f'{texto} (versión {version or "desconocida"}).',
-              {'causa': causa, 'version': version})
+    registrar('arranque', nivel, f'{texto} (versión {version or "desconocida"}).', datos)
 
 
 # ── Conexión con el servidor ──────────────────────────────────────────────

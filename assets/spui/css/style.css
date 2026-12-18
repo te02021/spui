@@ -1037,6 +1037,7 @@ a.spui-paginacion-btn:hover { background: #eef4fa; border-color: #9fb6cc; color:
 .spui-btn-clave,
 .spui-btn-telemetria,
 .spui-btn-historial,
+.spui-btn-reiniciar,
 .spui-btn-sincronizar,
 .spui-btn-energia,
 .spui-btn-items,
@@ -1052,6 +1053,7 @@ a.spui-paginacion-btn:hover { background: #eef4fa; border-color: #9fb6cc; color:
 .spui-btn-clave:hover,
 .spui-btn-telemetria:hover,
 .spui-btn-historial:hover,
+.spui-btn-reiniciar:hover,
 .spui-btn-sincronizar:hover,
 .spui-btn-energia:hover,
 .spui-btn-items:hover,
@@ -1069,6 +1071,7 @@ a.spui-paginacion-btn:hover { background: #eef4fa; border-color: #9fb6cc; color:
 .spui-btn-clave        { --btn: #3F51B5; }
 .spui-btn-telemetria   { --btn: #0E7490; }
 .spui-btn-historial    { --btn: #334E68; }
+.spui-btn-reiniciar    { --btn: #9C2F2F; }
 .spui-btn-sincronizar  { --btn: #2E7D32; }
 .spui-btn-energia      { --btn: #D9601A; }
 .spui-btn-items        { --btn: #8E3A64; }
@@ -1108,6 +1111,7 @@ a.spui-paginacion-btn:hover { background: #eef4fa; border-color: #9fb6cc; color:
 .spui-btn-clave .spui-action-icon,
 .spui-btn-telemetria .spui-action-icon,
 .spui-btn-historial .spui-action-icon,
+.spui-btn-reiniciar .spui-action-icon,
 .spui-btn-sincronizar .spui-action-icon,
 .spui-btn-energia .spui-action-icon,
 .spui-btn-items .spui-action-icon,
@@ -3546,3 +3550,10 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
     .spui-hist-icono { flex-basis: 1.7rem; height: 1.7rem; }
     .spui-hist-datos dd { font-size: 1.05rem; }
 }
+
+/* Resultado del último reinicio en el modal Ver de un reproductor (diciembre
+   2026): el texto completo, con el color del nivel como en los chips. */
+.spui-ver-resultado { font-weight: 600; }
+.spui-ver-resultado.is-ok { color: #2f6d1c; }
+.spui-ver-resultado.is-aviso { color: #8a5806; }
+.spui-ver-resultado.is-grave { color: #b3142a; }

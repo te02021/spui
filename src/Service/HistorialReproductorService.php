@@ -53,12 +53,12 @@ final class HistorialReproductorService
      * en el log). Confirmar también los inservibles es a propósito: si no, la
      * Pi los mandaría para siempre.
      *
-     * @return array{recibidos: list<string>, nuevos: int}
+     * @return array{recibidos: list<string>, nuevos: int, eventos: list<EventoReproductor>}
      */
     public function recibir(Reproductor $reproductor, mixed $lista): array
     {
         if (!is_array($lista)) {
-            return ['recibidos' => [], 'nuevos' => 0];
+            return ['recibidos' => [], 'nuevos' => 0, 'eventos' => []];
         }
         $lista = array_slice(array_values($lista), 0, self::MAX_POR_LOTE);
 
@@ -77,6 +77,7 @@ final class HistorialReproductorService
         $em = $this->doctrine->getManager('SPUI');
         $ahora = new DateTimeImmutable();
         $nuevos = 0;
+        $guardados = [];
         foreach ($porUid as $uid => $e) {
             if (isset($yaEstaban[$uid])) {
                 continue;
@@ -101,6 +102,7 @@ final class HistorialReproductorService
                 ->setHoraAproximada($aproximada || !empty($e['hora_aproximada']))
                 ->setOrigen(EventoReproductor::ORIGEN_PI);
             $em->persist($evento);
+            $guardados[] = $evento;
             $nuevos++;
         }
         if ($nuevos > 0) {
@@ -113,7 +115,7 @@ final class HistorialReproductorService
             ]);
         }
 
-        return ['recibidos' => array_keys($porUid), 'nuevos' => $nuevos];
+        return ['recibidos' => array_keys($porUid), 'nuevos' => $nuevos, 'eventos' => $guardados];
     }
 
     /**

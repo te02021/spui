@@ -1,0 +1,23 @@
+# Reinicio del equipo pedido desde el CMS (diciembre 2026, etapa 2).
+#
+# El reproductor corre sin sudo (en una Pi endurecida, como el usuario spui).
+# Para pedir un reinicio deja el archivo /run/spui/reiniciar (spui/comandos.py);
+# esta unidad, de root, lo ve y dispara spui-reiniciar.service. Así el
+# reproductor puede pedir un reinicio y nada más.
+#
+# /run/spui la crea systemd para el usuario del reproductor (RuntimeDirectory=
+# en spui.service) y vive en memoria: después del reinicio no queda nada que
+# vuelva a dispararlo.
+#
+# La instala install.sh (y por lo tanto deploy.ps1). Para ver que escucha:
+#   systemctl status spui-reiniciar.path
+
+[Unit]
+Description=SPUI: reinicio del equipo pedido desde el CMS
+
+[Path]
+PathExists=/run/spui/reiniciar
+Unit=spui-reiniciar.service
+
+[Install]
+WantedBy=multi-user.target

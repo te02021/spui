@@ -123,11 +123,12 @@ En una Pi endurecida, `sudo` pide la contraseña del usuario de administración 
 **Comprobar**, desde la PC:
 
 ```powershell
-ssh -t <tu_usuario>@<ip_de_la_pi> "sudo spui-endurecer estado; systemctl show spui -p User --value; stat -c '%U:%G %a' /etc/spui/spui.env /opt/spui; cat /opt/spui/VERSION; sudo journalctl -u spui -n 30 --no-pager"
+ssh -t <tu_usuario>@<ip_de_la_pi> "sudo spui-endurecer estado; systemctl is-active spui-reiniciar.path; systemctl show spui -p User --value; stat -c '%U:%G %a' /etc/spui/spui.env /opt/spui; cat /opt/spui/VERSION; sudo journalctl -u spui -n 30 --no-pager"
 ```
 
 Lo esperado:
 - el estado, con todo en ✔;
+- `active`: el reinicio remoto del equipo está listo (desde el 18/12/2026; con un cliente anterior, `inactive`);
 - `spui`;
 - `root:spui 640` y `spui:spui 755`;
 - el commit que se subió;

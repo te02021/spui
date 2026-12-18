@@ -623,6 +623,7 @@ El script:
 3. Copia el cliente a `/opt/spui`, dejándolo igual a la carpeta copiada: borra lo que ya no existe (salvo el `venv`), el caché de desarrollo `cache/` y los `__pycache__`
 4. Crea `/etc/spui/spui.env` con placeholders
 5. Instala y habilita el servicio `spui.service`
+6. Instala y habilita `spui-reiniciar.path` y `spui-reiniciar.service` (desde el 18/12/2026), para que el CMS pueda reiniciar el equipo sin darle `sudo` al reproductor: el reproductor deja un archivo en `/run/spui` (que systemd le crea con `RuntimeDirectory=spui` en `spui.service`) y esa unidad, de root, reinicia. Para ver que está escuchando: `systemctl status spui-reiniciar.path` tiene que decir `active (waiting)`. Ver `07` §2.4, «Reiniciar reproductor» y «Reiniciar equipo».
 
 ---
 

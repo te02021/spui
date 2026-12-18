@@ -43,6 +43,10 @@
        mantenimiento haya corrido. #}
     {% set est = r.estadoCalculado(spui_umbral_conexion) %}
     {% set clase = {conectado: 'is-ok', desconectado: 'is-grave', sin_registrar: 'is-neutro'}[est.value] %}
+    {# Último reinicio pedido desde el CMS en las últimas 24 h (ReinicioRemotoService). #}
+    {% set reinicio = reinicios[r.id] ?? null %}
+    {# Uno por vez: mientras uno espera a la Pi, los dos botones quedan trabados. #}
+    {% set motivoReinicio = motivo ?: (reinicio and reinicio.enCurso ? 'Ya hay un reinicio en curso: esperá a que vuelva.' : null) %}
     <article class="unraf-card spui-item {{ clase }}">
         <div class="spui-item-cuerpo">
             <div class="spui-item-cab">
@@ -114,6 +118,12 @@
                         </ul>
                     </div>
                 </span>
+                {% if reinicio %}
+                    <span class="spui-chip {{ reinicio.claseChip }}"
+                          title="{{ reinicio.resultado ? reinicio.resultado ~ ' · ' }}Pedido el {{ reinicio.pedidoEn|date('d/m H:i') }}{{ reinicio.pedidoPor ? ' por ' ~ reinicio.pedidoPor }}">
+                        <img src="{{ asset('unraf-ui/icons/arrow-counter-clockwise.svg') }}" alt=""> {{ reinicio.textoChip }}
+                    </span>
+                {% endif %}
             </div>
         </div>
 
@@ -154,6 +164,27 @@
                             data-spui-confirm-label="Sincronizar"
                             {% if motivo %}{{ bloqueo.attrs(motivo) }}{% else %}title="Pedir que sincronice ahora con el CMS"{% endif %}>
                         <img src="{{ asset('unraf-ui/icons/arrows-clockwise.svg') }}" class="spui-action-icon" alt=""> Sincronizar
+                    </button>
+                    {# Reinicio remoto (diciembre 2026): sólo con el equipo conectado y de a uno. #}
+                    <button type="button"
+                            class="unraf-btn spui-btn-reiniciar unraf-btn-sm {{ bloqueo.clase(motivoReinicio) }}"
+                            data-spui-action="{{ path('spui_cms_reproductores_reiniciar', {id: r.id, tipo: 'programa'}) }}"
+                            data-spui-title="Reiniciar reproductor"
+                            data-spui-message="¿Reiniciar el programa de «{{ r.hostname }}»? La pantalla queda en negro unos 15 segundos. Resuelve casi todo lo que es de software; el resultado aparece en la tarjeta."
+                            data-spui-variant="reiniciar"
+                            data-spui-confirm-label="Reiniciar"
+                            {% if motivoReinicio %}{{ bloqueo.attrs(motivoReinicio) }}{% else %}title="Reiniciar el programa de la Pi (unos 15 s)"{% endif %}>
+                        <img src="{{ asset('unraf-ui/icons/arrow-counter-clockwise.svg') }}" class="spui-action-icon" alt=""> Reiniciar reproductor
+                    </button>
+                    <button type="button"
+                            class="unraf-btn spui-btn-reiniciar unraf-btn-sm {{ bloqueo.clase(motivoReinicio) }}"
+                            data-spui-action="{{ path('spui_cms_reproductores_reiniciar', {id: r.id, tipo: 'equipo'}) }}"
+                            data-spui-title="Reiniciar equipo"
+                            data-spui-message="¿Reiniciar la Raspberry Pi de «{{ r.hostname }}»? La pantalla queda en negro alrededor de un minuto. Sirve para problemas de red, de la pantalla o del sistema; el resultado aparece en la tarjeta."
+                            data-spui-variant="reiniciar"
+                            data-spui-confirm-label="Reiniciar equipo"
+                            {% if motivoReinicio %}{{ bloqueo.attrs(motivoReinicio) }}{% else %}title="Reiniciar la Raspberry Pi completa (alrededor de 1 min)"{% endif %}>
+                        <img src="{{ asset('unraf-ui/icons/power.svg') }}" class="spui-action-icon" alt=""> Reiniciar equipo
                     </button>
                     <button type="button"
                             class="unraf-btn spui-btn-editar unraf-btn-sm {{ bloqueo.clase(motivo) }}"

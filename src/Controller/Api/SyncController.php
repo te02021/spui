@@ -24,6 +24,7 @@ use SPUI\Repository\ProgramacionRepository;
 use SPUI\Service\ConexionPublisherService;
 use SPUI\Service\HistorialReproductorService;
 use SPUI\Service\HorarioProgramacionService;
+use SPUI\Service\ReinicioRemotoService;
 use SPUI\Service\MediaStorageService;
 use SPUI\Service\PantallaTvService;
 use SPUI\Service\MqttSecurityService;
@@ -60,6 +61,7 @@ class SyncController extends AbstractController
         private readonly HorarioProgramacionService $horario,
         private readonly HistorialReproductorService $historial,
         private readonly RateLimiterFactory $spuiReproductorEventosLimiter,
+        private readonly ReinicioRemotoService $reinicio,
         #[Autowire('%env(int:default:spui_umbral_conexion_default:SPUI_UMBRAL_CONEXION_SEG)%')]
         private readonly int $umbralConexionSeg,
     ) {}
@@ -235,7 +237,15 @@ class SyncController extends AbstractController
             }
         }
 
+        // Un reinicio que volvió hace un minuto: con este diagnóstico se
+        // compara antes y después (ReinicioRemotoService).
+        $reinicioCerrado = $this->reinicio->alHeartbeat($reproductor);
+
         $this->doctrine->getManager('SPUI')->flush();
+
+        if ($reinicioCerrado) {
+            $this->historial->avisar([$reproductor->getId()]);
+        }
 
         // Después del flush, no antes: el aviso hace que el navegador vuelva a
         // pedir la tabla, y tiene que encontrar el heartbeat ya grabado.
@@ -283,6 +293,10 @@ class SyncController extends AbstractController
         }
 
         $resultado = $this->historial->recibir($reproductor, $body['eventos']);
+        // Un reinicio pedido desde el CMS: "recibido", "fallo" o el arranque que lo cierra.
+        if ($this->reinicio->alRecibirEventos($reproductor, $resultado['eventos'])) {
+            $this->doctrine->getManager('SPUI')->flush();
+        }
 
         return $this->json(['ok' => true, 'recibidos' => $resultado['recibidos'], 'nuevos' => $resultado['nuevos']]);
     }

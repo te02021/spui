@@ -86,6 +86,23 @@
         </div>
     </section>
 
+    {# El último reinicio pedido desde el CMS (diciembre 2026). El detalle de
+       cada uno, en el Historial. #}
+    {% if reinicio|default(null) %}
+        <section class="spui-ver-seccion" aria-labelledby="spui-ver-reinicio">
+            <h5 class="spui-ver-titulo" id="spui-ver-reinicio">Último reinicio pedido</h5>
+            <dl class="spui-ver-datos spui-ver-bloque">
+                <div><dt>Qué</dt><dd>{{ reinicio.esEquipo ? 'El equipo' : 'El programa' }}</dd></div>
+                <div><dt>Cuándo</dt><dd>{{ reinicio.pedidoEn|date('d/m/Y H:i') }}</dd></div>
+                {% if reinicio.pedidoPor %}<div class="spui-ver-dato-largo"><dt>Lo pidió</dt><dd>{{ reinicio.pedidoPor }}</dd></div>{% endif %}
+                <div class="spui-ver-dato-largo"><dt>Resultado</dt><dd>
+                    {# Completo, en varios renglones si hace falta (en la tarjeta va corto). #}
+                    {% if reinicio.enCurso %}{{ reinicio.textoChip }}{% else %}<span class="spui-ver-resultado {{ reinicio.claseChip }}">{{ reinicio.resultado }}</span>{% endif %}
+                </dd></div>
+            </dl>
+        </section>
+    {% endif %}
+
     <section class="spui-ver-seccion" aria-labelledby="spui-ver-pantallas">
         <h5 class="spui-ver-titulo" id="spui-ver-pantallas">Pantallas asignadas · {{ reproductor.pantallas|length }}</h5>
         {% if reproductor.pantallas|length > 0 %}
