@@ -1041,3 +1041,143 @@ Con la tabla de §5.5 completa, escribir acá:
 - **CP10 con TV:** lo anotado en §5.4, paso 6.
 
 Después, retirar la Pi (desenchufar la corriente; no hace falta apagarla antes) y avisar: los datos pasan a `archivo/ESTADO_DESARROLLO.md` y `archivo/DATOS_PARA_INFORME.md` para la v11, y el Anexo C sale de §5.4, paso 7.
+
+## 6. Funciones de diciembre en la Pi real (vencidos, Historial y reinicio remoto)
+
+**Qué demuestra:** que lo de las etapas 0 a 2 de la rama `feature/notificaciones` funciona en la Pi de verdad, endurecida y sin `sudo`: lo vencido sale de pantalla a la hora (también sin red), el Historial llega con lo que pasó durante un corte, y el reinicio remoto del programa y del equipo vuelve y dice cómo quedó, o avisa cuando no se puede confirmar.
+
+**Con qué:** la Pi del piloto, `spui-pi-01`, apuntando **un rato** al CMS de la PC de desarrollo (que tiene la rama), y después de vuelta a la VM (§6.6). Mientras apunta a la PC, el TV muestra el contenido de la base de desarrollo y no el del piloto: anotarlo en el registro del día (§5.5) como corte programado.
+
+**Antes de empezar:**
+
+| Qué | Cómo se comprueba |
+|---|---|
+| La PC de desarrollo prendida, con WAMP, Mosquitto y el servicio `spui-telemetria` | PowerShell: `Get-Service mosquitto, spui-telemetria` → los dos `Running` |
+| La rama | `git -C c:\wamp64\www\intranet\apps\spui branch --show-current` → `feature/notificaciones` |
+| Las migraciones aplicadas en la base de desarrollo | `php bin/console doctrine:migrations:status --id=spui` desde `c:\wamp64\www\intranet` → `New: 0` |
+| Los assets al día | `RebuildAssets.exe` |
+| Tailscale en la PC y en la Pi | En la PC: `tailscale ip -4` → `<ip_tailscale_del_host>`. La de la Pi: `ssh mateo@spui-pi-01 "tailscale ip -4"` → `<ip_tailscale_de_la_pi>` |
+| Tu llave SSH en la Pi y la contraseña del usuario de administración (la pide `sudo`) | `ssh mateo@spui-pi-01 hostname` → `spui-pi-01`, sin pedir contraseña |
+
+### 6.1. Preparar la PC (una vez)
+
+**Apache y el firewall de Windows tienen que aceptar a la Pi por su IP de Tailscale** (`09` §16.2):
+
+1. En `c:\wamp64\bin\apache\apache2.4.59\conf\extra\httpd-vhosts.conf`, dentro de `<Directory "c:/wamp64/www/intranet/public/">`, tiene que estar `Require ip <ip_tailscale_de_la_pi>`. Si falta, agregarla y en PowerShell como administrador: `Restart-Service wampapache64`.
+2. PowerShell como administrador, para ver las dos reglas:
+   ```powershell
+   Get-NetFirewallRule -DisplayName 'SPUI - * (Tailscale)' | ForEach-Object { '{0} → {1}' -f $_.DisplayName, (($_ | Get-NetFirewallAddressFilter).RemoteAddress -join ',') }
+   ```
+   Las dos (`Apache desde Pi` y `Mosquitto TLS desde Pi`) tienen que terminar en `<ip_tailscale_de_la_pi>`. Si alguna tiene otra IP (el 18/12/2026 la del broker tenía la de la PC, y con eso no llega ningún comando ni alerta por MQTT), corregirla:
+   ```powershell
+   Set-NetFirewallRule -DisplayName 'SPUI - Mosquitto TLS desde Pi (Tailscale)' -RemoteAddress <ip_tailscale_de_la_pi>
+   Set-NetFirewallRule -DisplayName 'SPUI - Apache desde Pi (Tailscale)' -RemoteAddress <ip_tailscale_de_la_pi>
+   ```
+
+### 6.2. Llevar el cliente nuevo a la Pi y pasarla a la PC
+
+1. **El cliente nuevo** (instala también `spui-reiniciar`), desde la PC:
+   ```powershell
+   cd c:\wamp64\www\intranet\apps\spui\pi-client
+   .\deploy.ps1 -PiHost spui-pi-01 -PiUser mateo
+   ```
+   `sudo` pide la contraseña una o dos veces. Al final dice el PID antes y después y que el servicio quedó `active`.
+2. **Comprobar el reinicio remoto instalado:**
+   ```powershell
+   ssh -t mateo@spui-pi-01 "systemctl is-active spui-reiniciar.path; systemctl show spui -p RuntimeDirectory --value; systemctl show spui -p User --value; cat /opt/spui/VERSION"
+   ```
+   Tiene que decir `active`, `spui`, `spui` y el commit que subiste.
+3. **Mirar adónde apunta cada configuración** (sin mostrar las claves):
+   ```powershell
+   ssh -t mateo@spui-pi-01 "sudo grep -E '^(SPUI_API_URL|MQTT_HOST|MQTT_PORT|MQTT_TLS)=' /etc/spui/spui.env.pc /etc/spui/spui.env.vm; grep -E 'intranet|spui-broker' /etc/hosts"
+   ```
+   `spui.env.pc` tiene que apuntar a `http://intranet/api/spui` y al broker `spui-broker.unraf.local` en el 8883; `spui.env.vm`, al nombre de Tailscale de la VM. En `/etc/hosts`, una línea `<ip_tailscale_del_host>  intranet spui-broker.unraf.local`. Si `spui.env.vm` no existe, la Pi nunca guardó la de la VM: antes del paso 4, `ssh -t mateo@spui-pi-01 "sudo cp -p /etc/spui/spui.env /etc/spui/spui.env.vm"`.
+4. **Pasarla a la PC** (`09` §16.4) y abrirle el cortafuegos hacia la PC en el acto:
+   ```powershell
+   ssh -t mateo@spui-pi-01 "sudo cp -p /etc/spui/spui.env.pc /etc/spui/spui.env && sudo bash /opt/spui/hardening/endurecer.sh cortafuegos-refrescar && sudo systemctl restart spui"
+   ```
+5. **Que llegue:** a los 30 s,
+   ```powershell
+   ssh -t mateo@spui-pi-01 "journalctl -u spui -n 60 --no-pager | grep -E 'Sync OK|MQTT listener conectado|MQTT suscrito a: spui/comandos'"
+   ```
+   Las tres líneas. En el panel de la PC (`http://localhost/spui/reproductores`), `spui-pi-01` **Conectado**.
+
+### 6.3. Historial (etapa 1)
+
+1. **Lo del arranque.** Reproductores → `spui-pi-01` → **Más → Historial**. En uno o dos minutos aparecen, entre otros: «Arrancó. El programa se había detenido normalmente…» (el reinicio del paso 6.2.4), «Conectado a UNRaf (NN %).», «Pantalla detectada: …» y, del CMS, «Se conectó…». Los que la Pi anotó mientras apuntaba a la VM llegan también: la VM no los acepta y la Pi los guardó.
+2. **Un corte de red.** En una terminal aparte:
+   ```powershell
+   ssh -t mateo@spui-pi-01
+   ```
+   y en la Pi:
+   ```bash
+   source /opt/spui/pruebas/red.sh && cortar drop 600
+   ```
+   Esperar **5 minutos** sin cerrar esa sesión. En ese tiempo: el TV sigue mostrando contenido; el panel pasa `spui-pi-01` a **Desconectado** (entre 3 y 4 minutos: 150 s sin señal más la revisión de cada minuto); en **Más**, Reiniciar reproductor y Reiniciar equipo quedan atenuados con el motivo. Después, en la misma sesión:
+   ```bash
+   restaurar
+   ```
+3. **Lo que tiene que llegar al volver,** sin recargar la página del Historial: de la Pi, «Dejó de sincronizar con el servidor (sin red): muestra lo que tenía guardado.» y «Volvió a sincronizar con el servidor, después de N min.», **con la hora en que pasaron**, no la de llegada; del CMS, «Se desconectó: sin señal desde las HH:MM.» y «Se conectó, después de N min sin señal.». Arriba, en **Últimas 24 h**, **Cortes: 1**.
+4. **Exportar CSV:** baja un archivo que abre en Excel con esos eventos.
+
+### 6.4. Reinicio remoto (etapa 2)
+
+Para cada caso, mirar la tarjeta de `spui-pi-01` en Reproductores (cambia sola) y anotar los tiempos.
+
+1. **Reiniciar el programa.** **Más → Reiniciar reproductor → Reiniciar.** La tarjeta muestra el aviso con los pasos: «Esperando que la Pi confirme…», en segundos «La Pi lo recibió y se está reiniciando…». El TV queda en negro unos 15 s y vuelve. Después «Volvió en N s…» y, al minuto, el resultado en verde («sin problemas informados») o ámbar («pero sigue: …», con lo que informa la Pi). En la Pi:
+   ```powershell
+   ssh -t mateo@spui-pi-01 "journalctl -u spui -n 200 --no-pager | grep -E 'reinicio pedido|Cerrando para reiniciar|SPUI Client iniciado'"
+   ```
+2. **Reiniciar el equipo** (pasados 2 minutos del anterior). **Más → Reiniciar equipo → Reiniciar equipo.** El TV queda en negro alrededor de un minuto y la Pi arranca de cero. Resultado como en el paso 1. Que lo hizo la unidad de root y no el reproductor:
+   ```powershell
+   ssh -t mateo@spui-pi-01 "sudo journalctl -b -1 -u spui-reiniciar.service --no-pager | tail -3; sudo -l -U spui"
+   ```
+   La primera parte muestra `spui-reiniciar.service` del arranque anterior; la segunda, que `spui` no puede correr nada con `sudo`.
+3. **La Pi no puede confirmar** (pasados 2 minutos). Es el caso en que el reinicio pasa pero el CMS no se entera. En la sesión SSH de la Pi: `source /opt/spui/pruebas/red.sh && cortar drop 600`, y **enseguida** (en menos de un minuto) **Más → Reiniciar reproductor**. `cortar` bloquea sólo lo que **sale** de la Pi: el pedido le entra por la conexión MQTT que ya estaba abierta, así que **el TV se pone en negro unos 15 s y vuelve**, pero la Pi no puede avisar. La tarjeta queda en «Esperando que la Pi confirme…» y, en uno o dos minutos, pasa a **rojo**: «La Pi no confirmó el pedido en un minuto: puede que no se haya reiniciado…». Esperar a ver ese rojo y `restaurar`. En uno o dos minutos llegan los eventos guardados: la tarjeta pasa sola a «Volvió…» y al minuto da el resultado; en el Historial, «La Pi confirmó tarde el reinicio del programa…». Si el TV **no** se puso en negro, el pedido no llegó (la conexión MQTT ya se había cortado): el rojo es igual de correcto, y al `restaurar` queda en rojo.
+4. **No vuelve** (pasados 2 minutos). Tener lista en una terminal `ssh -t mateo@spui-pi-01 "sudo systemctl stop spui"`. **Más → Reiniciar reproductor** y, apenas la tarjeta dice «La Pi lo recibió…», correr ese comando (systemd espera 10 s antes de volver a levantarlo; el `stop` lo cancela). A los 5 minutos del pedido, la tarjeta pasa a rojo: «No volvió en 5 minutos». Después: `ssh -t mateo@spui-pi-01 "sudo systemctl start spui"`. Como la Pi guardó el pedido, al arrancar avisa que volvió por él: la tarjeta pasa a «Volvió…» y al minuto da el resultado (el reinicio se reabre: es lo esperado, y queda en el Historial como «La Pi confirmó tarde el reinicio…»).
+5. **El Historial** de `spui-pi-01` muestra cada pedido, el «recibido» de la Pi, el arranque «después del reinicio … pedido desde el CMS» y el resultado. Arriba, en **Reinicios**, los pedidos.
+
+### 6.5. Lo vencido sale de pantalla (etapa 0)
+
+1. **Con red.** En el panel de la PC: **Contenidos → + Nuevo contenido**, tipo **QR**, título `Vence con red`, cualquier enlace, **Vence el:** dentro de 5 minutos. **Guardar** → la confirmación dice «Se va a mostrar hasta el …» → **Guardar**. Agregarlo a la playlist de respaldo de la pantalla del TV (**Playlists →** la de respaldo **→ Editar → Editar ítems → Agregar → Guardar → Guardar**). El QR entra en la rotación en segundos. **A la hora de vencimiento deja de aparecer** (unos segundos de diferencia), y en Contenidos su tarjeta dice **Vencido**. En la Pi: `journalctl -u spui -n 200 --no-pager | grep 'Sync OK'` muestra un sync a esa hora, sin esperar el intervalo.
+2. **Sin red.** Otro QR igual, `Vence sin red`, que venza dentro de 6 minutos, en la misma playlist. Cuando ya se ve en el TV, en la sesión SSH: `cortar drop 600`. **A la hora de vencimiento deja de aparecer igual**, sin servidor. En la Pi: `journalctl -u spui -n 300 --no-pager | grep 'venció'` → «Vence sin red» venció (…): ya no se muestra. Después `restaurar`.
+3. Sacar los dos QR de la playlist y eliminarlos.
+
+### 6.6. Volver al piloto
+
+1. **La Pi a la VM:**
+   ```powershell
+   ssh -t mateo@spui-pi-01 "sudo cp -p /etc/spui/spui.env.vm /etc/spui/spui.env && sudo bash /opt/spui/hardening/endurecer.sh cortafuegos-refrescar && sudo systemctl restart spui"
+   ```
+   Con la VM prendida, a los 30 s: `ssh -t mateo@spui-pi-01 "journalctl -u spui -n 60 --no-pager | grep -E 'Sync OK|MQTT listener conectado'"`, y en el panel de la VM `spui-pi-01` **Conectado** y el TV con el contenido del piloto.
+2. **Qué cliente queda en la Pi.** El nuevo funciona con la VM: la VM todavía no tiene el Historial, así que la Pi guarda sus eventos (hasta 5000) y una vez anota en el journal `El CMS rechazó los eventos del historial (HTTP 404)`; no es un error. **Para que el piloto siga con la versión con la que empezó**, volver a desplegar la de su rama:
+   ```powershell
+   cd c:\wamp64\www\intranet\apps\spui
+   git switch fix/contenidos-duracion-video
+   cd pi-client; .\deploy.ps1 -PiHost spui-pi-01 -PiUser mateo
+   cd ..; git switch feature/notificaciones
+   ```
+   (Las unidades `spui-reiniciar` quedan instaladas; sin el cliente nuevo nadie las usa.)
+3. **Anotar:** en el registro del piloto (§5.5), el rato que la Pi apuntó a la PC; en la bitácora de `11` §10, los dos `deploy.ps1` con sus versiones; y los resultados de §6.3 a §6.5 en la tabla de abajo.
+
+| Prueba | Resultado | Tiempos | Observaciones |
+|---|---|---|---|
+| 6.3 Historial: arranque y red | | | |
+| 6.3 Historial: corte de 5 min | | | |
+| 6.4.1 Reiniciar el programa | | Volvió en … s | |
+| 6.4.2 Reiniciar el equipo | | Volvió en … s | |
+| 6.4.3 La Pi no puede confirmar | | | |
+| 6.4.4 No vuelve | | | |
+| 6.5.1 QR vence con red | | Diferencia con la hora: … s | |
+| 6.5.2 QR vence sin red | | Diferencia con la hora: … s | |
+
+### 6.7. Si algo no anda
+
+| Qué pasa | Qué mirar |
+|---|---|
+| Después de 6.2.4, la Pi no sincroniza (`Sync falló` o nada) | `curl -s -o /dev/null -w '%{http_code}\n' -X POST http://intranet/api/spui/reproductores/sync` desde la Pi: `401` es que llega. `403`: falta el `Require ip` de 6.1.1. `000`: el firewall de Windows (6.1.2) o el cortafuegos de la Pi (`sudo bash /opt/spui/hardening/endurecer.sh cortafuegos-refrescar`) |
+| Sincroniza, pero no aparece `MQTT listener conectado` | La regla del 8883 de 6.1.2, y que `MQTT_HOST` de `spui.env.pc` sea `spui-broker.unraf.local`. Sin MQTT el reinicio da «La Pi no confirmó el pedido» |
+| `Sync OK` pero 401 en el panel o «clave inválida» en el Dashboard | La clave de la Pi no es la de la base de desarrollo (se regeneró en la VM después del 04/12): **Más → Clave** en el panel de la PC y la nueva en `spui.env.pc` (`SPUI_API_KEY`). Al volver a la VM, la de `spui.env.vm` sigue sirviendo allá |
+| El Historial no recibe nada | `journalctl -u spui -n 200 --no-pager \| grep -i historial` en la Pi, y `11` §9 |
+| Reiniciar equipo da «No se pudo hacer» | `systemctl status spui-reiniciar.path` en la Pi (tiene que decir `active (waiting)`); si no, volver a correr 6.2.1 |
+| La red no vuelve después de `cortar` | `restaurar` en la misma sesión; si se cerró, `sudo nft delete table inet spui_prueba`. Igual vuelve sola al vencer el tiempo del `cortar` |
