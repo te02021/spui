@@ -45,6 +45,19 @@ class Pantalla
     #[ORM\Column(enumType: EstadoPantalla::class)]
     private EstadoPantalla $estado = EstadoPantalla::Activo;
 
+    /**
+     * Volumen del sonido que manda la Pi, de 0 a 100 %, relativo al volumen
+     * del TV (como el brillo): el TV queda en el nivel que le dejó quien lo
+     * instaló y desde acá se baja por debajo de ese nivel. 0 es silencio.
+     * Contenido: los videos. Alertas: el sonido y el video de una alerta.
+     * (Diciembre 2026, plan §3B.C.)
+     */
+    #[ORM\Column(type: 'smallint', options: ['unsigned' => true, 'default' => 100])]
+    private int $volumenContenido = 100;
+
+    #[ORM\Column(type: 'smallint', options: ['unsigned' => true, 'default' => 100])]
+    private int $volumenAlertas = 100;
+
     #[ORM\Column]
     private DateTimeImmutable $creadoEn;
 
@@ -106,6 +119,14 @@ class Pantalla
         return $this;
     }
     public function setEstado(?EstadoPantalla $estado): static { if ($estado !== null) { $this->estado = $estado; } return $this; }
+
+    // Los setters aceptan null: el form mapea antes de validar, y un campo
+    // vacío lo frena el NotBlank de PantallaType, no un TypeError.
+    public function getVolumenContenido(): int { return $this->volumenContenido; }
+    public function setVolumenContenido(?int $volumen): static { if ($volumen !== null) { $this->volumenContenido = max(0, min(100, $volumen)); } return $this; }
+
+    public function getVolumenAlertas(): int { return $this->volumenAlertas; }
+    public function setVolumenAlertas(?int $volumen): static { if ($volumen !== null) { $this->volumenAlertas = max(0, min(100, $volumen)); } return $this; }
 
     public function getCreadoEn(): DateTimeImmutable { return $this->creadoEn; }
     public function getActualizadoEn(): DateTimeImmutable { return $this->actualizadoEn; }

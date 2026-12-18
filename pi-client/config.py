@@ -155,7 +155,10 @@ ALERTA_SONIDO_ACTIVO      = _booleano('SPUI_ALERTA_SONIDO_ACTIVO', True)
 # pausa.
 ALERTA_SONIDO_PAUSA_SEG = max(0, _entero('SPUI_ALERTA_SONIDO_INTERVALO_SEG', 0))
 # 0-100. Se fuerza en cada reproducción: una emergencia no debería depender de
-# en qué volumen haya quedado el equipo de una prueba anterior.
+# en qué volumen haya quedado el equipo de una prueba anterior. Desde el
+# 18/12/2026 manda el volumen de alertas de la pantalla en el CMS (el sync lo
+# trae en `audio`, ver Player.fijar_audio): este valor queda de respaldo para
+# cuando el CMS no lo manda.
 ALERTA_SONIDO_VOLUMEN     = max(0, min(100, _entero('SPUI_ALERTA_SONIDO_VOLUMEN', 100)))
 
 # ── Ventana del TV (noviembre 2026) ───────────────────────────────────────────

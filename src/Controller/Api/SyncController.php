@@ -149,6 +149,13 @@ class SyncController extends AbstractController
                 // CU-11: horario energético semanal. Lista vacía = sin gestión de
                 // energía; el nodo deja la pantalla siempre encendida.
                 'energia'             => $this->serializeEnergia($pantalla),
+                // Volumen por pantalla, de 0 a 100, relativo al del TV
+                // (diciembre 2026): la Pi lo aplica a los videos y, el de
+                // alertas, al sonido y al video de una alerta.
+                'audio'               => [
+                    'contenido' => $pantalla->getVolumenContenido(),
+                    'alertas'   => $pantalla->getVolumenAlertas(),
+                ],
             ];
         }
 

@@ -452,6 +452,9 @@ def main() -> None:
             # hora el tema automático pasa a claro y a oscuro.
             player.fijar_entorno(pantalla_data.get('lugar'), sync_data.get('tema_horario'),
                                  sync_data.get('servidor_ts'))
+            # El volumen de la pantalla (contenido y alertas). Viene también en
+            # el caché, así que sin red se sigue oyendo como se configuró.
+            player.fijar_audio(pantalla_data.get('audio'))
 
             # Qué mostrar cuando no hay alerta. Lo muestra el hilo de
             # reproducción: este ciclo nunca se queda esperando un contenido,

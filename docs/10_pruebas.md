@@ -1042,9 +1042,9 @@ Con la tabla de §5.5 completa, escribir acá:
 
 Después, retirar la Pi (desenchufar la corriente; no hace falta apagarla antes) y avisar: los datos pasan a `archivo/ESTADO_DESARROLLO.md` y `archivo/DATOS_PARA_INFORME.md` para la v11, y el Anexo C sale de §5.4, paso 7.
 
-## 6. Funciones de diciembre en la Pi real (vencidos, Historial y reinicio remoto)
+## 6. Funciones de diciembre en la Pi real (vencidos, Historial, reinicio remoto y volumen)
 
-**Qué demuestra:** que lo de las etapas 0 a 2 de la rama `feature/notificaciones` funciona en la Pi de verdad, endurecida y sin `sudo`: lo vencido sale de pantalla a la hora (también sin red), el Historial llega con lo que pasó durante un corte, y el reinicio remoto del programa y del equipo vuelve y dice cómo quedó, o avisa cuando no se puede confirmar.
+**Qué demuestra:** que lo de las etapas 0 a 3 de la rama `feature/notificaciones` funciona en la Pi de verdad, endurecida y sin `sudo`: lo vencido sale de pantalla a la hora (también sin red), el Historial llega con lo que pasó durante un corte, el reinicio remoto del programa y del equipo vuelve y dice cómo quedó, o avisa cuando no se puede confirmar, y el volumen de cada pantalla se oye como se configuró (§6.8).
 
 **Con qué:** la Pi del piloto, `spui-pi-01`, apuntando **un rato** al CMS de la PC de desarrollo (que tiene la rama), y después de vuelta a la VM (§6.6). Mientras apunta a la PC, el TV muestra el contenido de la base de desarrollo y no el del piloto: anotarlo en el registro del día (§5.5) como corte programado.
 
@@ -1199,7 +1199,7 @@ Si en vez de pasar la Pi a la PC (§6.2, pasos 3 a 5) se lleva la rama a la VM, 
    grep -n 'reproductores/(sync' config/packages/security.yaml
    ```
    El primer `grep` muestra la regla con `(sync|heartbeat|telemetria)$`; el segundo, con `(sync|heartbeat|telemetria|eventos)$`. Si el segundo no cambió, editarla a mano con `nano config/packages/security.yaml`.
-4. **En la VM, lo de siempre** (`11` §1.1), con dos migraciones nuevas (`evento_reproductor` y `comando_reproductor`):
+4. **En la VM, lo de siempre** (`11` §1.1), con tres migraciones nuevas (`evento_reproductor`, `comando_reproductor` y el volumen de `pantalla`):
    ```bash
    cd /var/www/html/Intranet
    sudo -u www-data php bin/console doctrine:migrations:migrate --id=spui -n
@@ -1212,7 +1212,7 @@ Si en vez de pasar la Pi a la PC (§6.2, pasos 3 a 5) se lleva la rama a la VM, 
    for r in sync eventos; do curl -s -o /dev/null -w "$r %{http_code}\n" -X POST https://<nombre_vm>.<tailnet>.ts.net/Intranet/public/api/spui/reproductores/$r; done
    ```
    Los dos tienen que dar `401`. Un `302` en `eventos` es que falta el paso 3. En el panel (Ctrl+F5): Reproductores → **Más** tiene **Historial**, **Reiniciar reproductor** y **Reiniciar equipo**.
-5. **La Pi,** que sigue apuntando a la VM: §6.2, pasos 1 y 2 (`deploy.ps1` y comprobar `spui-reiniciar`). A los dos minutos, en el Historial de `spui-pi-01` en la VM aparece «Arrancó…». Después, §6.3 a §6.5 en el panel de la VM.
+5. **La Pi,** que sigue apuntando a la VM: §6.2, pasos 1 y 2 (`deploy.ps1` y comprobar `spui-reiniciar`). A los dos minutos, en el Historial de `spui-pi-01` en la VM aparece «Arrancó…». Después, §6.3 a §6.5 y §6.8 en el panel de la VM.
 6. **Volver la VM al piloto:**
    ```bash
    cd /var/www/html/Intranet/apps/spui
@@ -1225,7 +1225,27 @@ Si en vez de pasar la Pi a la PC (§6.2, pasos 3 a 5) se lleva la rama a la VM, 
    Las tablas nuevas quedan en la base y no molestan: el código del piloto no las usa. La regla de `security.yaml` también puede quedar. La Pi, como en §6.6, paso 2.
 7. **Bitácora** (`11` §10): la versión que se llevó a la VM y a la Pi, y cuándo se volvió.
 
-### 6.8. Si algo no anda
+### 6.8. Volumen (etapa 3)
+
+Con el TV en un volumen cómodo, que **no se toca** en toda la prueba: el del CMS es relativo a ese (100 % deja el del TV, 0 % es silencio).
+
+1. **Un video con sonido en la pantalla.** Si la playlist de respaldo de la pantalla del TV no tiene uno: **Contenidos → + Nuevo contenido**, tipo **Video**, un archivo corto con sonido, **Guardar**, y agregarlo a esa playlist (**Playlists →** la de respaldo **→ Editar → Editar ítems → Agregar → Guardar → Guardar**).
+2. **Contenido al 100, al 30 y al 0.** **Pantallas →** la del TV **→ Editar → Sonido**: **Volumen del contenido** en 100 → **Guardar**. Mientras suena el video, pasarlo a 30 → **Guardar**: en unos segundos baja **en el mismo video**, sin esperar al siguiente. Después 0 → **Guardar**: el video sigue y no suena. En la Pi:
+   ```powershell
+   ssh -t mateo@spui-pi-01 "journalctl -u spui -n 300 --no-pager | grep 'Volumen de la pantalla'"
+   ```
+   Una línea por cada cambio: `contenido 100 %`, `contenido 30 %`, `contenido 0 %`. En **Ver** de la pantalla, la sección **Sonido** dice «Sin sonido».
+3. **Alertas al 100, al 30 y al 0,** con el contenido todavía en 0, así se oye sólo la alerta. **Alertas → + Nueva alerta**, título `Prueba de volumen`, un mensaje cualquiera, **¿A qué pantallas llega?: Todas las pantallas**, sin sonido propio (suena el tono del reproductor) → **Guardar y activar** → confirmar. Con **Volumen de las alertas** en 100 suena fuerte; pasarlo a 30 → **Guardar** con la alerta activa: la repetición siguiente suena más bajo; a 0, no suena. En la Pi:
+   ```powershell
+   ssh -t mateo@spui-pi-01 "journalctl -u spui -n 300 --no-pager | grep -E 'Volumen de la pantalla|Sonido de alerta reproduciendo'"
+   ```
+   Cada repetición dice `(volumen: 100 %)`, `(volumen: 30 %)` o `(volumen: 0 %)`, según el momento. En la tarjeta de la alerta, **Desactivar** → confirmar, y **Más → Eliminar**.
+4. **Sin red se mantiene.** Con contenido en 30: en la sesión SSH de la Pi, `source /opt/spui/pruebas/red.sh && cortar drop 300`, y reiniciar el programa con `sudo systemctl restart spui` desde otra terminal. Al volver, el video suena al 30 (lo toma del caché) y el journal dice `contenido 30 %`. Después `restaurar`.
+5. **Dejarla como estaba:** contenido y alertas al 100 (o lo que se quiera para el piloto) → **Guardar**. Si se subió un video para la prueba, sacarlo de la playlist.
+
+Lo que **no** se prueba acá: un TV con el volumen del TV en 0 o muteado sigue mudo, haga lo que haga el CMS (`09` §8.6.1).
+
+### 6.9. Si algo no anda
 
 | Qué pasa | Qué mirar |
 |---|---|

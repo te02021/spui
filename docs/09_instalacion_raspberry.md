@@ -562,6 +562,12 @@ SPUI_ALERTA_SONIDO_INTERVALO_SEG=2
 Sin esta variable, la pausa es 0 (repite pegado). El nombre de la variable quedó igual por
 compatibilidad, pero **ahora cuenta desde que el sonido termina, no desde que empieza**.
 
+**El volumen del TV, al instalar** (desde el 18/12/2026): dejarlo en un nivel cómodo para el
+lugar, con un video y una alerta de prueba, y **no tocarlo más**. El volumen de cada pantalla se
+ajusta desde el CMS (Pantallas → Editar → Sonido, `07` §2.3), de 0 a 100 % **por debajo** de ese
+nivel: el CMS puede bajar el sonido, no subirlo más allá del TV. `SPUI_ALERTA_SONIDO_VOLUMEN`
+en `spui.env` ya no hace falta: sólo se usa si el CMS no manda el volumen (un CMS anterior).
+
 #### 8.6.1. Troubleshooting de audio
 
 | Síntoma | Causa | Solución |

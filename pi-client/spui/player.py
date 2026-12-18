@@ -59,6 +59,16 @@ from spui.ventana import PYGAME_DISPONIBLE as _PYGAME_DISPONIBLE  # noqa: E402
 from spui.ventana import Ventana  # noqa: E402
 
 
+def _volumen(valor, defecto: int) -> int:
+    """Un volumen del sync, de 0 a 100; si no es un número, el de defecto."""
+    if isinstance(valor, bool):
+        return defecto
+    try:
+        return max(0, min(100, int(valor)))
+    except (TypeError, ValueError):
+        return defecto
+
+
 def _detectar_video() -> tuple[bool, Optional[str], Optional[str]]:
     """
     Averigua si se puede dibujar en pantalla.
@@ -161,6 +171,16 @@ class Player:
         self._precarga: Optional[dict] = None
         # La hora del CMS en el sync que se está mostrando (ver fijar_entorno).
         self._actualizado: Optional[datetime] = None
+        # Volumen por pantalla, de 0 a 100 y relativo al del TV (ver
+        # fijar_audio): el del contenido va a los videos; el de alertas, al
+        # sonido y al video de una alerta. Hasta el primer sync (o con un CMS
+        # que no lo manda), el contenido suena entero y la alerta con
+        # SPUI_ALERTA_SONIDO_VOLUMEN, como antes.
+        self._volumen_contenido = 100
+        self._volumen_alertas = config.ALERTA_SONIDO_VOLUMEN
+        # El último aplicado a VLC (None = hay que aplicarlo): ver _aplicar_volumen.
+        self._volumen_aplicado: Optional[int] = None
+        self._volumen_sonido_aplicado: Optional[int] = None
 
         # La detección va acá y no en el import: durante el import todavía no
         # hay logging configurado y estos mensajes se perdían, dejando la
@@ -343,6 +363,56 @@ class Player:
             self._actualizado = datetime.fromisoformat(actualizado).replace(tzinfo=None) if actualizado else None
         except (TypeError, ValueError):
             self._actualizado = None
+
+    def fijar_audio(self, audio: Optional[dict]) -> None:
+        """
+        El volumen que manda el sync por pantalla (`audio: {contenido,
+        alertas}`, de 0 a 100). Lo aplica el hilo de reproducción, el único
+        que usa VLC (_aplicar_volumen): acá sólo se anota. Un valor que falta o
+        no es un número deja el de antes; sin `audio` (un CMS viejo) vale lo
+        de siempre: el contenido al 100 y la alerta con
+        SPUI_ALERTA_SONIDO_VOLUMEN.
+        """
+        if not isinstance(audio, dict):
+            audio = {}
+        nuevo = (_volumen(audio.get('contenido'), 100),
+                 _volumen(audio.get('alertas'), config.ALERTA_SONIDO_VOLUMEN))
+        if nuevo != (getattr(self, '_volumen_contenido', None), getattr(self, '_volumen_alertas', None)):
+            logger.info('Volumen de la pantalla: contenido %d %%, alertas %d %%.', *nuevo)
+        self._volumen_contenido, self._volumen_alertas = nuevo
+
+    def _volumen_deseado(self) -> int:
+        """El del reproductor de video: con una alerta en pantalla, el de alertas."""
+        if self._tiene_alerta():
+            return getattr(self, '_volumen_alertas', config.ALERTA_SONIDO_VOLUMEN)
+        return getattr(self, '_volumen_contenido', 100)
+
+    def _aplicar_volumen(self) -> None:
+        """
+        Pone en VLC el volumen que corresponde, si cambió desde la última vez.
+        Lo llama el hilo de reproducción: al arrancar cada medio y mientras
+        espera (_atender_ventana), así un cambio en el CMS se oye en el video
+        que está sonando, sin esperar al siguiente. También el sonido de la
+        alerta, si está sonando.
+        """
+        mp = getattr(self, '_media_player', None)
+        if mp is not None:
+            deseado = self._volumen_deseado()
+            if deseado != getattr(self, '_volumen_aplicado', None):
+                try:
+                    # -1 = VLC todavía no tiene salida de audio: se reintenta en la próxima espera.
+                    if mp.audio_set_volume(deseado) != -1:
+                        self._volumen_aplicado = deseado
+                except Exception as exc:
+                    logger.warning('No se pudo fijar el volumen del video: %s', exc)
+        sonido = getattr(self, '_audio_player', None)
+        alertas = getattr(self, '_volumen_alertas', config.ALERTA_SONIDO_VOLUMEN)
+        if sonido is not None and alertas != getattr(self, '_volumen_sonido_aplicado', None):
+            try:
+                if sonido.audio_set_volume(alertas) != -1:
+                    self._volumen_sonido_aplicado = alertas
+            except Exception as exc:
+                logger.warning('No se pudo fijar el volumen de la alerta: %s', exc)
 
     # ── API pública ────────────────────────────────────────────────────────
 
@@ -1560,6 +1630,8 @@ class Player:
             self._ventana.cubierta(True)
             self._video_activo = True
         self._media_player.set_media(media)
+        self._volumen_aplicado = None
+        self._aplicar_volumen()
 
         # play() devuelve -1 si no pudo arrancar. Ignorar ese valor era la razón
         # de que el log dijera "Reproduciendo" con la pantalla en negro.
@@ -1588,6 +1660,8 @@ class Player:
             estado = self._media_player.get_state()
             if estado == vlc.State.Playing:
                 estado_ok = True
+                self._volumen_aplicado = None
+                self._aplicar_volumen()
                 break
             if estado == vlc.State.Error:
                 break
@@ -1806,7 +1880,8 @@ class Player:
         self._atender_ventana()
 
     def _atender_ventana(self) -> None:
-        """Mientras se espera: avisos de la ventana del TV y el brillo por software."""
+        """Mientras se espera: el volumen, avisos de la ventana del TV y el brillo por software."""
+        self._aplicar_volumen()
         ventana = getattr(self, '_ventana', None)
         if ventana is None:
             return
@@ -2004,7 +2079,12 @@ class Player:
         try:
             media = self._vlc.media_new(ruta)
             reproductor.set_media(media)
-            reproductor.audio_set_volume(config.ALERTA_SONIDO_VOLUMEN)
+            # El de alertas de la pantalla (fijar_audio), o SPUI_ALERTA_SONIDO_VOLUMEN
+            # si el CMS no lo mandó. Se fuerza en cada repetición: una emergencia no
+            # depende de en qué volumen haya quedado el equipo.
+            volumen = getattr(self, '_volumen_alertas', config.ALERTA_SONIDO_VOLUMEN)
+            reproductor.audio_set_volume(volumen)
+            self._volumen_sonido_aplicado = None
             # play() devuelve -1 si no pudo arrancar — sin este chequeo (mismo
             # caso que ya cubre _reproducir_media() para lo visual) el sonido
             # podía fallar en silencio: ni error en el log ni audio en el
@@ -2013,8 +2093,8 @@ class Player:
                 logger.warning('Sonido de alerta: VLC no pudo iniciar la reproducción de %s.', os.path.basename(ruta))
                 return
             logger.info(
-                'Sonido de alerta reproduciendo: %s (volumen configurado: %d).',
-                os.path.basename(ruta), config.ALERTA_SONIDO_VOLUMEN,
+                'Sonido de alerta reproduciendo: %s (volumen: %d %%).',
+                os.path.basename(ruta), volumen,
             )
         except Exception as exc:
             logger.warning('No se pudo reproducir el sonido de alerta: %s', exc)

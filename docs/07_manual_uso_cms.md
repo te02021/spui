@@ -92,6 +92,7 @@ El monitor físico.
 
 - **Estado:** *Activa* o *Inactiva* (switch en el formulario).
 - **Playlist de respaldo:** qué se reproduce cuando ninguna programación aplica en ese momento. Sin esto, la pantalla queda en espera.
+- **Sonido** (desde el 18/12/2026): dos barras, de 0 a 100 %. **Volumen del contenido** es el de los videos; **Volumen de las alertas**, el del sonido y el video de una alerta. Son relativas al volumen del TV: 100 % deja el del TV y 0 % es silencio. Al instalar, el volumen del TV se deja en un nivel cómodo y no se toca; desde acá se baja por debajo de ese nivel. El cambio se oye en segundos, también en el video que está sonando. En **Ver**, la sección **Sonido** muestra los dos valores («Sin sonido» si es 0). Una pantalla nueva arranca con las dos al 100 %.
 - **Botón Energía:** abre la grilla de horarios de esa pantalla en una ventana emergente (ver 4.2).
 - **Eliminar:** solo si no tiene reproductor asignado.
 - Si el reproductor de la pantalla está **desconectado**, editarla, cambiarle el estado, eliminarla y tocar su energía quedan bloqueados hasta que vuelva (ver 6).

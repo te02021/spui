@@ -52,7 +52,7 @@ $tipos = [
     // formulario manual que valida CronogramaCmsController::validarItem().
     'Edificio'       => [F\EdificioType::class, fn() => new E\Edificio(), ['nombre' => 'E']],
     'Pantalla'       => [F\PantallaType::class, fn() => new E\Pantalla(),
-        ['nombre' => 'P', 'ubicacion' => $id(E\Ubicacion::class)]],
+        ['nombre' => 'P', 'ubicacion' => $id(E\Ubicacion::class), 'volumenContenido' => '70', 'volumenAlertas' => '100']],
     'Energia'        => [F\ProgramacionEnergeticaType::class, fn() => new E\ProgramacionEnergetica(),
         ['horaEncendido' => '08:00', 'horaApagado' => '20:00', 'nivelBrillo' => '80']],
     'Programacion'   => [F\ProgramacionType::class, fn() => new E\Programacion(),
