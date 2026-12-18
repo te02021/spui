@@ -40,6 +40,9 @@ final class ReinicioRemotoService
     /** Cuánto después de volver se comparan los problemas. */
     public const COMPARAR_TRAS_SEG = 60;
 
+    /** La Pi confirma el pedido en segundos: sin confirmar en este tiempo, se avisa. */
+    public const CONFIRMAR_SEG = 60;
+
     public function __construct(
         private readonly ManagerRegistry $doctrine,
         private readonly ComandoReproductorRepository $repo,
@@ -57,24 +60,41 @@ final class ReinicioRemotoService
     public function pedir(Reproductor $reproductor, string $accion, ?string $pedidoPor): array
     {
         $host = $reproductor->getHostname();
-        $ultimo = $this->repo->ultimo($reproductor);
-        if ($ultimo !== null && $ultimo->enCurso()) {
-            return ['ok' => false, 'tipo' => 'warning', 'mensaje' =>
-                'Ya hay un reinicio de «' . $host . '» en curso. Esperá a que vuelva: el resultado aparece en su tarjeta.'];
-        }
-        $hace = $ultimo !== null ? time() - $ultimo->getPedidoEn()->getTimestamp() : null;
-        if ($hace !== null && $hace < self::ESPERA_ENTRE_PEDIDOS_SEG) {
-            return ['ok' => false, 'tipo' => 'warning', 'mensaje' =>
-                'A «' . $host . '» se le pidió un reinicio hace ' . HistorialReproductorService::duracion($hace)
-                . '. Esperá ' . HistorialReproductorService::duracion(self::ESPERA_ENTRE_PEDIDOS_SEG - $hace) . ' para pedir otro.'];
-        }
-
         $em = $this->doctrine->getManager('SPUI');
-        $comando = (new ComandoReproductor($reproductor, $accion))
-            ->setPedidoPor($pedidoPor)
-            ->setProblemasAntes($reproductor->getDiagnostico());
-        $em->persist($comando);
-        $em->flush();   // el id viaja en el mensaje
+        $con = $em->getConnection();
+
+        // Los controles y el alta, con la fila del reproductor bloqueada: si
+        // dos personas aprietan a la vez, el segundo pedido espera al primero
+        // y ve que ya hay uno en curso (18/12/2026). Sin esto, los dos podían
+        // pasar el control antes de que ninguno se guardara.
+        $con->beginTransaction();
+        try {
+            $con->executeQuery('SELECT id FROM reproductor WHERE id = ? FOR UPDATE', [$reproductor->getId()]);
+            $ultimo = $this->repo->ultimo($reproductor);
+            $rechazo = null;
+            if ($ultimo !== null && $ultimo->enCurso()) {
+                $rechazo = 'Ya hay un reinicio de «' . $host . '» en curso. Esperá a que vuelva: el resultado aparece en su tarjeta.';
+            } elseif ($ultimo !== null && ($hace = time() - $ultimo->getPedidoEn()->getTimestamp()) < self::ESPERA_ENTRE_PEDIDOS_SEG) {
+                $rechazo = 'A «' . $host . '» se le pidió un reinicio hace ' . HistorialReproductorService::duracion($hace)
+                    . '. Esperá ' . HistorialReproductorService::duracion(self::ESPERA_ENTRE_PEDIDOS_SEG - $hace) . ' para pedir otro.';
+            }
+            if ($rechazo !== null) {
+                $con->rollBack();
+                return ['ok' => false, 'tipo' => 'warning', 'mensaje' => $rechazo];
+            }
+
+            $comando = (new ComandoReproductor($reproductor, $accion))
+                ->setPedidoPor($pedidoPor)
+                ->setProblemasAntes($reproductor->getDiagnostico());
+            $em->persist($comando);
+            $em->flush();   // el id viaja en el mensaje
+            $con->commit();
+        } catch (\Throwable $e) {
+            if ($con->isTransactionActive()) {
+                $con->rollBack();
+            }
+            throw $e;
+        }
 
         if (!$this->publisher->pedirReinicio($comando)) {
             $em->remove($comando);
@@ -109,10 +129,23 @@ final class ReinicioRemotoService
                 continue;
             }
             $comando = $this->repo->find($id);
-            if ($comando === null || $comando->getReproductor()->getId() !== $reproductor->getId() || !$comando->enCurso()) {
+            if ($comando === null || $comando->getReproductor()->getId() !== $reproductor->getId()) {
                 continue;
             }
             $estado = (string) ($e->getDatos()['estado'] ?? '');
+            // Se había dado por no confirmado (la confirmación llegó tarde,
+            // por ejemplo con los eventos que la Pi juntó sin red): se reabre,
+            // para no dejar en rojo un reinicio que sí ocurrió.
+            if ($comando->getEstado() === ComandoReproductor::SIN_RESPUESTA
+                && ($e->getTipo() === 'arranque' || $estado === ComandoReproductor::RECIBIDO)) {
+                $comando->reabrir(ComandoReproductor::ENVIADO);
+                $this->historial->registrar($reproductor, 'comando', 'info',
+                    'La Pi confirmó tarde el reinicio ' . ($comando->esEquipo() ? 'del equipo' : 'del programa') . ': se vuelve a esperar el resultado.',
+                    ['comando_id' => $comando->getId(), 'estado' => 'reabierto']);
+            }
+            if (!$comando->enCurso()) {
+                continue;
+            }
             if ($e->getTipo() === 'arranque') {
                 // La hora del arranque es la de la Pi; si llegó aproximada o
                 // antes del pedido (reloj sin confirmar), la de llegada.
@@ -141,6 +174,13 @@ final class ReinicioRemotoService
     public function alHeartbeat(Reproductor $reproductor): bool
     {
         $cerro = false;
+        // La Pi da señal pero no confirmó el pedido: no le llegó o no lo entiende.
+        $ultimo = $this->repo->ultimo($reproductor);
+        if ($ultimo !== null && $ultimo->getEstado() === ComandoReproductor::ENVIADO
+            && time() - $ultimo->getPedidoEn()->getTimestamp() >= self::CONFIRMAR_SEG) {
+            $this->noConfirmo($ultimo);
+            $cerro = true;
+        }
         foreach ($this->repo->volvieron($reproductor) as $comando) {
             if (time() - $comando->getVolvioEn()->getTimestamp() >= self::COMPARAR_TRAS_SEG) {
                 $this->evaluar($comando, $reproductor->getDiagnostico());
@@ -156,13 +196,17 @@ final class ReinicioRemotoService
      */
     public function revisarVencidos(): int
     {
-        $vencidos = $this->repo->enCursoPedidosAntesDe(new DateTimeImmutable(sprintf('-%d seconds', self::SIN_RESPUESTA_SEG)));
+        // Sin confirmar en un minuto (la Pi lo confirma en segundos) y, ya
+        // confirmados, sin volver en 5 minutos.
+        $vencidos = array_merge(
+            $this->repo->pedidosAntesDe([ComandoReproductor::ENVIADO], new DateTimeImmutable(sprintf('-%d seconds', self::CONFIRMAR_SEG))),
+            $this->repo->pedidosAntesDe([ComandoReproductor::RECIBIDO, ComandoReproductor::VOLVIO], new DateTimeImmutable(sprintf('-%d seconds', self::SIN_RESPUESTA_SEG))),
+        );
         foreach ($vencidos as $comando) {
             match ($comando->getEstado()) {
                 // Volvió pero no mandó otro heartbeat: se compara con lo último que se sabe.
                 ComandoReproductor::VOLVIO => $this->evaluar($comando, $comando->getReproductor()->getDiagnostico()),
-                ComandoReproductor::ENVIADO => $this->cerrar($comando, ComandoReproductor::SIN_RESPUESTA,
-                    'No respondió el pedido. Puede tener el programa sin actualizar (sin reinicio remoto).', 'urgente'),
+                ComandoReproductor::ENVIADO => $this->noConfirmo($comando),
                 default => $this->cerrar($comando, ComandoReproductor::SIN_RESPUESTA, 'No volvió en 5 minutos.', 'urgente'),
             };
         }
@@ -173,6 +217,13 @@ final class ReinicioRemotoService
         return count($vencidos);
     }
 
+    private function noConfirmo(ComandoReproductor $comando): void
+    {
+        $this->cerrar($comando, ComandoReproductor::SIN_RESPUESTA,
+            'La Pi no confirmó el pedido en un minuto: puede que no se haya reiniciado. Puede estar sin conexión con el servidor, '
+            . 'tener el programa sin actualizar, o el servidor no estar recibiendo sus eventos (ver 11 §9).', 'urgente');
+    }
+
     /** @param list<string> $despues */
     private function evaluar(ComandoReproductor $comando, array $despues): void
     {
@@ -181,9 +232,12 @@ final class ReinicioRemotoService
         $comando->setProblemasDespues($despues);
 
         if ($despues === []) {
-            $this->cerrar($comando, ComandoReproductor::COMPLETADO, $antes === []
-                ? 'Volvió en ' . $tardo . ', sin problemas.'
-                : 'Volvió en ' . $tardo . '. Antes: ' . self::resumen($antes) . '; ahora: sin problemas.', 'ok');
+            // "Informados": la Pi sólo dice lo que detecta; una pantalla en
+            // negro que no detecta no aparece acá (18/12/2026).
+            $this->cerrar($comando, ComandoReproductor::COMPLETADO, ($antes === []
+                ? 'Volvió en ' . $tardo . ', sin problemas informados.'
+                : 'Volvió en ' . $tardo . '. Antes: ' . self::resumen($antes) . '; ahora: sin problemas informados.')
+                . ' Conviene mirar la pantalla: la Pi sólo informa lo que detecta.', 'ok');
             return;
         }
         $this->cerrar($comando, ComandoReproductor::COMPLETADO,

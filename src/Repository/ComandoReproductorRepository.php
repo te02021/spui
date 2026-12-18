@@ -61,19 +61,44 @@ class ComandoReproductorRepository extends ServiceEntityRepository
     }
 
     /**
-     * Los que todavía esperan algo de la Pi y se pidieron antes de $limite.
+     * Los que están en alguno de estos estados y se pidieron antes de $limite.
      *
+     * @param list<string> $estados
      * @return list<ComandoReproductor>
      */
-    public function enCursoPedidosAntesDe(DateTimeImmutable $limite): array
+    public function pedidosAntesDe(array $estados, DateTimeImmutable $limite): array
     {
         return $this->createQueryBuilder('c')
             ->where('c.estado IN (:estados)')
             ->andWhere('c.pedidoEn < :limite')
-            ->setParameter('estados', ComandoReproductor::EN_CURSO)
+            ->setParameter('estados', $estados)
             ->setParameter('limite', $limite)
             ->getQuery()
             ->getResult();
+    }
+
+    /**
+     * Cuántos de los últimos pedidos a este reproductor fallaron seguidos
+     * (sin confirmar, sin volver o sin poder hacerse), contando desde el último.
+     */
+    public function fallosSeguidos(Reproductor $reproductor): int
+    {
+        $ultimos = $this->createQueryBuilder('c')
+            ->where('c.reproductor = :r')
+            ->setParameter('r', $reproductor)
+            ->orderBy('c.pedidoEn', 'DESC')
+            ->addOrderBy('c.id', 'DESC')
+            ->setMaxResults(10)
+            ->getQuery()
+            ->getResult();
+        $n = 0;
+        foreach ($ultimos as $c) {
+            if (!$c->esFallo()) {
+                break;
+            }
+            $n++;
+        }
+        return $n;
     }
 
     /** @return list<ComandoReproductor> los en estado "volvio" de este reproductor */

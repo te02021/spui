@@ -188,6 +188,8 @@ La Pi no se respalda: se reinstala con `09` y la clave del reproductor.
 | Telemetría vacía en el panel | `systemctl status spui-telemetria` | `06`, MQTT |
 | `certificate is not yet valid` en la Pi | La hora de la Pi: `timedatectl` | `09` §11.3 |
 | Un error en el panel | `<intranet>/var/log/spui/` | — |
+| El Historial de una Pi no recibe nada, o un reinicio da «La Pi no confirmó el pedido» | Que el servidor acepte los eventos: `curl -s -o /dev/null -w '%{http_code}\n' -X POST https://intranet.unraf.edu.ar/Intranet/public/api/spui/reproductores/eventos` tiene que dar `401`. Un `302` es que falta `eventos` en `config/packages/security.yaml` **del monorepo** (§1). Si da `401`: que la Pi tenga el cliente de diciembre o posterior (`journalctl -u spui \| grep "reinicio pedido"` tiene que mostrar el pedido) | `06` §5 y §6.3 |
+| Un reinicio del equipo da «No se pudo hacer» | En la Pi, `systemctl status spui-reiniciar.path` (tiene que decir `active (waiting)`) | `09` §10 |
 
 ## 10. Bitácora
 

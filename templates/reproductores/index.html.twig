@@ -121,7 +121,7 @@
                 {% if reinicio %}
                     <span class="spui-chip {{ reinicio.claseChip }}"
                           title="{{ reinicio.resultado ? reinicio.resultado ~ ' · ' }}Pedido el {{ reinicio.pedidoEn|date('d/m H:i') }}{{ reinicio.pedidoPor ? ' por ' ~ reinicio.pedidoPor }}">
-                        <img src="{{ asset('unraf-ui/icons/arrow-counter-clockwise.svg') }}" alt=""> {{ reinicio.textoChip }}
+                        <img src="{{ asset('unraf-ui/icons/arrow-counter-clockwise.svg') }}" alt=""> {{ reinicio.textoChip(fallos_seguidos[r.id] ?? 0) }}
                     </span>
                 {% endif %}
             </div>
@@ -225,4 +225,15 @@
 </div>
 {{ include('@SPUI/_partials/paginacion.html.twig', {pag: paginacion, que: 'reproductores'}) }}
 </div>
+{% endblock %}
+
+{% block javascripts %}
+    {# Además del refresco de 20 s: la tarjeta cambia en el momento cuando un
+       equipo se conecta o se desconecta, y cuando avanza un reinicio pedido
+       ("La Pi lo recibió…", el resultado), con los avisos del Historial
+       (18/12/2026, para no confiar en un reinicio que no se confirmó). #}
+    {{ include('@SPUI/_partials/conexion_vivo.html.twig', {
+        topics: constant('SPUI\\Service\\ConexionPublisherService::TOPIC_TODOS')
+            ~ ' ' ~ constant('SPUI\\Service\\HistorialPublisherService::TOPIC_BASE') ~ '+',
+    }) }}
 {% endblock %}

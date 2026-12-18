@@ -147,9 +147,14 @@ class ReproductorCmsController extends AbstractController
             'ids_offline'   => $this->alcance->idsOfflineDeUnaVez(),
             // El último reinicio pedido de cada uno en las últimas 24 h, para su
             // chip ("Reiniciando…", el resultado) y para trabar los botones.
-            'reinicios'     => $this->comandoRepo->ultimosDesde(
+            'reinicios'     => $reinicios = $this->comandoRepo->ultimosDesde(
                 array_map(static fn(Reproductor $r) => (int) $r->getId(), $paginacion['items']),
                 new DateTimeImmutable('-24 hours'),
+            ),
+            // Si el último falló, cuántos seguidos: "2.º intento fallido seguido".
+            'fallos_seguidos' => array_map(
+                fn(ComandoReproductor $c) => $c->esFallo() ? $this->comandoRepo->fallosSeguidos($c->getReproductor()) : 0,
+                $reinicios,
             ),
         ]);
     }
@@ -630,6 +635,7 @@ class ReproductorCmsController extends AbstractController
                 'html'  => $this->renderView('@SPUI/reproductores/_view.html.twig', [
                     'reproductor' => $reproductor,
                     'reinicio'    => $this->comandoRepo->ultimo($reproductor),
+                    'fallos_seguidos' => $this->comandoRepo->fallosSeguidos($reproductor),
                 ]),
             ]);
         }

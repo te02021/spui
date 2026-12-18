@@ -296,6 +296,9 @@ class SyncController extends AbstractController
         // Un reinicio pedido desde el CMS: "recibido", "fallo" o el arranque que lo cierra.
         if ($this->reinicio->alRecibirEventos($reproductor, $resultado['eventos'])) {
             $this->doctrine->getManager('SPUI')->flush();
+            // Otra vez, ya con el reinicio grabado: el aviso de recibir() salió
+            // antes, y la tarjeta de Reproductores podía pedirse con el estado viejo.
+            $this->historial->avisar([$reproductor->getId()]);
         }
 
         return $this->json(['ok' => true, 'recibidos' => $resultado['recibidos'], 'nuevos' => $resultado['nuevos']]);

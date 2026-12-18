@@ -130,6 +130,21 @@ class ComandoReproductor
     public function getResultado(): ?string { return $this->resultado; }
     public function getNivelResultado(): ?string { return $this->nivelResultado; }
 
+    /** Vuelve a esperar a la Pi (la confirmación llegó después de darlo por perdido). */
+    public function reabrir(string $estado): static
+    {
+        $this->estado = $estado;
+        $this->resultado = null;
+        $this->nivelResultado = null;
+        return $this;
+    }
+
+    /** Terminó sin que el reinicio se pudiera confirmar: no respondió, no volvió o no se pudo. */
+    public function esFallo(): bool
+    {
+        return in_array($this->estado, [self::SIN_RESPUESTA, self::FALLO], true);
+    }
+
     public function terminar(string $estado, string $resultado, string $nivel): static
     {
         $this->estado = $estado;
@@ -150,21 +165,27 @@ class ComandoReproductor
      * pocas palabras. El texto completo (getResultado) va en su title y en el
      * modal Ver.
      */
-    public function textoChip(): string
+    public function textoChip(int $fallosSeguidos = 0): string
     {
         $tardo = $this->tardoSeg();
         $volvio = 'volvió' . ($tardo !== null ? ' en ' . ($tardo < 60 ? $tardo . ' s' : intdiv($tardo, 60) . ' min') : '');
         $siguen = count($this->problemasDespues ?? []);
 
-        return match (true) {
-            in_array($this->estado, [self::ENVIADO, self::RECIBIDO], true) => 'Reiniciando ' . $this->que() . '…',
+        // Enviado y recibido se distinguen (18/12/2026): "Reiniciando…" con
+        // un pedido que nunca llegó a la Pi hacía creer que sí se reiniciaba.
+        $texto = match (true) {
+            $this->estado === self::ENVIADO => 'Esperando que la Pi confirme el reinicio…',
+            $this->estado === self::RECIBIDO => 'La Pi lo recibió: reiniciando ' . $this->que() . '…',
             $this->estado === self::VOLVIO => 'Volvió del reinicio: revisando…',
             $this->estado === self::FALLO => 'Reinicio: no se pudo hacer',
-            // Sin "recibido": la Pi nunca contestó el pedido (cliente sin actualizar, por ejemplo).
-            $this->estado === self::SIN_RESPUESTA => $this->recibidoEn === null ? 'Reinicio: no respondió el pedido' : 'Reinicio: no volvió en 5 min',
+            // Sin "recibido": la Pi nunca confirmó el pedido.
+            $this->estado === self::SIN_RESPUESTA => $this->recibidoEn === null ? 'Reinicio: la Pi no confirmó el pedido' : 'Reinicio: no volvió en 5 min',
             $siguen > 0 => 'Reinicio: ' . $volvio . ', pero sigue con ' . $siguen . ($siguen === 1 ? ' problema' : ' problemas'),
-            default => 'Reinicio: ' . $volvio . ', sin problemas',
+            default => 'Reinicio: ' . $volvio . ', sin problemas informados',
         };
+
+        // Varios fallidos seguidos: que no parezca el primero.
+        return $this->esFallo() && $fallosSeguidos > 1 ? $texto . ' (' . $fallosSeguidos . '.º intento fallido seguido)' : $texto;
     }
 
     /** is-ok / is-aviso / is-grave, como las etiquetas de los listados; '' mientras espera. */

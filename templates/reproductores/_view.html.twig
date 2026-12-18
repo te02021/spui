@@ -97,7 +97,7 @@
                 {% if reinicio.pedidoPor %}<div class="spui-ver-dato-largo"><dt>Lo pidió</dt><dd>{{ reinicio.pedidoPor }}</dd></div>{% endif %}
                 <div class="spui-ver-dato-largo"><dt>Resultado</dt><dd>
                     {# Completo, en varios renglones si hace falta (en la tarjeta va corto). #}
-                    {% if reinicio.enCurso %}{{ reinicio.textoChip }}{% else %}<span class="spui-ver-resultado {{ reinicio.claseChip }}">{{ reinicio.resultado }}</span>{% endif %}
+                    {% if reinicio.enCurso %}{{ reinicio.textoChip }}{% else %}<span class="spui-ver-resultado {{ reinicio.claseChip }}">{{ reinicio.resultado }}</span>{% if reinicio.esFallo and fallos_seguidos|default(0) > 1 %}<small class="d-block">Es el {{ fallos_seguidos }}.º intento fallido seguido.</small>{% endif %}{% endif %}
                 </dd></div>
             </dl>
         </section>
