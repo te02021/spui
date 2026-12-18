@@ -4,5 +4,7 @@
 # no encuentra el intérprete. deploy.ps1 copia la carpeta tal cual a la Pi.
 *.sh            text eol=lf
 *.service       text eol=lf
+# Las unidades de systemd del reinicio remoto (pi-client/sistema/, 18/12/2026).
+*.path          text eol=lf
 pi-client/**/*.py       text eol=lf
 pi-client/requirements.txt text eol=lf
