@@ -1191,6 +1191,12 @@ Si en vez de pasar la Pi a la PC (§6.2, pasos 3 a 5) se lleva la rama a la VM, 
    git fetch /tmp/spui-app.bundle feature/notificaciones:feature/notificaciones
    git switch feature/notificaciones && git log -1 --oneline   # la misma que en la PC
    ```
+   **Si la VM ya estaba en `feature/notificaciones`** (se la llevó antes y ahora se lleva una versión nueva), el `fetch` de arriba da `refusing to fetch into branch … checked out`: git no actualiza así la rama en la que está parado. En ese caso, en lugar de esas dos líneas:
+   ```bash
+   git fetch /tmp/spui-app.bundle feature/notificaciones
+   git merge --ff-only FETCH_HEAD && git log -1 --oneline       # la misma que en la PC
+   ```
+   La vuelta atrás sigue siendo la rama que se anotó la primera vez (`fix/contenidos-duracion-video`).
 3. **En la VM, el permiso de la ruta nueva en el monorepo.** `config/packages/security.yaml` no está en este repo: no viene con la rama (`11` §1). Sin esto la Pi no puede mandar su Historial ni confirmar un reinicio:
    ```bash
    cd /var/www/html/Intranet
