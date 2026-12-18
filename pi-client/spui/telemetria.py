@@ -218,7 +218,11 @@ class TelemetriaPublisher(threading.Thread):
         while not self._stop.is_set():
             ahora = time.monotonic()
             espera = proxima - ahora
-            if self.en_vivo():
+            # También la vuelta siguiente a haber estado en vivo: si vence justo
+            # después de publicar la última muestra, sin esto el bucle dormía
+            # hasta la próxima publicación normal (60 s) antes de anotar que
+            # terminó, y la prueba que lo espera fallaba con la PC cargada (18/12/2026).
+            if self.en_vivo() or estaba_en_vivo:
                 espera = min(espera, VIVO_INTERVALO_SEG)
             self._senal.wait(timeout=max(0.0, espera))
             self._senal.clear()
