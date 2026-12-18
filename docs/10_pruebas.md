@@ -1171,7 +1171,61 @@ Para cada caso, mirar la tarjeta de `spui-pi-01` en Reproductores (cambia sola) 
 | 6.5.1 QR vence con red | | Diferencia con la hora: … s | |
 | 6.5.2 QR vence sin red | | Diferencia con la hora: … s | |
 
-### 6.7. Si algo no anda
+### 6.7. Con la VM de ensayo en lugar de la PC
+
+Si en vez de pasar la Pi a la PC (§6.2, pasos 3 a 5) se lleva la rama a la VM, la Pi no cambia de servidor y las pruebas de §6.3 a §6.5 se hacen igual, en el panel de la VM (`https://<nombre_vm>.<tailnet>.ts.net/Intranet/public/spui`). **La VM es el servidor del piloto:** mientras tenga esta rama, el piloto corre con ella. Volver es el paso 5.
+
+1. **En la PC** (PowerShell), el paquete con la rama:
+   ```powershell
+   cd C:\wamp64\www\intranet\apps\spui
+   git status --short                                   # vacío
+   git log -1 --oneline feature/notificaciones          # la versión que se lleva
+   git bundle create D:\VMs\spui-app.bundle feature/notificaciones
+   scp D:\VMs\spui-app.bundle <usuario>@<vm>:/tmp/
+   ```
+2. **En la VM** (`ssh <usuario>@<vm>`), la rama como una rama aparte (la del piloto queda intacta):
+   ```bash
+   cd /var/www/html/Intranet/apps/spui
+   git branch --show-current                            # anotarla: es la vuelta atrás (fix/contenidos-duracion-video)
+   git status --short                                   # tiene que salir vacío
+   git fetch /tmp/spui-app.bundle feature/notificaciones:feature/notificaciones
+   git switch feature/notificaciones && git log -1 --oneline   # la misma que en la PC
+   ```
+3. **En la VM, el permiso de la ruta nueva en el monorepo.** `config/packages/security.yaml` no está en este repo: no viene con la rama (`11` §1). Sin esto la Pi no puede mandar su Historial ni confirmar un reinicio:
+   ```bash
+   cd /var/www/html/Intranet
+   grep -n 'reproductores/(sync' config/packages/security.yaml
+   sed -i 's/(sync|heartbeat|telemetria)\$/(sync|heartbeat|telemetria|eventos)$/' config/packages/security.yaml
+   grep -n 'reproductores/(sync' config/packages/security.yaml
+   ```
+   El primer `grep` muestra la regla con `(sync|heartbeat|telemetria)$`; el segundo, con `(sync|heartbeat|telemetria|eventos)$`. Si el segundo no cambió, editarla a mano con `nano config/packages/security.yaml`.
+4. **En la VM, lo de siempre** (`11` §1.1), con dos migraciones nuevas (`evento_reproductor` y `comando_reproductor`):
+   ```bash
+   cd /var/www/html/Intranet
+   sudo -u www-data php bin/console doctrine:migrations:migrate --id=spui -n
+   sudo -u www-data php bin/console cache:clear --id=spui
+   sudo -u www-data php bin/console asset-map:compile --id=spui
+   sudo systemctl restart spui-telemetria
+   ```
+   **Comprobar,** desde la VM:
+   ```bash
+   for r in sync eventos; do curl -s -o /dev/null -w "$r %{http_code}\n" -X POST https://<nombre_vm>.<tailnet>.ts.net/Intranet/public/api/spui/reproductores/$r; done
+   ```
+   Los dos tienen que dar `401`. Un `302` en `eventos` es que falta el paso 3. En el panel (Ctrl+F5): Reproductores → **Más** tiene **Historial**, **Reiniciar reproductor** y **Reiniciar equipo**.
+5. **La Pi,** que sigue apuntando a la VM: §6.2, pasos 1 y 2 (`deploy.ps1` y comprobar `spui-reiniciar`). A los dos minutos, en el Historial de `spui-pi-01` en la VM aparece «Arrancó…». Después, §6.3 a §6.5 en el panel de la VM.
+6. **Volver la VM al piloto:**
+   ```bash
+   cd /var/www/html/Intranet/apps/spui
+   git switch fix/contenidos-duracion-video
+   cd /var/www/html/Intranet
+   sudo -u www-data php bin/console cache:clear --id=spui
+   sudo -u www-data php bin/console asset-map:compile --id=spui
+   sudo systemctl restart spui-telemetria
+   ```
+   Las tablas nuevas quedan en la base y no molestan: el código del piloto no las usa. La regla de `security.yaml` también puede quedar. La Pi, como en §6.6, paso 2.
+7. **Bitácora** (`11` §10): la versión que se llevó a la VM y a la Pi, y cuándo se volvió.
+
+### 6.8. Si algo no anda
 
 | Qué pasa | Qué mirar |
 |---|---|
