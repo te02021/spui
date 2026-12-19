@@ -934,6 +934,7 @@ HDMI en pleno funcionamiento — el patrón de un hotplug intermitente, no un ar
 | `/opt/spui/hardening/endurecer.sh` | Endurecimiento del reproductor (§18) |
 | `/var/lib/spui-endurecer/` | Qué pasos de §18 se aplicaron, sus respaldos y la vuelta atrás pendiente |
 | `/etc/spui/cortafuegos.nft`, `/usr/local/sbin/spui-endurecer` | El cortafuegos de §18 y la copia del script que lo mantiene al arrancar |
+| `/var/lib/spui-endurecer/cortafuegos-servidor.nft` | Las direcciones del servidor del último refresco del cortafuegos, para el próximo arranque (§18.5) |
 | `/var/log/spui-actualizaciones.log` | Cada revisión de actualizaciones de §18.3 |
 | `/opt/spui/pruebas/` | Scripts de las pruebas de `10_pruebas.md` (CP05 a CP09, R1); necesitan `nftables` |
 | `/opt/spui/remoto/espejo.sh` | Espejo remoto de la pantalla, sólo desarrollo (§16.3) |
@@ -1090,7 +1091,7 @@ Lo que tiene aplicado la Pi de pruebas, además de lo que deja `install.sh`. Es 
 |---|---|---|
 | Usuario de servicio sin `sudo` | El reproductor corre con el usuario `spui`: sin contraseña, sin `sudo` y sin SSH. Es el único que lee `spui.env`. El administrador sigue siendo `<tu_usuario>` | `usuario` |
 | `sudo` con contraseña | Se quita el `sudo` sin contraseña que trae Raspberry Pi OS | `sudo-clave` |
-| Cortafuegos | **Entra** sólo el SSH de gestión, desde la red local (y Tailscale, si está). **Sale** sólo hacia el servidor del CMS (443 y 8883), más DNS, DHCP y NTP | `cortafuegos` |
+| Cortafuegos | **Entra** sólo el SSH de gestión, desde la red local (y Tailscale, si está). **Sale** sólo hacia el servidor del CMS (443 y 8883), más DNS, DHCP y NTP. Las direcciones del servidor quedan guardadas para el arranque (§18.5) | `cortafuegos` |
 | SSH sólo con llave pública | La contraseña deja de servir para entrar por SSH | `ssh-llave` |
 | Servicios que no se usan, apagados | Bluetooth, `avahi` (anuncia la Pi en la red), `ModemManager`, `triggerhappy` | `servicios` |
 | Actualizaciones de seguridad | **A mano**, con una rutina mensual (§18.3): no se aplican solas, para no dejar una pantalla sin servicio sin que nadie lo note | `actualizaciones` |
@@ -1164,3 +1165,35 @@ Después, el checklist de §13. **Con varias Pi, actualizar primero una**, mirar
 ### 18.4. En una Pi nueva
 
 Después de §13, con todo andando, se aplican los mismos seis pasos de §18.2. Si después se reinstala el cliente (`install.sh` o `deploy.ps1`), el endurecimiento se conserva.
+
+### 18.5. Las direcciones del servidor en el cortafuegos
+
+El cortafuegos deja salir sólo hacia las direcciones del servidor, y las saca de resolver los nombres de `spui.env` (`SPUI_API_URL` y `MQTT_HOST`):
+
+- **Cada 5 minutos** las pone al día `spui-cortafuegos-servidor.timer`. Si el servidor cambia de dirección, la Pi lo toma sola en ese plazo. Para que sea al instante: `sudo bash /opt/spui/hardening/endurecer.sh cortafuegos-refrescar`.
+- **Si el nombre no se resuelve**, reintenta cada 15 s durante 4 minutos, sin borrar las que tenía.
+- **Cada vez que cambian, las guarda** en `/var/lib/spui-endurecer/cortafuegos-servidor.nft`, y al arrancar se cargan junto con el cortafuegos. Así la Pi llega al servidor desde el primer momento, aunque el nombre tarde en resolverse. Con Tailscale tarda más de 20 s.
+
+**Por qué (19/12/2026):** antes, el cortafuegos arrancaba con la lista vacía y la completaba recién a los 20 s. Si en ese momento el nombre no se resolvía, la Pi quedaba hasta 5 minutos sin servidor después de cada encendido, y el panel la mostraba **Desconectado** aunque respondiera por SSH. Además, el refresco terminaba en error cuando el servidor no tenía dirección IPv6, que es lo normal: cargaba las direcciones, pero no lo anotaba y quedaba como `failed`.
+
+**Para llevarlo a una Pi que ya tiene el cortafuegos** (las unidades de systemd cambiaron, así que no alcanza con `deploy.ps1`):
+
+1. Desde la PC, `deploy.ps1` (`11_mantenimiento.md` §3).
+2. En la Pi, con la vuelta atrás de §18.1:
+   ```bash
+   sudo bash /opt/spui/hardening/endurecer.sh cortafuegos
+   ```
+   Tiene que mostrar «Servidor: … → <ip_del_servidor>», la API en **401** y otro sitio **bloqueado**.
+3. En una **sesión SSH nueva**: `sudo bash /opt/spui/hardening/endurecer.sh confirmar`.
+4. Comprobar:
+   ```bash
+   sudo cat /var/lib/spui-endurecer/cortafuegos-servidor.nft
+   sudo systemctl start spui-cortafuegos-servidor.service; systemctl is-failed spui-cortafuegos-servidor.service
+   journalctl -u spui-cortafuegos-servidor -n 3 --no-pager -o cat
+   ```
+   Lo esperado: una línea `add element inet spui_fw servidor4 { <ip_del_servidor> }`, después `inactive` (terminó bien, ya no `failed`) y «Servidor: … → <ip_del_servidor>».
+5. **El arranque:** `sudo reboot`. Cuando vuelva:
+   ```bash
+   journalctl -b -u spui -u spui-cortafuegos-servidor --no-pager -o short-precise | grep -E 'Started spui.service|Servidor:|No se pudo resolver|MQTT listener conectado|Sync OK' | head -6
+   ```
+   `MQTT listener conectado` y el primer `Sync OK` tienen que aparecer **alrededor de un minuto** después de `Started spui.service`, aunque haya un «No se pudo resolver» en el medio. Antes de esta corrección, en ese caso tardaban hasta 5 minutos más.

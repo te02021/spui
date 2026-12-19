@@ -133,6 +133,8 @@ Verificados contra código. Si algo "deja de andar", empezar por acá.
 
 28. **El volumen es de cada pantalla y relativo al del TV** (desde el 18/12/2026): Pantallas → Editar → Sonido, contenido y alertas de 0 a 100 %. El CMS sólo baja el sonido por debajo del nivel del TV; si «no suena», mirar primero el volumen y el mute del TV (`09` §8.6.1) y después el de la pantalla en el CMS («Sin sonido» en Ver). `SPUI_ALERTA_SONIDO_VOLUMEN` del `spui.env` ya no manda: sólo vale si el CMS no envía el volumen. En la Pi, `journalctl -u spui | grep 'Volumen de la pantalla'` dice qué volumen tomó. Ver `06` §5.
 
+29. **Una Pi endurecida guarda las direcciones del servidor para el arranque** (desde el 19/12/2026): el cortafuegos sólo deja salir hacia ellas. Si el panel muestra **Desconectado** una Pi que responde por SSH, la Pi no llega al servidor: mirar `journalctl -u spui | grep 'Heartbeat falló'` y `sudo nft list set inet spui_fw servidor4` en la Pi (tiene que estar la dirección del servidor), y `tailscale status` si se usa Tailscale. Una Pi endurecida antes de esa fecha necesita volver a correr el paso `cortafuegos` una vez (`09` §18.5).
+
 ---
 
 ## 4. Convención de placeholders — no escribir IPs concretas
