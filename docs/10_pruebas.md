@@ -514,6 +514,29 @@ Análisis de las corridas en la VM, con la comparación con desarrollo: `pruebas
 
 Las planillas completas de cada corrida se agregan debajo, con la fecha. La más reciente va primero.
 
+### 20/12/2026 — Etapas 0 a 2 (Historial, reinicio remoto y vencidos) en la Pi, con la VM de ensayo
+
+**Condiciones.**
+- La VM de ensayo tenía `e951294` de `feature/notificaciones`.
+- La Pi del banco tenía el cliente `589800f`, con el cortafuegos corregido el día anterior (`09` §18.5).
+- La Pi estaba en casa, con Wi-Fi y un TV sin HDMI-CEC.
+- Se siguió §6.3 a §6.5 en el panel de la VM. Los cortes se hicieron con `cortar drop 600`.
+
+| Prueba | Resultado |
+|---|---|
+| §6.3 Corte de red (12:05:20 → `restaurar` hacia las 12:08:30) | ✅ **Desconectado** a los 1 min 22 s: la caída la avisa el broker cuando vence el keepalive de MQTT, sin esperar los 150 s del heartbeat. Llegaron solos «Dejó de sincronizar…» (12:07:30), «Volvió a sincronizar…, después de 1 min» (12:08:39), «Se desconectó: sin señal desde las 12:04» y «Se conectó, después de 4 min». ⚠️ La Pi anota «Dejó de sincronizar» recién cuando falla un sync, no cuando falla el primer heartbeat: su duración (1 min) es menor que la del corte |
+| §6.3 Exportar CSV | ⚠️ Baja y abre, pero la columna «Hora» dice «Exacta» o «Aproximada» en vez de la hora: confunde |
+| §6.4.1 Reiniciar el programa (12:12) | ✅ Recibido a las 12:12:15, «Cerrando para reiniciar» a las 12:12:16, arrancó a las 12:12:31, «Volvió en 12 s». ⚠️ El resultado («pero sigue: horario energético: la pantalla no responde a HDMI-CEC…») salió **recortado con «…»** y queda fijo en la tarjeta |
+| §6.4.2 Reiniciar el equipo (12:18) | ✅ `spui-reiniciar.service` a las 12:18:12, `Sync OK` a las 12:18:32. `spui` no puede usar `sudo` |
+| §6.4.3 La Pi no puede confirmar (12:21) | ✅ Rojo a las 12:23. Volvió a los 22 s de `restaurar`. ⚠️ El texto del rojo remitía a la documentación («ver 11 §9»): no corresponde en el panel |
+| §6.4.4 No vuelve (12:26) | ✅ Desconectado a las 12:28, «No volvió en 5 minutos» a las 12:31:58. Al `start`, «La Pi confirmó tarde…» y «volvió en 6 min, sin problemas informados» |
+| §6.5.1 Vence con red (12:38) | ✅ `Sync OK` a las 12:38:01, el QR dejó de salir y quedó **Vencido**; el escaneo muestra que venció |
+| §6.5.2 Vence sin red (12:43, corte a las 12:40:11) | ✅ Dejó de salir. `«Vence sin red» venció (2026-12-20T12:43:00-03:00)` a las 12:43:53: es cuando le tocaba el turno |
+
+**Pendiente de explicar.** Entre §6.4.3 y §6.4.4, el programa arrancó dos veces: PID 1126 (`Sync OK` a las 12:24:47) y PID 1274 (a las 12:25:44), antes del pedido de las 12:26.
+
+**Conclusión.** Lo funcional anda en la Pi real. Hay que rehacer la presentación del reinicio en el panel (los «…», el aviso que queda fijo y la referencia a la documentación) y revisar el CSV del Historial antes de aprobar la etapa 2.
+
 ### 04/12/2026 — R1 con el CMS en la VM con HTTPS, mirando la pantalla
 
 **Condiciones.**
@@ -1113,7 +1136,7 @@ Después, retirar la Pi (desenchufar la corriente; no hace falta apagarla antes)
    ```bash
    source /opt/spui/pruebas/red.sh && cortar drop 600
    ```
-   Esperar **5 minutos** sin cerrar esa sesión. En ese tiempo: el TV sigue mostrando contenido; el panel pasa `spui-pi-01` a **Desconectado** (entre 3 y 4 minutos: 150 s sin señal más la revisión de cada minuto); en **Más**, Reiniciar reproductor y Reiniciar equipo quedan atenuados con el motivo. Después, en la misma sesión:
+   Esperar **5 minutos** sin cerrar esa sesión. En ese tiempo: el TV sigue mostrando contenido; el panel pasa `spui-pi-01` a **Desconectado** (en 1 o 2 minutos, cuando el broker da por caída la conexión MQTT; si el broker no lo nota, a los 150 s sin heartbeat más la revisión de cada minuto); en **Más**, Reiniciar reproductor y Reiniciar equipo quedan atenuados con el motivo. Después, en la misma sesión:
    ```bash
    restaurar
    ```
