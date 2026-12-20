@@ -78,7 +78,8 @@ class EventoReproductor
     #[ORM\Column(length: 10)]
     private string $nivel = 'info';
 
-    #[ORM\Column(length: 300)]
+    /** Completo: el Historial nunca lo recorta (20/12/2026, antes se cortaba a 300). */
+    #[ORM\Column(type: 'text')]
     private string $mensaje;
 
     /** @var array<string, mixed>|null */
@@ -120,7 +121,7 @@ class EventoReproductor
     public function etiquetaNivel(): string { return self::NIVELES[$this->nivel] ?? $this->nivel; }
 
     public function getMensaje(): string { return $this->mensaje; }
-    public function setMensaje(string $mensaje): static { $this->mensaje = mb_substr($mensaje, 0, 300); return $this; }
+    public function setMensaje(string $mensaje): static { $this->mensaje = $mensaje; return $this; }
 
     /** @return array<string, mixed>|null */
     public function getDatos(): ?array { return $this->datos; }

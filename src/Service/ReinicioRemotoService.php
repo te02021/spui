@@ -26,7 +26,7 @@ use SPUI\Repository\ComandoReproductorRepository;
  *   revisarVencidos()    el mantenimiento: a los 5 minutos sin volver, "No
  *                        volvió en 5 minutos".
  *
- * El resultado va a la tarjeta del reproductor (ComandoReproductor::avisoTexto, templates/reproductores/_reinicio.html.twig)
+ * El resultado va al modal del reinicio, que abre el chip de la tarjeta (ComandoReproductor::avisoTexto, templates/reproductores/_reinicio_detalle.html.twig)
  * y a su Historial, como evento del CMS de tipo "comando".
  */
 final class ReinicioRemotoService
@@ -73,7 +73,7 @@ final class ReinicioRemotoService
             $ultimo = $this->repo->ultimo($reproductor);
             $rechazo = null;
             if ($ultimo !== null && $ultimo->enCurso()) {
-                $rechazo = 'Ya hay un reinicio de «' . $host . '» en curso. Esperá a que vuelva: el resultado aparece en su tarjeta.';
+                $rechazo = 'Ya hay un reinicio de «' . $host . '» en curso. Esperá a que vuelva: el chip de su tarjeta muestra cómo avanza.';
             } elseif ($ultimo !== null && ($hace = time() - $ultimo->getPedidoEn()->getTimestamp()) < self::ESPERA_ENTRE_PEDIDOS_SEG) {
                 $rechazo = 'A «' . $host . '» se le pidió un reinicio hace ' . HistorialReproductorService::duracion($hace)
                     . '. Esperá ' . HistorialReproductorService::duracion(self::ESPERA_ENTRE_PEDIDOS_SEG - $hace) . ' para pedir otro.';
@@ -111,7 +111,7 @@ final class ReinicioRemotoService
 
         return ['ok' => true, 'tipo' => null, 'mensaje' => 'Pedido enviado: «' . $host . '» '
             . ($comando->esEquipo() ? 'se reinicia y vuelve en alrededor de un minuto.' : 'reinicia el programa y vuelve en unos 15 segundos.')
-            . ' La pantalla queda en negro mientras tanto. El resultado aparece en su tarjeta.'];
+            . ' La pantalla queda en negro mientras tanto. El chip «Reinicio en curso» de su tarjeta muestra cómo avanza.'];
     }
 
     /**
@@ -220,28 +220,41 @@ final class ReinicioRemotoService
     private function noConfirmo(ComandoReproductor $comando): void
     {
         $this->cerrar($comando, ComandoReproductor::SIN_RESPUESTA,
-            'La Pi no confirmó el pedido en un minuto: puede que no se haya reiniciado. Puede estar sin conexión con el servidor, '
-            . 'tener el programa sin actualizar, o el servidor no estar recibiendo sus eventos (ver 11 §9).', 'urgente');
+            // En lenguaje común y sin remitir a la documentación: lo lee quien
+            // usa el panel (20/12/2026). El diagnóstico técnico está en 11 §9.
+            'La Pi no confirmó el pedido en un minuto: puede que no se haya reiniciado. Lo más común es que haya perdido '
+            . 'la conexión con el servidor; si vuelve y lo confirma, esto se actualiza solo.', 'urgente');
     }
 
-    /** @param list<string> $despues */
+    /**
+     * El resultado, al minuto de volver. Sólo cuentan los problemas NUEVOS: uno
+     * que ya estaba antes del reinicio (el TV sin HDMI-CEC) no lo causó el
+     * reinicio y no lo pone en ámbar (decisión de Mateo, 20/12/2026). Las
+     * listas completas (nuevos, los que siguen, los resueltos) se ven en el
+     * modal del reinicio; acá van completas también, nunca recortadas.
+     *
+     * @param list<string> $despues
+     */
     private function evaluar(ComandoReproductor $comando, array $despues): void
     {
         $tardo = HistorialReproductorService::duracion((int) $comando->tardoSeg());
-        $antes = $comando->getProblemasAntes();
         $comando->setProblemasDespues($despues);
+        $nuevos = $comando->problemasNuevos();
+        $siguen = count($comando->problemasQueSiguen());
 
-        if ($despues === []) {
+        if ($nuevos === []) {
             // "Informados": la Pi sólo dice lo que detecta; una pantalla en
             // negro que no detecta no aparece acá (18/12/2026).
-            $this->cerrar($comando, ComandoReproductor::COMPLETADO, ($antes === []
-                ? 'Volvió en ' . $tardo . ', sin problemas informados.'
-                : 'Volvió en ' . $tardo . '. Antes: ' . self::resumen($antes) . '; ahora: sin problemas informados.')
+            $this->cerrar($comando, ComandoReproductor::COMPLETADO,
+                'Volvió en ' . $tardo . ', sin problemas nuevos.'
+                . ($siguen > 0 ? ' ' . ($siguen === 1 ? 'Sigue 1 que ya estaba antes del pedido.' : 'Siguen ' . $siguen . ' que ya estaban antes del pedido.') : '')
                 . ' Conviene mirar la pantalla: la Pi sólo informa lo que detecta.', 'ok');
             return;
         }
+        $lista = implode('; ', array_map(static fn(string $p) => rtrim(trim($p), '. '), $nuevos));
         $this->cerrar($comando, ComandoReproductor::COMPLETADO,
-            'Volvió en ' . $tardo . ', pero sigue: ' . self::resumen($despues) . '.', 'atencion');
+            'Volvió en ' . $tardo . ', con ' . (count($nuevos) === 1 ? 'un problema nuevo' : count($nuevos) . ' problemas nuevos')
+            . ': ' . lcfirst($lista) . '.', 'atencion');
     }
 
     private function cerrar(ComandoReproductor $comando, string $estado, string $resultado, string $nivel): void
@@ -250,16 +263,5 @@ final class ReinicioRemotoService
         $this->historial->registrar($comando->getReproductor(), 'comando', $nivel === 'ok' ? 'info' : $nivel,
             'Reinicio ' . ($comando->esEquipo() ? 'del equipo' : 'del programa') . ': ' . lcfirst($resultado),
             ['comando_id' => $comando->getId(), 'estado' => $estado]);
-    }
-
-    /** Los problemas en una línea: los dos primeros y cuántos más. @param list<string> $problemas */
-    private static function resumen(array $problemas): string
-    {
-        $cortos = array_map(
-            static fn(string $p) => mb_strlen($p) > 90 ? rtrim(mb_substr($p, 0, 88), ' .,;') . '…' : rtrim($p, '. '),
-            array_slice($problemas, 0, 2),
-        );
-        $mas = count($problemas) - 2;
-        return lcfirst(implode('; ', $cortos)) . ($mas > 0 ? ' y ' . $mas . ' más' : '');
     }
 }

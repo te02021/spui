@@ -280,6 +280,11 @@ for (const evento of ['unhandledRejection', 'uncaughtException']) {
 }
 rmSync(SALIDA, { recursive: true, force: true });
 const id = sesion();
+// El modal del reinicio sólo se abre desde el chip de una tarjeta, que
+// aparece con un reinicio en curso o con problemas sin ver: se crea uno de
+// prueba, primero del listado, y se borra al terminar (reinicio_prueba.php).
+execFileSync('php', [path.join(AQUI, 'reinicio_prueba.php'), 'crear'], { encoding: 'utf8' });
+
 const navegador = await chromium.launch();
 
 for (const v of VISTAS) {
@@ -368,6 +373,7 @@ for (const v of VISTAS) {
     await ctx.close();
 }
 await navegador.close();
+execFileSync('php', [path.join(AQUI, 'reinicio_prueba.php'), 'borrar'], { encoding: 'utf8' });
 
 writeFileSync(path.join(SALIDA, 'resumen.json'), JSON.stringify({ fallas, avisos, capturas }, null, 2));
 console.log(`\nCapturas: ${capturas.length} imágenes en ${path.relative(process.cwd(), SALIDA)}, ${fallas.length} fallas, ${avisos.length} avisos.`);

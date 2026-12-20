@@ -28,7 +28,28 @@
     var espera    = null;
     var pendiente = false;
 
+    // Un modal abierto con [data-spui-vivo-url] (el del reinicio, 20/12/2026)
+    // se actualiza con el mismo aviso: se vuelve a pedir su contenido y se
+    // reemplaza, sin cerrarlo. La tabla de atrás sigue esperando a que se
+    // cierre, como siempre.
+    function refrescarModalVivo() {
+        var zonas = document.querySelectorAll('.is-open [data-spui-vivo-url]');
+        Array.prototype.forEach.call(zonas, function (zona) {
+            fetch(zona.dataset.spuiVivoUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, cache: 'no-store' })
+                .then(function (r) {
+                    if (!r.ok) throw new Error('HTTP ' + r.status);
+                    return r.text();
+                })
+                .then(function (html) {
+                    if (document.body.contains(zona)) zona.innerHTML = html;
+                })
+                // Si falla, queda lo que se veía: el próximo aviso lo intenta de nuevo.
+                .catch(function () {});
+        });
+    }
+
     function refrescar() {
+        refrescarModalVivo();
         var ar = window.spui && window.spui.autoRefresh;
         if (!ar) return;
 

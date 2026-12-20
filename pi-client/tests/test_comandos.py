@@ -90,6 +90,53 @@ class PedirReinicioTest(unittest.TestCase):
         self.assertIsNone(comandos.comando_pendiente(self.estado))
         self.assertEqual(a.anotados[0][3]['estado'], 'fallo')
 
+    def _pedir_a_las(self, payload, ahora):
+        def enviar():
+            self.enviados += 1
+
+        def salir():
+            self.salio += 1
+        return comandos.pedir_reinicio(payload, dir_estado=self.estado, enviar_eventos=enviar,
+                                       salir_programa=salir, dir_run=self.run, unidad_activa=lambda: True,
+                                       reloj=lambda: ahora)
+
+    def test_el_mismo_pedido_dos_veces_reinicia_una(self):
+        # MQTT con QoS 1 puede entregar el mismo comando dos veces (20/12/2026).
+        pedido = {'accion': 'reiniciar', 'tipo': 'programa', 'comando_id': 30}
+        with Anotador() as a:
+            self.assertEqual(self._pedir_a_las(pedido, 1000.0), 'programa')
+            self.assertEqual(self._pedir_a_las(pedido, 1030.0), 'repetido')
+        self.assertEqual(self.salio, 1)
+        self.assertEqual(len(a.anotados), 1)   # el repetido no va al Historial
+
+    def test_pasados_10_minutos_el_mismo_numero_se_atiende(self):
+        # Otro servidor (la PC o la VM) puede volver a usar el mismo número.
+        pedido = {'accion': 'reiniciar', 'tipo': 'programa', 'comando_id': 31}
+        with Anotador():
+            self._pedir_a_las(pedido, 1000.0)
+            self.assertEqual(self._pedir_a_las(pedido, 1000.0 + comandos.REPETIDO_SEG + 1), 'programa')
+        self.assertEqual(self.salio, 2)
+
+    def test_otro_numero_o_uno_menor_se_atiende(self):
+        with Anotador():
+            self._pedir_a_las({'accion': 'reiniciar', 'tipo': 'programa', 'comando_id': 40}, 1000.0)
+            self.assertEqual(self._pedir_a_las({'accion': 'reiniciar', 'tipo': 'programa', 'comando_id': 3}, 1010.0), 'programa')
+        self.assertEqual(self.salio, 2)
+
+    def test_el_equipo_repetido_tampoco_se_reinicia_dos_veces(self):
+        pedido = {'accion': 'reiniciar', 'tipo': 'equipo', 'comando_id': 50}
+        with Anotador():
+            self.assertEqual(self._pedir_a_las(pedido, 1000.0), 'equipo')
+            os.remove(os.path.join(self.run, comandos.TIMBRE))
+            self.assertEqual(self._pedir_a_las(pedido, 1005.0), 'repetido')
+        self.assertFalse(os.path.exists(os.path.join(self.run, comandos.TIMBRE)))
+
+    def test_un_registro_roto_no_impide_atender(self):
+        with open(os.path.join(self.estado, comandos.ARCHIVO_ULTIMO), 'w', encoding='utf-8') as f:
+            f.write('{roto')
+        with Anotador():
+            self.assertEqual(self._pedir_a_las({'accion': 'reiniciar', 'tipo': 'programa', 'comando_id': 60}, 1000.0), 'programa')
+
     def test_un_pedido_raro_se_ignora(self):
         with Anotador() as a:
             self.assertIsNone(self._pedir({'tipo': 'todo', 'comando_id': 1}))

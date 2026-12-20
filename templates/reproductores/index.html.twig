@@ -118,11 +118,21 @@
                         </ul>
                     </div>
                 </span>
+                {# El reinicio pedido desde el CMS (20/12/2026, pedido de Mateo): un
+                   chip mientras está en curso, o si terminó con un problema que
+                   nadie marcó como visto. Abre el modal con el detalle, que
+                   avanza solo; si terminó bien, el chip ya no se muestra. #}
+                {% if reinicio and reinicio.chipVisible %}
+                    <button type="button" class="spui-chip spui-chip-btn spui-chip-reinicio {{ reinicio.chipClase }}"
+                            data-spui-form="{{ path('spui_cms_reproductores_reinicio', {id: r.id}) }}"
+                            data-spui-title="Reinicio de {{ r.hostname }}"
+                            aria-label="{{ reinicio.chipEtiqueta }} en {{ r.hostname }}: ver el detalle">
+                        {% if reinicio.enCurso %}<span class="spui-etiqueta-latido"></span>{% endif %}
+                        <img src="{{ asset('unraf-ui/icons/' ~ (reinicio.esEquipo ? 'power.svg' : 'arrow-counter-clockwise.svg')) }}" alt="">
+                        {{ reinicio.chipEtiqueta }}
+                    </button>
+                {% endif %}
             </div>
-            {# El último reinicio pedido en 24 h: un aviso completo, no un chip recortado. #}
-            {% if reinicio %}
-                {{ include('@SPUI/reproductores/_reinicio.html.twig', {reinicio: reinicio, fallos: fallos_seguidos[r.id] ?? 0}) }}
-            {% endif %}
         </div>
 
         <div class="spui-acciones spui-item-acciones">
@@ -168,7 +178,7 @@
                             class="unraf-btn spui-btn-reiniciar unraf-btn-sm {{ bloqueo.clase(motivoReinicio) }}"
                             data-spui-action="{{ path('spui_cms_reproductores_reiniciar', {id: r.id, tipo: 'programa'}) }}"
                             data-spui-title="Reiniciar reproductor"
-                            data-spui-message="¿Reiniciar el programa de «{{ r.hostname }}»? La pantalla queda en negro unos 15 segundos. Resuelve casi todo lo que es de software; el resultado aparece en la tarjeta."
+                            data-spui-message="¿Reiniciar el programa de «{{ r.hostname }}»? La pantalla queda en negro unos 15 segundos. Resuelve casi todo lo que es de software. Mientras tanto, la tarjeta muestra el chip «Reinicio en curso»: tocalo para ver cómo avanza."
                             data-spui-variant="reiniciar"
                             data-spui-confirm-label="Reiniciar"
                             {% if motivoReinicio %}{{ bloqueo.attrs(motivoReinicio) }}{% else %}title="Reiniciar el programa de la Pi (unos 15 s)"{% endif %}>
@@ -178,7 +188,7 @@
                             class="unraf-btn spui-btn-reiniciar unraf-btn-sm {{ bloqueo.clase(motivoReinicio) }}"
                             data-spui-action="{{ path('spui_cms_reproductores_reiniciar', {id: r.id, tipo: 'equipo'}) }}"
                             data-spui-title="Reiniciar equipo"
-                            data-spui-message="¿Reiniciar la Raspberry Pi de «{{ r.hostname }}»? La pantalla queda en negro alrededor de un minuto. Sirve para problemas de red, de la pantalla o del sistema; el resultado aparece en la tarjeta."
+                            data-spui-message="¿Reiniciar la Raspberry Pi de «{{ r.hostname }}»? La pantalla queda en negro alrededor de un minuto. Sirve para problemas de red, de la pantalla o del sistema. Mientras tanto, la tarjeta muestra el chip «Reinicio en curso»: tocalo para ver cómo avanza."
                             data-spui-variant="reiniciar"
                             data-spui-confirm-label="Reiniciar equipo"
                             {% if motivoReinicio %}{{ bloqueo.attrs(motivoReinicio) }}{% else %}title="Reiniciar la Raspberry Pi completa (alrededor de 1 min)"{% endif %}>
@@ -234,4 +244,6 @@
         topics: constant('SPUI\\Service\\ConexionPublisherService::TOPIC_TODOS')
             ~ ' ' ~ constant('SPUI\\Service\\HistorialPublisherService::TOPIC_BASE') ~ '+',
     }) }}
+    {# "Entendido" del modal del reinicio (20/12/2026). #}
+    <script src="{{ asset('spui/js/core/reinicio.js') }}"></script>
 {% endblock %}

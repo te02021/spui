@@ -23,7 +23,10 @@ use SPUI\Repository\ComandoReproductorRepository;
  *   fallo    → la Pi no pudo reiniciarse (por ejemplo, le faltan las unidades
  *              spui-reiniciar de systemd)
  *
- * El resultado queda en texto para la tarjeta, el modal Ver y el Historial.
+ * El resultado queda en texto, completo, para el modal del reinicio, el modal
+ * Ver y el Historial. En el listado sólo se ve un chip (chipVisible()): en
+ * curso, o con un problema que nadie marcó como visto (20/12/2026, pedido de
+ * Mateo: el aviso fijo en la tarjeta la sobrecargaba).
  */
 #[ORM\Entity(repositoryClass: ComandoReproductorRepository::class)]
 #[ORM\Table(name: 'comando_reproductor')]
@@ -80,12 +83,20 @@ class ComandoReproductor
     #[ORM\Column(type: 'json', nullable: true)]
     private ?array $problemasDespues = null;
 
-    #[ORM\Column(length: 300, nullable: true)]
+    /** Completo, nunca recortado (antes se cortaba a 300 y los problemas a 90 con "…"). */
+    #[ORM\Column(type: 'text', nullable: true)]
     private ?string $resultado = null;
 
     /** ok / atencion / urgente: el color del chip y el nivel del evento del Historial. */
     #[ORM\Column(length: 10, nullable: true)]
     private ?string $nivelResultado = null;
+
+    /** Cuándo alguien tocó "Entendido" en un resultado con problemas: desde ahí el chip no se muestra. */
+    #[ORM\Column(nullable: true)]
+    private ?DateTimeImmutable $vistoEn = null;
+
+    #[ORM\Column(length: 180, nullable: true)]
+    private ?string $vistoPor = null;
 
     public function __construct(Reproductor $reproductor, string $accion)
     {
@@ -136,6 +147,30 @@ class ComandoReproductor
         $this->estado = $estado;
         $this->resultado = null;
         $this->nivelResultado = null;
+        $this->vistoEn = null;
+        $this->vistoPor = null;
+        return $this;
+    }
+
+    public function getVistoEn(): ?DateTimeImmutable { return $this->vistoEn; }
+    public function getVistoPor(): ?string { return $this->vistoPor; }
+
+    /** Terminó con algo que alguien tiene que ver: un problema nuevo, sin confirmar, sin volver o sin poder hacerse. */
+    public function terminoConProblema(): bool
+    {
+        return !$this->enCurso() && $this->nivelResultado !== null && $this->nivelResultado !== 'ok';
+    }
+
+    /** Si "Entendido" tiene algo que marcar. */
+    public function puedeMarcarVisto(): bool
+    {
+        return $this->terminoConProblema() && $this->vistoEn === null;
+    }
+
+    public function marcarVisto(?string $por): static
+    {
+        $this->vistoEn = new DateTimeImmutable();
+        $this->vistoPor = $por;
         return $this;
     }
 
@@ -148,9 +183,78 @@ class ComandoReproductor
     public function terminar(string $estado, string $resultado, string $nivel): static
     {
         $this->estado = $estado;
-        $this->resultado = mb_substr($resultado, 0, 300);
+        $this->resultado = $resultado;
         $this->nivelResultado = $nivel;
         return $this;
+    }
+
+    // ── Los problemas de antes y de después (criterio del 20/12/2026) ──────
+    // Un problema que ya estaba antes del reinicio no lo causó el reinicio (el
+    // TV sin HDMI-CEC, por ejemplo): no pone el resultado en ámbar. Se
+    // compara el texto sin espacios de más ni el punto final.
+
+    /** @return list<string> los que aparecieron después del reinicio */
+    public function problemasNuevos(): array
+    {
+        return $this->problemasDespues === null ? [] : self::restar($this->problemasDespues, $this->problemasAntes);
+    }
+
+    /** @return list<string> los que estaban antes y siguen */
+    public function problemasQueSiguen(): array
+    {
+        if ($this->problemasDespues === null) {
+            return [];
+        }
+        $antes = array_map([self::class, 'normalizar'], $this->problemasAntes);
+        return array_values(array_filter($this->problemasDespues, static fn(string $p) => in_array(self::normalizar($p), $antes, true)));
+    }
+
+    /** @return list<string> los que estaban antes y ya no */
+    public function problemasResueltos(): array
+    {
+        return $this->problemasDespues === null ? [] : self::restar($this->problemasAntes, $this->problemasDespues);
+    }
+
+    /**
+     * @param list<string> $de
+     * @param list<string> $menos
+     * @return list<string>
+     */
+    private static function restar(array $de, array $menos): array
+    {
+        $menos = array_map([self::class, 'normalizar'], $menos);
+        return array_values(array_filter($de, static fn(string $p) => !in_array(self::normalizar($p), $menos, true)));
+    }
+
+    private static function normalizar(string $p): string
+    {
+        return rtrim(trim(preg_replace('/\s+/u', ' ', $p) ?? $p), '.');
+    }
+
+    // ── El chip del listado ─────────────────────────────────────────────────
+
+    /** En curso, o terminado con un problema que nadie marcó como visto. */
+    public function chipVisible(): bool
+    {
+        return $this->enCurso() || $this->puedeMarcarVisto();
+    }
+
+    public function chipEtiqueta(): string
+    {
+        if ($this->enCurso()) {
+            return 'Reinicio en curso';
+        }
+        return match ($this->estado) {
+            self::SIN_RESPUESTA => $this->recibidoEn === null && $this->volvioEn === null ? 'Reinicio sin confirmar' : 'Reinicio: no volvió',
+            self::FALLO         => 'Reinicio: no se pudo',
+            default             => 'Reinicio con problemas',
+        };
+    }
+
+    /** is-curso mientras espera; si no, el color del resultado. */
+    public function chipClase(): string
+    {
+        return $this->enCurso() ? 'is-curso' : $this->claseChip();
     }
 
     /** Segundos desde que se pidió hasta que volvió, o null. */
@@ -177,7 +281,7 @@ class ComandoReproductor
             self::ENVIADO  => 'Esperando que la Pi confirme el pedido. Lo hace en segundos; si en un minuto no lo confirma, se avisa acá.',
             self::RECIBIDO => 'La Pi lo recibió y se está reiniciando. La pantalla queda en negro '
                 . ($this->esEquipo() ? 'alrededor de un minuto.' : 'unos 15 segundos.'),
-            self::VOLVIO   => 'Volvió' . ($tardo !== null ? ' en ' . ($tardo < 60 ? $tardo . ' s' : intdiv($tardo, 60) . ' min ' . ($tardo % 60) . ' s') : '')
+            self::VOLVIO   => 'Volvió' . ($tardo !== null ? ' en ' . self::segundos($tardo) : '')
                 . '. En un minuto se comparan los problemas de antes y de ahora.',
             default        => (string) $this->resultado,
         };
@@ -185,6 +289,18 @@ class ComandoReproductor
         return $this->esFallo() && $fallosSeguidos > 1
             ? $texto . ' Es el ' . $fallosSeguidos . '.º intento fallido seguido.'
             : $texto;
+    }
+
+    /** "12 s", "1 min 5 s": cuánto tardó en volver, para el modal. */
+    public function tardoTexto(): ?string
+    {
+        $tardo = $this->tardoSeg();
+        return $tardo === null ? null : self::segundos($tardo);
+    }
+
+    private static function segundos(int $s): string
+    {
+        return $s < 60 ? $s . ' s' : intdiv($s, 60) . ' min' . ($s % 60 ? ' ' . ($s % 60) . ' s' : '');
     }
 
     /**

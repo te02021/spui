@@ -21,41 +21,46 @@ class ComandoReproductorRepository extends ServiceEntityRepository
     /** El último pedido a este reproductor, de cualquier tipo y estado. */
     public function ultimo(Reproductor $reproductor): ?ComandoReproductor
     {
+        // Por id, con el mismo criterio que ultimosDe(): el modal tiene que
+        // mostrar el mismo pedido que el chip de la tarjeta.
         return $this->createQueryBuilder('c')
             ->where('c.reproductor = :r')
             ->setParameter('r', $reproductor)
-            ->orderBy('c.pedidoEn', 'DESC')
-            ->addOrderBy('c.id', 'DESC')
+            ->orderBy('c.id', 'DESC')
             ->setMaxResults(1)
             ->getQuery()
             ->getOneOrNullResult();
     }
 
     /**
-     * El último de cada reproductor pedido desde $desde, en una sola consulta
-     * (para las tarjetas del listado).
+     * El último pedido de cada reproductor, sin límite de tiempo, en una sola
+     * consulta (para el chip de las tarjetas del listado). Sin límite porque
+     * un resultado con problemas queda a la vista hasta que alguien toca
+     * "Entendido" (20/12/2026); los ids crecen con cada pedido, así que el
+     * mayor es el último.
      *
      * @param list<int> $ids
      * @return array<int, ComandoReproductor> por id de reproductor
      */
-    public function ultimosDesde(array $ids, DateTimeImmutable $desde): array
+    public function ultimosDe(array $ids): array
     {
         if ($ids === []) {
             return [];
         }
+        $ultimosIds = $this->createQueryBuilder('c2')
+            ->select('MAX(c2.id)')
+            ->where('IDENTITY(c2.reproductor) IN (:ids)')
+            ->groupBy('c2.reproductor')
+            ->getDQL();
         $comandos = $this->createQueryBuilder('c')
-            ->where('IDENTITY(c.reproductor) IN (:ids)')
-            ->andWhere('c.pedidoEn >= :desde')
+            ->where('c.id IN (' . $ultimosIds . ')')
             ->setParameter('ids', $ids)
-            ->setParameter('desde', $desde)
-            ->orderBy('c.pedidoEn', 'ASC')
-            ->addOrderBy('c.id', 'ASC')
             ->getQuery()
             ->getResult();
 
         $ultimos = [];
         foreach ($comandos as $c) {
-            $ultimos[(int) $c->getReproductor()->getId()] = $c;   // el más nuevo pisa
+            $ultimos[(int) $c->getReproductor()->getId()] = $c;
         }
         return $ultimos;
     }

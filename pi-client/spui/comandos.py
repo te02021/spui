@@ -20,12 +20,20 @@ Llega por MQTT en spui/comandos/reproductor/{id}:
 
 Si no se puede (le faltan las unidades de systemd), se avisa al CMS con un
 evento "fallo" y no se reinicia nada.
+
+Un pedido repetido se ignora (20/12/2026). MQTT con QoS 1 entrega "al menos
+una vez": el mismo comando_id puede llegar dos veces, y sin esto la Pi se
+reiniciaba otra vez. Se guarda el último atendido y cuándo; el mismo número
+dentro de los 10 minutos no se vuelve a hacer. No se compara "menor o igual":
+la Pi puede cambiar de servidor (la PC de desarrollo, la VM), y cada uno
+numera los pedidos por su cuenta.
 """
 
 import json
 import logging
 import os
 import subprocess
+import time
 from typing import Callable, Optional
 
 from spui import eventos
@@ -33,6 +41,8 @@ from spui import eventos
 logger = logging.getLogger(__name__)
 
 ARCHIVO_PENDIENTE = 'comando-pendiente.json'
+ARCHIVO_ULTIMO = 'ultimo-comando.json'
+REPETIDO_SEG = 600
 TIMBRE = 'reiniciar'
 UNIDAD_TIMBRE = 'spui-reiniciar.path'
 
@@ -55,7 +65,8 @@ def pedir_reinicio(payload: dict, *, dir_estado: str,
                    enviar_eventos: Callable[[], None],
                    salir_programa: Callable[[], None],
                    dir_run: Optional[str] = None,
-                   unidad_activa: Callable[[], bool] = _unidad_activa) -> Optional[str]:
+                   unidad_activa: Callable[[], bool] = _unidad_activa,
+                   reloj: Callable[[], float] = time.time) -> Optional[str]:
     """
     Atiende un pedido de reinicio. Devuelve qué se hizo ('programa', 'equipo',
     'fallo') o None si el pedido no se entiende (se ignora).
@@ -68,6 +79,11 @@ def pedir_reinicio(payload: dict, *, dir_estado: str,
     if tipo not in ('programa', 'equipo') or comando_id <= 0:
         logger.warning('Pedido de reinicio con formato inesperado: %s', payload)
         return None
+
+    if _repetido(dir_estado, comando_id, reloj()):
+        logger.warning('Pedido de reinicio repetido (comando %d): ya se atendió, no se vuelve a hacer.', comando_id)
+        return 'repetido'
+    _anotar_atendido(dir_estado, comando_id, reloj())
 
     que = 'el programa' if tipo == 'programa' else 'el equipo'
     datos = {'comando_id': comando_id, 'tipo': tipo}
@@ -121,6 +137,26 @@ def comando_pendiente(dir_estado: str) -> Optional[dict]:
     finally:
         _borrar_pendiente(dir_estado)
     return datos if isinstance(datos, dict) and datos.get('comando_id') else None
+
+
+def _repetido(dir_estado: str, comando_id: int, ahora: float) -> bool:
+    try:
+        with open(os.path.join(dir_estado, ARCHIVO_ULTIMO), encoding='utf-8') as f:
+            datos = json.load(f)
+        return (isinstance(datos, dict) and datos.get('comando_id') == comando_id
+                and 0 <= ahora - float(datos.get('atendido', 0)) < REPETIDO_SEG)
+    except (OSError, ValueError, TypeError):
+        return False
+
+
+def _anotar_atendido(dir_estado: str, comando_id: int, ahora: float) -> None:
+    # Si no se puede anotar, se atiende igual: un reinicio de más es mejor que
+    # uno que no se hace.
+    try:
+        with open(os.path.join(dir_estado, ARCHIVO_ULTIMO), 'w', encoding='utf-8') as f:
+            json.dump({'comando_id': comando_id, 'atendido': ahora}, f)
+    except OSError as exc:
+        logger.warning('No se pudo anotar el pedido de reinicio atendido: %s', exc)
 
 
 def _guardar_pendiente(dir_estado: str, comando_id: int, tipo: str) -> None:

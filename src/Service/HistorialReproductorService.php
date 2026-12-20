@@ -39,6 +39,9 @@ final class HistorialReproductorService
     /** Causas de un arranque (spui/eventos.py, causa_del_arranque()) que cuentan como inesperadas. */
     public const ARRANQUES_INESPERADOS = ['fallo', 'corte'];
 
+    /** Un mensaje de la Pi más largo que esto no es de SPUI: se descarta (no se recorta). */
+    private const MENSAJE_MAX = 2000;
+
     public function __construct(
         private readonly ManagerRegistry $doctrine,
         private readonly EventoReproductorRepository $repo,
@@ -84,6 +87,12 @@ final class HistorialReproductorService
             }
             $tipo = mb_substr(preg_replace('/[^a-z_]/', '', strtolower((string) ($e['tipo'] ?? ''))), 0, 20);
             $mensaje = trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string) ($e['mensaje'] ?? '')) ?? '');
+            // Tope de seguridad para lo que manda la Pi: sus mensajes son de
+            // unos cientos de caracteres; uno de más de 2000 no es de SPUI.
+            if (mb_strlen($mensaje) > self::MENSAJE_MAX) {
+                $descartados++;
+                continue;
+            }
             if ($tipo === '' || in_array($tipo, self::SOLO_CMS, true) || $mensaje === '') {
                 $descartados++;
                 continue;

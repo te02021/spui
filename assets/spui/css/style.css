@@ -3610,3 +3610,25 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
     100% { box-shadow: 0 0 0 .4rem rgba(51, 135, 239, 0); }
 }
 @media (prefers-reduced-motion: reduce) { .spui-reinicio-pasos li.is-actual::before { animation: none; } }
+
+/* ----- Chip del reinicio en la tarjeta (20/12/2026) -----
+   Reemplaza al aviso fijo: en curso (azul, con latido) o con un problema que
+   nadie marcó como visto (el color del resultado). Abre un modal, no un
+   desplegable: sin la flecha. Nunca recortado: si no entra, pasa de renglón. */
+.spui-chip-reinicio { white-space: normal; overflow: visible; text-align: left; }
+.spui-chip-reinicio::after { content: none; }
+.spui-chip-reinicio.is-curso { background: #eef4fd; border-color: #c9dcf6; color: #1f5fae; }
+.spui-chip-reinicio.is-curso:hover { background: #e2edfb; border-color: #9fbfea; }
+.spui-chip-reinicio.is-aviso { border-color: #f2dfb6; }
+.spui-chip-reinicio.is-grave { border-color: #ffd3da; }
+.spui-chip-reinicio.is-aviso:hover { background: #ffedc9; }
+.spui-chip-reinicio.is-grave:hover { background: #ffe3e8; }
+.spui-chip-reinicio .spui-etiqueta-latido { animation-name: spui-reinicio-latido; }
+
+/* El modal del reinicio: las listas de problemas, completas. */
+.spui-reinicio-lista { margin: 0; padding-left: 1.1rem; display: grid; gap: .35rem; font-size: .9rem; line-height: 1.4; overflow-wrap: anywhere; }
+.spui-reinicio-lista.is-aviso li::marker { color: #C77F0A; }
+.spui-reinicio-lista.is-ok li::marker { color: #4A9930; }
+.spui-reinicio-visto { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; margin-top: .9rem; }
+.spui-reinicio-visto .spui-ver-nota { margin: 0; flex: 1 1 16rem; }
+.spui-reinicio-visto .unraf-btn { margin-left: auto; }   /* a la derecha, como los botones de los demás modales, también al bajar de renglón */

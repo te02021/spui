@@ -145,16 +145,11 @@ class ReproductorCmsController extends AbstractController
             // Se resuelve una sola vez por request: consultarlo por fila
             // dispararía la cadena completa de relaciones por cada reproductor.
             'ids_offline'   => $this->alcance->idsOfflineDeUnaVez(),
-            // El último reinicio pedido de cada uno en las últimas 24 h, para su
-            // chip ("Reiniciando…", el resultado) y para trabar los botones.
-            'reinicios'     => $reinicios = $this->comandoRepo->ultimosDesde(
+            // El último reinicio pedido de cada uno, para su chip (en curso, o
+            // con un problema que nadie marcó como visto) y para trabar los botones.
+            // (Los intentos fallidos seguidos se cuentan en el modal, no acá.)
+            'reinicios'     => $this->comandoRepo->ultimosDe(
                 array_map(static fn(Reproductor $r) => (int) $r->getId(), $paginacion['items']),
-                new DateTimeImmutable('-24 hours'),
-            ),
-            // Si el último falló, cuántos seguidos: "2.º intento fallido seguido".
-            'fallos_seguidos' => array_map(
-                fn(ComandoReproductor $c) => $c->esFallo() ? $this->comandoRepo->fallosSeguidos($c->getReproductor()) : 0,
-                $reinicios,
             ),
         ]);
     }
@@ -799,6 +794,67 @@ class ReproductorCmsController extends AbstractController
         );
 
         return $this->respuestaAccion($request, $r['ok'], $r['mensaje'], $r['tipo']);
+    }
+
+    /**
+     * El modal del último reinicio pedido (20/12/2026): qué, cuándo, quién, los
+     * pasos y el resultado completo con los problemas nuevos, los que siguen y
+     * los que se resolvieron. Lo abre el chip de la tarjeta.
+     *
+     * Con ?parcial=1 devuelve sólo el contenido: conexion-vivo.js lo vuelve a
+     * pedir con cada aviso del Historial, así el modal avanza solo.
+     */
+    #[Route('/{id}/reinicio', name: 'spui_cms_reproductores_reinicio', methods: ['GET'], requirements: ['id' => '\d+'])]
+    public function reinicio(int $id, Request $request): Response
+    {
+        $reproductor = $this->repo->find($id);
+        if (!$reproductor) { throw $this->createNotFoundException(); }
+        if (!$request->isXmlHttpRequest()) {
+            return $this->redirectToRoute('spui_cms_reproductores_index');
+        }
+
+        $datos = [
+            'reproductor'     => $reproductor,
+            'reinicio'        => $this->comandoRepo->ultimo($reproductor),
+            'fallos_seguidos' => $this->comandoRepo->fallosSeguidos($reproductor),
+        ];
+        if ($request->query->getBoolean('parcial')) {
+            return $this->render('@SPUI/reproductores/_reinicio_detalle.html.twig', $datos);
+        }
+
+        return $this->json([
+            'title' => 'Reinicio de ' . $reproductor->getHostname(),
+            'html'  => $this->renderView('@SPUI/reproductores/_reinicio_modal.html.twig', $datos),
+        ]);
+    }
+
+    /**
+     * "Entendido" en un reinicio que terminó con un problema: desde ahí el
+     * chip deja de mostrarse en la tarjeta. Queda en el Historial quién lo vio.
+     */
+    #[Route('/{id}/reinicio/{comando}/visto', name: 'spui_cms_reproductores_reinicio_visto', methods: ['POST'], requirements: ['id' => '\d+', 'comando' => '\d+'])]
+    public function reinicioVisto(int $id, int $comando, Request $request): Response
+    {
+        $reproductor = $this->repo->find($id);
+        $c = $this->comandoRepo->find($comando);
+        if (!$reproductor || !$c || $c->getReproductor()->getId() !== $reproductor->getId()) {
+            throw $this->createNotFoundException();
+        }
+        if ($r = $this->denegarSiCsrfInvalido($request)) { return $r; }
+
+        if ($c->puedeMarcarVisto()) {
+            $quien = $this->getUser()?->getUserIdentifier();
+            $c->marcarVisto($quien);
+            $this->historial->registrar($reproductor, 'comando', 'info',
+                'Se marcó como visto el resultado del reinicio ' . ($c->esEquipo() ? 'del equipo' : 'del programa')
+                . ' pedido el ' . $c->getPedidoEn()->format('d/m') . ' a las ' . $c->getPedidoEn()->format('H:i')
+                . ($quien ? ' (' . $quien . ').' : '.'),
+                ['comando_id' => $c->getId(), 'estado' => 'visto']);
+            $this->doctrine->getManager('SPUI')->flush();
+            $this->historial->avisar([(int) $reproductor->getId()]);
+        }
+
+        return $this->respuestaAccion($request, true, '');
     }
 
     /** Un sync manual, como mucho cada 30 s: deja lugar en el límite de 4 por minuto para el periódico y los avisos. */
