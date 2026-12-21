@@ -531,6 +531,8 @@ Las planillas completas de cada corrida se agregan debajo, con la fecha. La más
 
 **Observación.** Después de cada reinicio, la Pi vuelve a anotar como «Problema nuevo» los problemas permanentes de la pantalla (CEC y DDC/CI), porque se olvida de lo que ya había informado: 2 eventos por reinicio en el Historial.
 
+**Corregido en `6e42c5e` y repetido §6.4.4 (12:58).** Pedido a las 12:58:44 y «recibido» en el mismo segundo. «No volvió» a las 13:04:17. Arrancó a las 13:04:26 y el resultado salió a las 13:05:32, 66 s después: «volvió en 5 min 42 s, sin problemas nuevos. Siguen 2 que ya estaban antes del pedido», con la misma duración en el modal y en el Historial. Después del reinicio no se anotó ningún «Problema nuevo»: los dos quedaron guardados en `diagnostico-informado.json`. ✅
+
 ### 20/12/2026 — Etapas 0 a 2 (Historial, reinicio remoto y vencidos) en la Pi, con la VM de ensayo
 
 **Condiciones.**
