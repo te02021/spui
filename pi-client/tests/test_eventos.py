@@ -295,14 +295,82 @@ class HeartbeatEventosTest(ConDirectorio):
         problemas = [['No se pudo sincronizar con el CMS (timeout 1). Se usa el caché.'],
                      ['No se pudo sincronizar con el CMS (timeout 2). Se usa el caché.'],
                      []]
-        hb = HeartbeatSender(ClienteFalso(), recolectar_diagnostico=lambda: problemas.pop(0))
+        reloj = [0.0]
+        hb = HeartbeatSender(ClienteFalso(), recolectar_diagnostico=lambda: problemas.pop(0), monotonic=lambda: reloj[0])
         with Anotador() as a:
             hb._enviar()
             hb._enviar()
+            reloj[0] = 200.0   # pasado el margen del arranque
             hb._enviar()
         self.assertEqual([x[1] for x in a.anotados], ['atencion', 'info'])
         self.assertTrue(a.mensajes[0].startswith('Problema nuevo: No se pudo sincronizar'))
         self.assertTrue(a.mensajes[1].startswith('Se resolvió: No se pudo sincronizar'))
+
+    # ── Lo ya informado sobrevive a un reinicio (21/12/2026) ──────────────
+
+    CEC = 'Horario energético: la pantalla no responde a HDMI-CEC.'
+    DDC = 'Brillo: la pantalla no responde a DDC/CI.'
+
+    def _hb(self, archivo, diagnosticos, reloj):
+        return HeartbeatSender(ClienteFalso(), recolectar_diagnostico=lambda: diagnosticos.pop(0),
+                               archivo_diagnostico=archivo, monotonic=lambda: reloj[0])
+
+    def test_despues_de_reiniciar_no_vuelve_a_anotar_lo_mismo(self):
+        archivo = os.path.join(tempfile.mkdtemp(), 'diagnostico-informado.json')
+        reloj = [0.0]
+        with Anotador() as a:
+            self._hb(archivo, [[self.CEC, self.DDC]], reloj)._enviar()
+            # Reinicio: otro proceso, el mismo archivo. Primero sin detectar
+            # nada todavía (dentro del margen) y después lo de siempre.
+            hb = self._hb(archivo, [[], [self.CEC, self.DDC]], reloj)
+            hb._enviar()
+            reloj[0] = 66.0
+            hb._enviar()
+        self.assertEqual(a.mensajes, ['Problema nuevo: ' + self.CEC, 'Problema nuevo: ' + self.DDC])
+
+    def test_lo_resuelto_durante_el_reinicio_se_anota_pasado_el_margen(self):
+        archivo = os.path.join(tempfile.mkdtemp(), 'diagnostico-informado.json')
+        reloj = [0.0]
+        with Anotador() as a:
+            self._hb(archivo, [[self.CEC, self.DDC]], reloj)._enviar()
+            hb = self._hb(archivo, [[self.CEC], [self.CEC]], reloj)
+            hb._enviar()
+            self.assertEqual(len(a.mensajes), 2)   # todavía en el margen: nada resuelto
+            reloj[0] = 181.0
+            hb._enviar()
+        self.assertEqual(a.mensajes[-1], 'Se resolvió: ' + self.DDC)
+        # Y queda guardado: un reinicio más no lo vuelve a anotar.
+        with Anotador() as b:
+            self._hb(archivo, [[self.CEC]], [500.0])._enviar()
+        self.assertEqual(b.mensajes, [])
+
+    def test_un_problema_nuevo_se_anota_aunque_este_en_el_margen(self):
+        archivo = os.path.join(tempfile.mkdtemp(), 'diagnostico-informado.json')
+        with Anotador() as a:
+            self._hb(archivo, [[self.CEC]], [0.0])._enviar()
+            self._hb(archivo, [[self.CEC, self.DDC]], [5.0])._enviar()
+        self.assertEqual(a.mensajes[-1], 'Problema nuevo: ' + self.DDC)
+
+    def test_sin_cambios_no_escribe_el_archivo(self):
+        archivo = os.path.join(tempfile.mkdtemp(), 'diagnostico-informado.json')
+        reloj = [0.0]
+        hb = self._hb(archivo, [[self.CEC], [self.CEC], [self.CEC]], reloj)
+        with Anotador():
+            hb._enviar()
+            antes = os.stat(archivo).st_mtime_ns
+            os.utime(archivo, ns=(10**9, 10**9))
+            hb._enviar()
+            hb._enviar()
+        self.assertEqual(os.stat(archivo).st_mtime_ns, 10**9)
+        self.assertNotEqual(antes, 10**9)
+
+    def test_un_archivo_roto_empieza_de_cero(self):
+        archivo = os.path.join(tempfile.mkdtemp(), 'diagnostico-informado.json')
+        with open(archivo, 'w', encoding='utf-8') as f:
+            f.write('{roto')
+        with Anotador() as a:
+            self._hb(archivo, [[self.CEC]], [0.0])._enviar()
+        self.assertEqual(a.mensajes, ['Problema nuevo: ' + self.CEC])
 
     def test_una_tarea_que_falla_no_frena_el_heartbeat(self):
         cliente = ClienteFalso()

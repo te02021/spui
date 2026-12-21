@@ -155,7 +155,10 @@ final class ReinicioRemotoService
                 $cambio = true;
             } elseif ($e->getTipo() === 'comando' && $estado === ComandoReproductor::RECIBIDO
                 && $comando->getEstado() === ComandoReproductor::ENVIADO) {
-                $comando->setEstado(ComandoReproductor::RECIBIDO)->setRecibidoEn($e->getOcurridoEn());
+                // La hora es la de la Pi: si su reloj va un poco atrás, el
+                // «recibido» quedaba antes del pedido (21/12/2026, 1 s).
+                $recibido = $e->getOcurridoEn() < $comando->getPedidoEn() ? $comando->getPedidoEn() : $e->getOcurridoEn();
+                $comando->setEstado(ComandoReproductor::RECIBIDO)->setRecibidoEn($recibido);
                 $cambio = true;
             } elseif ($e->getTipo() === 'comando' && $estado === ComandoReproductor::FALLO) {
                 // El motivo lo manda la Pi aparte (desde diciembre 2026); si no, el texto entero.
@@ -202,7 +205,17 @@ final class ReinicioRemotoService
             $this->repo->pedidosAntesDe([ComandoReproductor::ENVIADO], new DateTimeImmutable(sprintf('-%d seconds', self::CONFIRMAR_SEG))),
             $this->repo->pedidosAntesDe([ComandoReproductor::RECIBIDO, ComandoReproductor::VOLVIO], new DateTimeImmutable(sprintf('-%d seconds', self::SIN_RESPUESTA_SEG))),
         );
+        $cerrados = [];
         foreach ($vencidos as $comando) {
+            // Uno que acaba de volver (un pedido viejo que se confirmó tarde)
+            // espera su minuto como cualquier otro: al arrancar, la Pi todavía
+            // no detectó la pantalla y se compararía con un diagnóstico vacío
+            // (21/12/2026). Lo cierra el heartbeat o la próxima vuelta.
+            if ($comando->getEstado() === ComandoReproductor::VOLVIO
+                && time() - $comando->getVolvioEn()->getTimestamp() < self::COMPARAR_TRAS_SEG) {
+                continue;
+            }
+            $cerrados[] = $comando;
             match ($comando->getEstado()) {
                 // Volvió pero no mandó otro heartbeat: se compara con lo último que se sabe.
                 ComandoReproductor::VOLVIO => $this->evaluar($comando, $comando->getReproductor()->getDiagnostico()),
@@ -210,11 +223,11 @@ final class ReinicioRemotoService
                 default => $this->cerrar($comando, ComandoReproductor::SIN_RESPUESTA, 'No volvió en 5 minutos.', 'urgente'),
             };
         }
-        if ($vencidos !== []) {
+        if ($cerrados !== []) {
             $this->doctrine->getManager('SPUI')->flush();
-            $this->historial->avisar(array_map(fn(ComandoReproductor $c) => (int) $c->getReproductor()->getId(), $vencidos));
+            $this->historial->avisar(array_map(fn(ComandoReproductor $c) => (int) $c->getReproductor()->getId(), $cerrados));
         }
-        return count($vencidos);
+        return count($cerrados);
     }
 
     private function noConfirmo(ComandoReproductor $comando): void
@@ -237,7 +250,8 @@ final class ReinicioRemotoService
      */
     private function evaluar(ComandoReproductor $comando, array $despues): void
     {
-        $tardo = HistorialReproductorService::duracion((int) $comando->tardoSeg());
+        // El mismo formato que el modal («5 min 26 s»), no el redondeado del Historial.
+        $tardo = $comando->tardoTexto() ?? '0 s';
         $comando->setProblemasDespues($despues);
         $nuevos = $comando->problemasNuevos();
         $siguen = count($comando->problemasQueSiguen());

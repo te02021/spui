@@ -298,8 +298,13 @@ class ComandoReproductor
         return $tardo === null ? null : self::segundos($tardo);
     }
 
+    /** "12 s", "5 min 26 s", "2 h 5 min": el mismo texto en el modal, el aviso y el Historial. */
     private static function segundos(int $s): string
     {
+        if ($s >= 3600) {
+            $m = intdiv($s % 3600, 60);
+            return intdiv($s, 3600) . ' h' . ($m ? ' ' . $m . ' min' : '');
+        }
         return $s < 60 ? $s . ' s' : intdiv($s, 60) . ' min' . ($s % 60 ? ' ' . ($s % 60) . ' s' : '');
     }
 

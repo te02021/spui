@@ -18,9 +18,12 @@ Si el heartbeat falla (red caída), lo registra como warning y sigue
 intentando en el siguiente ciclo — no interrumpe el player.
 """
 
+import json
 import logging
+import os
 import re
 import threading
+import time
 from typing import Callable, Optional
 
 from spui import eventos as _eventos
@@ -30,6 +33,13 @@ logger = logging.getLogger(__name__)
 # Lotes por vuelta: con el límite del CMS (6 envíos por minuto) alcanza para
 # vaciar 600 eventos por minuto después de un corte largo.
 _LOTES_POR_VUELTA = 3
+
+# Después de arrancar, el diagnóstico tarda en estar completo (el horario
+# energético llega con el primer sync y la pantalla se detecta al rato: el
+# 21/12/2026 los problemas aparecieron 66 s después de arrancar). Mientras
+# tanto no se anota nada como resuelto: un problema que no aparece todavía no
+# se resolvió, sólo no se detectó.
+GRACIA_AL_ARRANCAR_SEG = 180
 
 
 def _clave_problema(texto: str) -> str:
@@ -49,6 +59,8 @@ class HeartbeatSender(threading.Thread):
         recolectar_diagnostico: Optional[Callable[[], list[str]]] = None,
         registro_eventos=None,
         tareas: Optional[list[Callable[[], None]]] = None,
+        archivo_diagnostico: Optional[str] = None,
+        monotonic: Callable[[], float] = time.monotonic,
     ):
         super().__init__(daemon=True, name='heartbeat')
         self._client = sync_client
@@ -61,7 +73,14 @@ class HeartbeatSender(threading.Thread):
         # y lo que se revisa en cada vuelta para anotar cambios (la red).
         self._registro = registro_eventos
         self._tareas = tareas or []
-        self._problemas_previos: dict[str, str] = {}
+        # Lo que ya se informó al Historial, guardado para el próximo arranque
+        # (21/12/2026): sin esto, después de cada reinicio la Pi volvía a
+        # anotar como "Problema nuevo" lo que la pantalla no permite desde
+        # siempre (CEC, DDC/CI), dos eventos de más por reinicio.
+        self._archivo = archivo_diagnostico
+        self._mono = monotonic
+        self._inicio = monotonic()
+        self._problemas_previos: dict[str, str] = self._leer_informados()
 
     def run(self) -> None:
         logger.info('Heartbeat iniciado (cada %ds)', self._interval)
@@ -111,13 +130,48 @@ class HeartbeatSender(threading.Thread):
 
     def _anotar_cambios_de_diagnostico(self, diagnostico: list[str]) -> None:
         actuales = {_clave_problema(p): p for p in diagnostico}
+        previos = self._problemas_previos
+        cambio = False
         for clave, texto in actuales.items():
-            if clave not in self._problemas_previos:
+            if clave not in previos:
                 _eventos.registrar('diagnostico', 'atencion', 'Problema nuevo: ' + texto)
-        for clave, texto in self._problemas_previos.items():
-            if clave not in actuales:
-                _eventos.registrar('diagnostico', 'info', 'Se resolvió: ' + texto)
-        self._problemas_previos = actuales
+                cambio = True
+            elif previos[clave] != texto:
+                cambio = True   # el mismo problema con otro detalle: no es nuevo
+            previos[clave] = texto
+        en_gracia = self._mono() - self._inicio < GRACIA_AL_ARRANCAR_SEG
+        for clave in list(previos):
+            if clave in actuales or en_gracia:
+                continue
+            _eventos.registrar('diagnostico', 'info', 'Se resolvió: ' + previos.pop(clave))
+            cambio = True
+        if cambio:
+            self._guardar_informados()
+
+    def _leer_informados(self) -> dict[str, str]:
+        if not self._archivo:
+            return {}
+        try:
+            with open(self._archivo, encoding='utf-8') as f:
+                datos = json.load(f)
+        except (OSError, ValueError):
+            return {}   # no hay (la primera vez) o quedó roto: se empieza de cero
+        if not isinstance(datos, dict):
+            return {}
+        return {str(k): str(v) for k, v in datos.items()}
+
+    def _guardar_informados(self) -> None:
+        # Sólo cuando cambia (la tarjeta SD no tiene por qué recibir una
+        # escritura por minuto) y entero o nada: se escribe aparte y se reemplaza.
+        if not self._archivo:
+            return
+        try:
+            nuevo = self._archivo + '.nuevo'
+            with open(nuevo, 'w', encoding='utf-8') as f:
+                json.dump(self._problemas_previos, f, ensure_ascii=False)
+            os.replace(nuevo, self._archivo)
+        except OSError as exc:
+            logger.warning('No se pudo guardar el diagnóstico informado: %s', exc)
 
     def enviar_eventos_ahora(self) -> None:
         """Manda los pendientes sin esperar la vuelta (el aviso de un reinicio pedido)."""

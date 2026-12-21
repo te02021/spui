@@ -250,6 +250,8 @@ def main() -> None:
         # Manda el Historial antes de cada heartbeat y revisa la red.
         registro_eventos=registro_eventos,
         tareas=[VigiaRed().revisar],
+        # Lo ya informado sobrevive a un reinicio: no se vuelve a anotar como nuevo.
+        archivo_diagnostico=os.path.join(config.CACHE_DIR, 'diagnostico-informado.json'),
     )
     heartbeat.start()
 
