@@ -514,6 +514,23 @@ Análisis de las corridas en la VM, con la comparación con desarrollo: `pruebas
 
 Las planillas completas de cada corrida se agregan debajo, con la fecha. La más reciente va primero.
 
+### 21/12/2026 — Reinicio remoto con chip y modal (`c62271e`), a distancia
+
+**Condiciones.**
+- La VM de ensayo y la Pi del banco tenían `c62271e` (VM: `merge --ff-only` y la migración `Version20261220161231`; Pi: `deploy.ps1`).
+- Mateo probó desde el trabajo, con la Pi en su casa: todo por Tailscale, sin ver el TV.
+- Se siguió §6.4. El TV no responde a CEC ni a DDC/CI: dos problemas que ya estaban antes de cada pedido.
+
+| Caso | Resultado |
+|---|---|
+| §6.4.1 Programa (12:07) | ✅ Recibido a las 12:07:02, arrancó a las 12:07:18. El modal avanzó solo. Verde, «sin problemas nuevos. Siguen 2 que ya estaban…», y el chip desapareció. Ningún «repetido» en el journal |
+| §6.4.2 Equipo (12:10) | ✅ `spui-reiniciar.service` a las 12:10:04. `spui` no puede usar `sudo`. Volvió solo |
+| §6.4.3 Sin confirmar (12:13, repetido a las 12:16 y a las 12:19) | ✅ Rojo con el texto nuevo, sin referencias a la documentación. Con `restaurar`, «confirmó tarde» y verde. **Entendido** a las 12:15:12 sobre el rojo: se anotó en el Historial, y al reabrirse el reinicio el chip volvió |
+| §6.4.4 No vuelve (12:24) | ✅ «No volvió en 5 minutos» a las 12:29:52; tras el `start`, «confirmó tarde» a las 12:30:20. ⚠️ El resultado salió a las 12:30:52, **38 s después de volver**: el mantenimiento evalúa un pedido de más de 5 minutos en cuanto vuelve, sin esperar el minuto, y comparó con un diagnóstico todavía vacío (los dos problemas llegaron a las 12:31:20). Dio bien de casualidad |
+| §6.4.5 Historial | ✅ Todo completo, sin «…». ⚠️ El resultado dice «volvió en 5 min» y el modal «en 5 min 26 s». ⚠️ «La Pi lo recibió 12:24:47» figura antes de «Pedido 12:24:48»: el segundo de diferencia entre el reloj de la Pi y el de la VM |
+
+**Observación.** Después de cada reinicio, la Pi vuelve a anotar como «Problema nuevo» los problemas permanentes de la pantalla (CEC y DDC/CI), porque se olvida de lo que ya había informado: 2 eventos por reinicio en el Historial.
+
 ### 20/12/2026 — Etapas 0 a 2 (Historial, reinicio remoto y vencidos) en la Pi, con la VM de ensayo
 
 **Condiciones.**
