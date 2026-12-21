@@ -346,28 +346,47 @@ class VigiaServidor:
     de poder (y si muestra lo guardado o la pantalla de espera) y cuándo volvió,
     con cuánto duró el corte. Un 429 (límite de pedidos) no cuenta: el servidor
     está, sólo pidió esperar.
+
+    Lo avisan dos hilos (21/12/2026): el ciclo de sync y el heartbeat. Antes
+    sólo el sync, que corre cada 5 minutos: el corte se anotaba recién en el
+    próximo sync y su duración salía más corta que la real (el 20/12, «1 min»
+    para un corte de unos 3). El heartbeat, cada minuto, lo nota antes.
+    Un heartbeat que vuelve a andar sólo cierra un corte que vio un heartbeat:
+    si el sync falla y el heartbeat no (el servidor a medias), no se anota
+    "dejó" y "volvió" en cada vuelta. Un sync que anda cierra cualquiera.
     """
 
     def __init__(self, monotonic: Callable[[], float] = time.monotonic):
         self._mono = monotonic
         self._ok: Optional[bool] = None
         self._caido_desde = 0.0
+        self._origen = 'sync'
+        self._lock = threading.Lock()
 
-    def ok(self) -> None:
-        if self._ok is False:
-            sin = self._mono() - self._caido_desde
-            registrar('servidor', 'info',
-                      f'Volvió a sincronizar con el servidor, después de {duracion(sin)}.',
-                      {'sin_sync_seg': int(sin)})
-        self._ok = True
+    def ok(self, origen: str = 'sync') -> None:
+        with self._lock:
+            if self._ok is False:
+                if origen == 'heartbeat' and self._origen != 'heartbeat':
+                    return
+                sin = self._mono() - self._caido_desde
+                registrar('servidor', 'info',
+                          f'Volvió a sincronizar con el servidor, después de {duracion(sin)}.',
+                          {'sin_sync_seg': int(sin)})
+            self._ok = True
 
-    def falla(self, motivo: str, hay_cache: bool) -> None:
-        if self._ok is False:
-            return
-        que = ('muestra lo que tenía guardado' if hay_cache
-               else 'no tiene nada guardado: muestra la pantalla de espera')
-        cuando = 'Arrancó sin poder sincronizar' if self._ok is None else 'Dejó de sincronizar'
-        registrar('servidor', 'atencion', f'{cuando} con el servidor ({motivo}): {que}.',
-                  {'motivo': motivo, 'usa_cache': hay_cache})
-        self._ok = False
-        self._caido_desde = self._mono()
+    def falla(self, motivo: str, hay_cache: bool, origen: str = 'sync') -> None:
+        with self._lock:
+            if self._ok is False:
+                # Si el sync confirma un corte que vio el heartbeat, pasa a ser
+                # del sync: sólo un sync que anda lo cierra.
+                if origen == 'sync':
+                    self._origen = 'sync'
+                return
+            que = ('muestra lo que tenía guardado' if hay_cache
+                   else 'no tiene nada guardado: muestra la pantalla de espera')
+            cuando = 'Arrancó sin poder sincronizar' if self._ok is None else 'Dejó de sincronizar'
+            registrar('servidor', 'atencion', f'{cuando} con el servidor ({motivo}): {que}.',
+                      {'motivo': motivo, 'usa_cache': hay_cache})
+            self._ok = False
+            self._caido_desde = self._mono()
+            self._origen = origen

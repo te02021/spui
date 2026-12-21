@@ -252,6 +252,10 @@ def main() -> None:
         tareas=[VigiaRed().revisar],
         # Lo ya informado sobrevive a un reinicio: no se vuelve a anotar como nuevo.
         archivo_diagnostico=os.path.join(config.CACHE_DIR, 'diagnostico-informado.json'),
+        # Un heartbeat que falla anota el corte en el Historial en el momento,
+        # sin esperar al próximo sync (21/12/2026).
+        servidor=servidor,
+        hay_cache=lambda: cache.obtener_sync() is not None,
     )
     heartbeat.start()
 

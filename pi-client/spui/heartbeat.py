@@ -61,6 +61,8 @@ class HeartbeatSender(threading.Thread):
         tareas: Optional[list[Callable[[], None]]] = None,
         archivo_diagnostico: Optional[str] = None,
         monotonic: Callable[[], float] = time.monotonic,
+        servidor=None,
+        hay_cache: Optional[Callable[[], bool]] = None,
     ):
         super().__init__(daemon=True, name='heartbeat')
         self._client = sync_client
@@ -81,6 +83,10 @@ class HeartbeatSender(threading.Thread):
         self._mono = monotonic
         self._inicio = monotonic()
         self._problemas_previos: dict[str, str] = self._leer_informados()
+        # El vigía del servidor (eventos.VigiaServidor): un heartbeat que falla
+        # anota el corte en el momento, sin esperar al próximo sync.
+        self._servidor = servidor
+        self._hay_cache = hay_cache or (lambda: True)
 
     def run(self) -> None:
         logger.info('Heartbeat iniciado (cada %ds)', self._interval)
@@ -124,9 +130,24 @@ class HeartbeatSender(threading.Thread):
                 except Exception:
                     logger.exception('No se pudieron mandar los eventos del historial — quedan para la próxima vuelta.')
 
-            self._client.heartbeat(diagnostico)
+            llego = self._client.heartbeat(diagnostico)
+            self._avisar_servidor(llego)
         except Exception:
             logger.exception('Heartbeat falló de forma inesperada — se reintenta en el próximo ciclo.')
+
+    def _avisar_servidor(self, llego: bool) -> None:
+        if self._servidor is None:
+            return
+        if llego:
+            self._servidor.ok(origen='heartbeat')
+            return
+        motivo = getattr(self._client, 'motivo_fallo', None)
+        if motivo and motivo != '429':
+            try:
+                hay = self._hay_cache()
+            except Exception:
+                hay = True
+            self._servidor.falla(motivo, hay_cache=hay, origen='heartbeat')
 
     def _anotar_cambios_de_diagnostico(self, diagnostico: list[str]) -> None:
         actuales = {_clave_problema(p): p for p in diagnostico}

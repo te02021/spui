@@ -148,7 +148,7 @@ En el listado, la columna **Última actividad** muestra el último heartbeat y e
 - **Abajo, la línea de tiempo**, agrupada por día y con lo más nuevo arriba. Cada evento dice la hora, qué pasó, de qué tipo es y quién lo anotó: **la Pi** (arrancó, perdió la red o volvió, dejó de sincronizar con el servidor o volvió, encendió o apagó la pantalla, detectó la pantalla, descartó un archivo dañado, se cerró mostrando un contenido, pasó los 80 °C, recibió una alerta y cuánto tardó, apareció o se resolvió un problema) o **el CMS** (se conectó, se desconectó, se regeneró la clave). Lo que requiere atención tiene una franja ámbar.
 - **Hora con ≈:** la Pi lo anotó antes de poder confirmar su reloj (por ejemplo, arrancó sin red y se reinició antes de recuperarla). Es aproximada.
 - **Filtros:** **Período** (últimas 24 h, 7 días —el de entrada—, 30 días o todo), **Tipo** y **Nivel**, y un buscador en el texto. Cada opción dice cuántos eventos hay.
-- **Exportar CSV:** baja lo que se está viendo, con los mismos filtros, para abrir en Excel.
+- **Exportar CSV:** baja lo que se está viendo, con los mismos filtros, para abrir en Excel. Columnas: **Fecha**, **Hora** (con «≈» delante cuando es aproximada, como en la página), **Tipo**, **Nivel**, **Qué pasó** y **Lo anotó** (el CMS o el reproductor).
 - **Lo que pasa sin red llega después:** la Pi lo guarda (hasta 5000 eventos) y lo manda cuando vuelve, con la hora en que pasó. Por eso, después de un corte, aparecen de golpe varios eventos con horas anteriores.
 - **Se actualiza sola,** sin recargar, cuando llegan eventos nuevos o el equipo se conecta o se desconecta.
 - **Se guardan 90 días** (`SPUI_HISTORIAL_DIAS`); después se borran solos.

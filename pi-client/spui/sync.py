@@ -135,7 +135,12 @@ class SyncClient:
 
         Se envía siempre la clave, incluso con la lista vacía: así el servidor
         sabe que el problema anterior se resolvió y limpia el aviso.
+
+        Si falla, deja en `motivo_fallo` por qué, para el Historial (21/12/2026):
+        'sin red' (no hay conexión), 'el servidor no respondió' (tiempo agotado
+        o un error del servidor) o '429' (el límite de pedidos: no es un corte).
         """
+        self.motivo_fallo = None
         try:
             inicio = time.monotonic()
             resp = self._session.post(
@@ -151,7 +156,10 @@ class SyncClient:
             return True
         except Exception as exc:
             logger.warning('Heartbeat falló: %s', exc)
+            self.motivo_fallo = _motivo_de(exc)
             return False
+
+    motivo_fallo: str | None = None
 
     def enviar_eventos(self, eventos: list[dict]) -> list[str] | None:
         """
@@ -411,3 +419,13 @@ class SyncClient:
             for chunk in iter(lambda: fh.read(8192), b''):
                 sha.update(chunk)
         return sha.hexdigest() == expected
+
+
+def _motivo_de(exc: Exception) -> str:
+    """Por qué falló un pedido al CMS, en las palabras del Historial (VigiaServidor)."""
+    respuesta = getattr(exc, 'response', None)
+    if respuesta is not None and getattr(respuesta, 'status_code', None) == 429:
+        return '429'
+    if isinstance(exc, requests.exceptions.ConnectionError) and not isinstance(exc, requests.exceptions.ConnectTimeout):
+        return 'sin red'
+    return 'el servidor no respondió'

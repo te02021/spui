@@ -210,6 +210,42 @@ class VigiaServidorTest(unittest.TestCase):
         self.assertEqual(a.mensajes, ['Arrancó sin poder sincronizar con el servidor (el servidor no respondió): '
                                       'no tiene nada guardado: muestra la pantalla de espera.'])
 
+    # ── Avisado también por el heartbeat (21/12/2026) ─────────────────────
+
+    def test_el_heartbeat_anota_el_corte_y_su_vuelta(self):
+        mono = Mono(0.0)
+        v = VigiaServidor(monotonic=mono)
+        with Anotador() as a:
+            v.ok()                                                  # arrancó bien
+            mono.t = 60.0
+            v.falla('el servidor no respondió', hay_cache=True, origen='heartbeat')
+            mono.t = 240.0
+            v.ok(origen='heartbeat')
+        self.assertEqual(a.mensajes, ['Dejó de sincronizar con el servidor (el servidor no respondió): muestra lo que tenía guardado.',
+                                      'Volvió a sincronizar con el servidor, después de 3 min.'])
+
+    def test_con_el_sync_fallando_el_heartbeat_no_hace_ir_y_volver(self):
+        # El servidor a medias: el sync falla y el heartbeat anda.
+        v = VigiaServidor(monotonic=Mono(0.0))
+        with Anotador() as a:
+            v.ok()
+            v.falla('el servidor no respondió', hay_cache=True)     # el sync
+            v.ok(origen='heartbeat')
+            v.ok(origen='heartbeat')
+        self.assertEqual(len(a.mensajes), 1)                        # sólo «dejó»
+        with Anotador() as a:
+            v.ok()                                                  # un sync que anda lo cierra
+        self.assertEqual(len(a.mensajes), 1)
+
+    def test_un_corte_del_heartbeat_que_confirma_el_sync_lo_cierra_el_sync(self):
+        v = VigiaServidor(monotonic=Mono(0.0))
+        with Anotador() as a:
+            v.ok()
+            v.falla('sin red', hay_cache=True, origen='heartbeat')
+            v.falla('sin red', hay_cache=True)                      # el sync también falla
+            v.ok(origen='heartbeat')                                # no alcanza
+        self.assertEqual(len(a.mensajes), 1)
+
 
 class RedTest(unittest.TestCase):
     def test_lee_wifi_con_dos_puntos_en_el_nombre(self):
@@ -371,6 +407,32 @@ class HeartbeatEventosTest(ConDirectorio):
         with Anotador() as a:
             self._hb(archivo, [[self.CEC]], [0.0])._enviar()
         self.assertEqual(a.mensajes, ['Problema nuevo: ' + self.CEC])
+
+    def test_un_heartbeat_que_falla_avisa_al_vigia_y_uno_que_anda_tambien(self):
+        class Cliente(ClienteFalso):
+            def __init__(self, respuestas):
+                super().__init__()
+                self.respuestas = respuestas
+
+            def heartbeat(self, diagnostico):
+                llego, self.motivo_fallo = self.respuestas.pop(0)
+                return llego
+
+        class Vigia:
+            def __init__(self):
+                self.llamadas = []
+
+            def ok(self, origen='sync'):
+                self.llamadas.append(('ok', origen))
+
+            def falla(self, motivo, hay_cache, origen='sync'):
+                self.llamadas.append(('falla', motivo, hay_cache, origen))
+
+        vigia = Vigia()
+        hb = HeartbeatSender(Cliente([(False, 'sin red'), (False, '429'), (True, None)]),
+                             servidor=vigia, hay_cache=lambda: False)
+        hb._enviar(); hb._enviar(); hb._enviar()
+        self.assertEqual(vigia.llamadas, [('falla', 'sin red', False, 'heartbeat'), ('ok', 'heartbeat')])
 
     def test_una_tarea_que_falla_no_frena_el_heartbeat(self):
         cliente = ClienteFalso()

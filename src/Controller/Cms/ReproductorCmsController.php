@@ -490,21 +490,24 @@ class ReproductorCmsController extends AbstractController
         /** @var list<EventoReproductor> $eventos */
         $eventos = $consulta($filtro['periodo'], $filtro['tipo'], $filtro['nivel'])->setMaxResults(20000)->getQuery()->getResult();
 
+        // Fecha y hora en columnas separadas, y la hora aproximada con «≈»
+        // como en el Historial (20/12/2026: una columna «Hora» que decía
+        // «Exacta» o «Aproximada» confundía).
         $columnas = [
-            ['titulo' => 'Fecha y hora', 'tipo' => 'texto'],
-            ['titulo' => 'Tipo',         'tipo' => 'texto'],
-            ['titulo' => 'Nivel',        'tipo' => 'texto'],
-            ['titulo' => 'Qué pasó',     'tipo' => 'texto'],
-            ['titulo' => 'Lo anotó',     'tipo' => 'texto'],
-            ['titulo' => 'Hora',         'tipo' => 'texto'],
+            ['titulo' => 'Fecha',    'tipo' => 'texto'],
+            ['titulo' => 'Hora',     'tipo' => 'texto'],
+            ['titulo' => 'Tipo',     'tipo' => 'texto'],
+            ['titulo' => 'Nivel',    'tipo' => 'texto'],
+            ['titulo' => 'Qué pasó', 'tipo' => 'texto'],
+            ['titulo' => 'Lo anotó', 'tipo' => 'texto'],
         ];
         $filas = array_map(static fn(EventoReproductor $e) => [
-            $e->getOcurridoEn()->format('d/m/Y H:i:s'),
+            $e->getOcurridoEn()->format('d/m/Y'),
+            ($e->isHoraAproximada() ? '≈ ' : '') . $e->getOcurridoEn()->format('H:i:s'),
             $e->etiquetaTipo(),
             $e->etiquetaNivel(),
             $e->getMensaje(),
             $e->getOrigen() === EventoReproductor::ORIGEN_CMS ? 'CMS' : 'Reproductor',
-            $e->isHoraAproximada() ? 'Aproximada' : 'Exacta',
         ], $eventos);
 
         $host = preg_replace('/[^A-Za-z0-9._-]+/', '-', $reproductor->getHostname());

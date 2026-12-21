@@ -1159,8 +1159,8 @@ Después, retirar la Pi (desenchufar la corriente; no hace falta apagarla antes)
    ```bash
    restaurar
    ```
-3. **Lo que tiene que llegar al volver,** sin recargar la página del Historial: de la Pi, «Dejó de sincronizar con el servidor (sin red): muestra lo que tenía guardado.» y «Volvió a sincronizar con el servidor, después de N min.», **con la hora en que pasaron**, no la de llegada; del CMS, «Se desconectó: sin señal desde las HH:MM.» y «Se conectó, después de N min sin señal.». Arriba, en **Últimas 24 h**, **Cortes: 1**.
-4. **Exportar CSV:** baja un archivo que abre en Excel con esos eventos.
+3. **Lo que tiene que llegar al volver,** sin recargar la página del Historial: de la Pi, «Dejó de sincronizar con el servidor (el servidor no respondió): muestra lo que tenía guardado.» —con `cortar drop` el pedido se queda sin respuesta; sin Wi-Fi diría «sin red»— **dentro del minuto del corte** (lo nota el heartbeat, desde el 21/12/2026) y «Volvió a sincronizar con el servidor, después de N min.», con **N igual a lo que duró el corte**, más o menos un minuto, **con la hora en que pasaron**, no la de llegada; del CMS, «Se desconectó: sin señal desde las HH:MM.» y «Se conectó, después de N min sin señal.». Arriba, en **Últimas 24 h**, **Cortes: 1**.
+4. **Exportar CSV:** baja un archivo que abre en Excel con esos eventos, en las columnas **Fecha**, **Hora** (con «≈» si es aproximada), **Tipo**, **Nivel**, **Qué pasó** y **Lo anotó**.
 
 ### 6.4. Reinicio remoto (etapa 2)
 
