@@ -363,16 +363,20 @@ class VigiaServidor:
         self._origen = 'sync'
         self._lock = threading.Lock()
 
-    def ok(self, origen: str = 'sync') -> None:
+    def ok(self, origen: str = 'sync') -> bool:
+        """True si cerró un corte (anotó «Volvió»): quien llama lo manda enseguida."""
         with self._lock:
             if self._ok is False:
                 if origen == 'heartbeat' and self._origen != 'heartbeat':
-                    return
+                    return False
                 sin = self._mono() - self._caido_desde
                 registrar('servidor', 'info',
                           f'Volvió a sincronizar con el servidor, después de {duracion(sin)}.',
                           {'sin_sync_seg': int(sin)})
+                self._ok = True
+                return True
             self._ok = True
+            return False
 
     def falla(self, motivo: str, hay_cache: bool, origen: str = 'sync') -> None:
         with self._lock:

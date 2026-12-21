@@ -434,6 +434,37 @@ class HeartbeatEventosTest(ConDirectorio):
         hb._enviar(); hb._enviar(); hb._enviar()
         self.assertEqual(vigia.llamadas, [('falla', 'sin red', False, 'heartbeat'), ('ok', 'heartbeat')])
 
+    def test_el_volvio_sale_en_la_misma_vuelta_que_el_heartbeat(self):
+        r = self.registro(reloj=RelojFalso(), boot_id='a')
+        eventos.configurar(r)
+        v = VigiaServidor(monotonic=Mono(0.0))
+        v.ok()
+        v.falla('sin red', hay_cache=True, origen='heartbeat')
+        r.confirmar([e['uid'] for e in r.pendientes()])      # el «Dejó» ya salió
+        cliente = ClienteFalso()
+        HeartbeatSender(cliente, registro_eventos=r, servidor=v)._enviar()
+        self.assertEqual(cliente.orden, ['heartbeat', 'eventos'])   # nada antes; el «Volvió» después
+        self.assertEqual([e['mensaje'] for e in cliente.lotes[0]][0].split(',')[0], 'Volvió a sincronizar con el servidor')
+        self.assertEqual(r.cantidad(), 0)
+
+    def test_sin_corte_no_manda_de_mas(self):
+        r = self.registro(reloj=RelojFalso(), boot_id='a')
+        eventos.configurar(r)
+        v = VigiaServidor(monotonic=Mono(0.0))
+        v.ok()
+        cliente = ClienteFalso()
+        HeartbeatSender(cliente, registro_eventos=r, servidor=v)._enviar()
+        self.assertEqual(cliente.orden, ['heartbeat'])
+
+    def test_ok_dice_si_cerro_un_corte(self):
+        v = VigiaServidor(monotonic=Mono(0.0))
+        with Anotador():
+            self.assertFalse(v.ok())
+            v.falla('sin red', hay_cache=True)
+            self.assertFalse(v.ok(origen='heartbeat'))        # lo vio el sync: no lo cierra
+            self.assertTrue(v.ok())
+            self.assertFalse(v.ok())
+
     def test_una_tarea_que_falla_no_frena_el_heartbeat(self):
         cliente = ClienteFalso()
         HeartbeatSender(cliente, tareas=[lambda: 1 / 0])._enviar()

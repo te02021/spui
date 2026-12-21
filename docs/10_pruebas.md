@@ -533,6 +533,8 @@ Las planillas completas de cada corrida se agregan debajo, con la fecha. La más
 
 **Corregido en `6e42c5e` y repetido §6.4.4 (12:58).** Pedido a las 12:58:44 y «recibido» en el mismo segundo. «No volvió» a las 13:04:17. Arrancó a las 13:04:26 y el resultado salió a las 13:05:32, 66 s después: «volvió en 5 min 42 s, sin problemas nuevos. Siguen 2 que ya estaban antes del pedido», con la misma duración en el modal y en el Historial. Después del reinicio no se anotó ningún «Problema nuevo»: los dos quedaron guardados en `diagnostico-informado.json`. ✅
 
+**Parte B (`3a1f3a4`), §6.3 repetido: corte a las 13:34, `restaurar` hacia las 13:39.** «Dejó de sincronizar con el servidor (el servidor no respondió)» a las 13:35:09, con el primer heartbeat que falló (el 20/12, 2 minutos después del corte). «Volvió a sincronizar…, después de 5 min» a las 13:40:14, con «Red RESTAURADA» y el primer `Sync OK`: lo cerró el sync, porque el ciclo principal también había visto el corte. Llegó al Historial con el heartbeat siguiente, un minuto después del «Se conectó» del CMS (13:39:57): desde ese commit se manda apenas se anota. `verificar.ps1` en verde. ✅
+
 ### 20/12/2026 — Etapas 0 a 2 (Historial, reinicio remoto y vencidos) en la Pi, con la VM de ensayo
 
 **Condiciones.**

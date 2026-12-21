@@ -360,7 +360,10 @@ def main() -> None:
                 sync.prefetch_media(sync_data)
 
                 _PROBLEMAS.resolver('sync')
-                servidor.ok()
+                if servidor.ok():
+                    # El «Volvió» de un corte sale ya, no con el próximo
+                    # heartbeat, un minuto después (21/12/2026).
+                    _mandar_eventos_ya(heartbeat)
                 sync_ok = True
                 ultimo_sync_ok = time.monotonic()
                 intervalo_sync = intervalo_desde_sync(sync_data, intervalo_sync)
@@ -498,6 +501,17 @@ def main() -> None:
     registro_eventos.close()
     cache.close()
     logger.info('SPUI Client detenido correctamente.')
+
+
+def _mandar_eventos_ya(heartbeat) -> None:
+    """
+    Manda el Historial pendiente sin esperar al heartbeat (el «Volvió» de un
+    corte). Si no se puede, quedan para la próxima vuelta: nunca corta el ciclo.
+    """
+    try:
+        heartbeat.enviar_eventos_ahora()
+    except Exception:
+        logger.exception('No se pudieron mandar los eventos del historial — quedan para el próximo heartbeat.')
 
 
 def _es_429(exc: Exception) -> bool:

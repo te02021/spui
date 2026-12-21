@@ -139,7 +139,11 @@ class HeartbeatSender(threading.Thread):
         if self._servidor is None:
             return
         if llego:
-            self._servidor.ok(origen='heartbeat')
+            # Si cerró un corte, el «Volvió» sale ya, junto con el heartbeat
+            # que hace que el CMS anote «Se conectó», y no en la vuelta
+            # siguiente, un minuto después (21/12/2026).
+            if self._servidor.ok(origen='heartbeat') and self._registro is not None:
+                self._enviar_eventos()
             return
         motivo = getattr(self._client, 'motivo_fallo', None)
         if motivo and motivo != '429':
