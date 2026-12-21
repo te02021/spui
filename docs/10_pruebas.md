@@ -535,6 +535,8 @@ Las planillas completas de cada corrida se agregan debajo, con la fecha. La más
 
 **Parte B (`3a1f3a4`), §6.3 repetido: corte a las 13:34, `restaurar` hacia las 13:39.** «Dejó de sincronizar con el servidor (el servidor no respondió)» a las 13:35:09, con el primer heartbeat que falló (el 20/12, 2 minutos después del corte). «Volvió a sincronizar…, después de 5 min» a las 13:40:14, con «Red RESTAURADA» y el primer `Sync OK`: lo cerró el sync, porque el ciclo principal también había visto el corte. Llegó al Historial con el heartbeat siguiente, un minuto después del «Se conectó» del CMS (13:39:57): desde ese commit se manda apenas se anota. `verificar.ps1` en verde. ✅
 
+**Con `e72bccc` (13:45).** «Dejó de sincronizar» a las 13:46:37. «Volvió a sincronizar…, después de 2 min» y «Se conectó, después de 3 min sin señal» llegaron **juntos**, a las 13:48:53. Las duraciones difieren a propósito: la Pi cuenta desde su primer heartbeat fallido y el CMS desde la última señal que recibió. El CSV se ve bien en Excel. ✅
+
 ### 20/12/2026 — Etapas 0 a 2 (Historial, reinicio remoto y vencidos) en la Pi, con la VM de ensayo
 
 **Condiciones.**
