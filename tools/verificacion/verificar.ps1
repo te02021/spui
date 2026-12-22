@@ -13,6 +13,7 @@
                         MP4 sintéticos: 4K, HEVC, 60 fps, moov al final, cajas de 64 bits, basura
       4b'. imagen.php   cada imagen sale derecha (las 8 orientaciones EXIF) y de 1920×1080 o menos
       4b'''. qr_tiendas.php  un QR de app manda a cada teléfono a su tienda (o a la página de las dos)
+      4b''''''. qr_direccion.php  el PNG de un QR nunca lleva 127.0.0.1, localhost ni intranet: la IP de red
       4b''''. media_flujo.php  los videos se entregan de a partes, sin cargarlos en memoria
       4b''. mqtt_permisos.php  contra el broker real, con un cliente temporal con el rol de un
                         reproductor: publica y recibe sólo lo suyo, nunca lo de otro equipo ni alertas
@@ -86,6 +87,7 @@ try {
     Paso 'video'          { php (Join-Path $aqui 'video.php') }
     Paso 'imagen'         { php (Join-Path $aqui 'imagen.php') }
     Paso 'qr_tiendas'     { php (Join-Path $aqui 'qr_tiendas.php') }
+    Paso 'qr_direccion'   { php (Join-Path $aqui 'qr_direccion.php') }
     Paso 'media_flujo'    { php (Join-Path $aqui 'media_flujo.php') }
     Paso 'mqtt permisos'  { php (Join-Path $aqui 'mqtt_permisos.php') }
     Paso 'avisos'         { php (Join-Path $aqui 'avisos.php') }
