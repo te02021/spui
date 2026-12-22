@@ -179,12 +179,16 @@ try {
     $em->clear();
     $ver('de dos elegidos, uno borrado: vale el que queda', $preferencias->paraUsuario($u3)->getAmbitoEdificios() === [$otro->getId()]
         && !in_array($k('reproductor_desconectado', $desconectado), $claves($u3), true));
+    $ver('y el borrado sale de la base en el momento, sin guardar nada más',
+        json_decode((string) $con->fetchOne('SELECT ambito_edificios FROM preferencia_notificacion WHERE usuario_id = ?', [$u3]), true) === [$otro->getId()]);
     $pref = $preferencias->paraUsuario($u3);
     $pref->setAmbitoEdificios([PHP_INT_MAX]);
     $preferencias->guardar($pref);
     $em->clear();
     $ver('el único elegido, borrado: vale «Todos los edificios»', $preferencias->paraUsuario($u3)->todosLosEdificios()
         && in_array($k('reproductor_desconectado', $desconectado), $claves($u3), true));
+    $ver('y en la base queda «todos» (vacío)',
+        $con->fetchOne('SELECT ambito_edificios FROM preferencia_notificacion WHERE usuario_id = ?', [$u3]) === null);
     $pref = $preferencias->paraUsuario($u3);
     $pref->setAmbitoEdificios([$otro->getId()]);
     $preferencias->guardar($pref);

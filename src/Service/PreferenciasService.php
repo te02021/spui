@@ -37,8 +37,12 @@ final class PreferenciasService
 
     /**
      * La del usuario, o una nueva con los valores por defecto (sin guardar),
-     * sin los edificios que ya no existen. El descarte queda guardado la
-     * próxima vez que se graba algo en la base.
+     * sin los edificios que ya no existen. El descarte se guarda en el momento
+     * (22/12/2026, decisión de Mateo): si quedaba en la base, una versión de
+     * MySQL que reutiliza el número de un edificio borrado le cambiaría a ese
+     * usuario el ámbito por un edificio nuevo que nunca eligió. Va con un
+     * UPDATE propio, no con flush(), para no grabar de paso otra cosa que esté
+     * a medio hacer en el mismo pedido.
      */
     public function paraUsuario(int $usuarioId): PreferenciaNotificacion
     {
@@ -49,6 +53,11 @@ final class PreferenciasService
                 'SELECT id FROM edificio WHERE id IN (?)', [$elegidos], [ArrayParameterType::INTEGER]));
             if (count($existen) !== count($elegidos)) {
                 $p->setAmbitoEdificios(array_values(array_intersect($elegidos, $existen)));   // vacío: todos
+                if ($p->getId() !== null) {
+                    $this->doctrine->getConnection('spui')->executeStatement(
+                        'UPDATE preferencia_notificacion SET ambito_edificios = ?, actualizado_en = ? WHERE id = ?',
+                        [$p->todosLosEdificios() ? null : json_encode($p->getAmbitoEdificios()), $p->getActualizadoEn()->format('Y-m-d H:i:s'), $p->getId()]);
+                }
             }
         }
         return $p;
