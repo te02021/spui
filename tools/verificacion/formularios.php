@@ -61,6 +61,9 @@ $tipos = [
     'Reproductor'    => [F\ReproductorType::class, fn() => new E\Reproductor(), ['hostname' => 'spui-prueba', 'intervaloSyncMin' => '5']],
     'Ubicacion'      => [F\UbicacionType::class, fn() => new E\Ubicacion(),
         ['edificio' => $id(E\Edificio::class), 'sector' => 'S']],
+    // Preferencias de avisos (etapa 5): «Sólo estos edificios» sin ninguno, o sin elegir, da error.
+    'Notificaciones' => [F\PreferenciaNotificacionType::class, fn() => new E\PreferenciaNotificacion(0),
+        ['ambito' => 'elegir', 'edificios' => [$id(E\Edificio::class)]]],
 ];
 
 $revientan = [];

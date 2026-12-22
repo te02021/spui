@@ -39,6 +39,7 @@ final class AvisosService
         private readonly AvisoRepository $avisos,
         private readonly AvisoLecturaRepository $lecturas,
         private readonly AvisoPublisherService $publisher,
+        private readonly PreferenciasService $preferencias,
         private readonly ManagerRegistry $doctrine,
         private readonly CacheInterface $cache,
         private readonly LoggerInterface $logger,
@@ -119,6 +120,12 @@ final class AvisosService
         });
     }
 
+    /** Cuántos avisos abiertos hay que este usuario no ve por sus preferencias (para decírselo en la campana). */
+    public function ocultosPara(int $usuarioId): int
+    {
+        return count($this->avisos->visibles()) - count($this->panelPara($usuarioId));
+    }
+
     /** @return array{no_leidos: int, urgentes: int, v: int} lo que muestra el número de la campana */
     public function contadorPara(int $usuarioId): array
     {
@@ -133,14 +140,16 @@ final class AvisosService
     }
 
     /**
-     * Los avisos abiertos y sin silenciar, sin leer primero (y dentro, los
+     * Los avisos abiertos y sin silenciar que este usuario eligió ver (sus
+     * preferencias: categorías y edificios), sin leer primero (y dentro, los
      * urgentes primero y los más nuevos arriba).
      *
      * @return list<array{0: Aviso, 1: bool}> el aviso y si este usuario lo leyó
      */
     public function panelPara(int $usuarioId): array
     {
-        $visibles = $this->avisos->visibles();
+        $pref = $this->preferencias->paraUsuario($usuarioId);
+        $visibles = array_values(array_filter($this->avisos->visibles(), fn(Aviso $a) => $this->preferencias->visiblePara($a, $pref)));
         $leidos = $this->lecturas->leidosPor($usuarioId, array_map(static fn(Aviso $a) => (int) $a->getId(), $visibles));
         $filas = array_map(static fn(Aviso $a) => [$a, isset($leidos[$a->getId()])], $visibles);
         usort($filas, static fn(array $x, array $y) => (int) $x[1] <=> (int) $y[1]);   // estable: conserva el orden de visibles()
@@ -152,16 +161,26 @@ final class AvisosService
      * navegadores de ESE usuario (22/12/2026: en la prueba en la VM, el
      * segundo navegador seguía mostrando el número).
      *
-     * @param list<int>|null $avisoIds null = todos los que ve hoy
+     * @param list<int>|null $avisoIds null = todos los que ve hoy (según sus preferencias)
      */
     public function marcarLeidos(int $usuarioId, ?array $avisoIds = null, ?string $pestana = null): int
     {
-        $avisoIds ??= array_map(static fn(Aviso $a) => (int) $a->getId(), $this->avisos->visibles());
+        $avisoIds ??= array_map(static fn(array $f) => (int) $f[0]->getId(), $this->panelPara($usuarioId));
         $n = $this->lecturas->marcar($usuarioId, $avisoIds);
         if ($n > 0) {
             $this->publisher->avisar($this->avisos->version(), $usuarioId, $pestana);
         }
         return $n;
+    }
+
+    /**
+     * Guardó sus preferencias: las otras pestañas y navegadores de ESE usuario
+     * vuelven a pedir el número, que puede haber cambiado (etapa 5). Es la misma
+     * señal que «marcar leído».
+     */
+    public function preferenciasCambiaron(int $usuarioId): void
+    {
+        $this->publisher->avisar($this->avisos->version(), $usuarioId);
     }
 
     private function volcar(Aviso $aviso, AvisoDetectado $d): void

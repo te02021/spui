@@ -1,0 +1,68 @@
+<?php
+
+declare(strict_types=1);
+
+namespace SPUI\Controller\Cms;
+
+use SPUI\Entity\Edificio;
+use SPUI\Form\PreferenciaNotificacionType;
+use SPUI\Service\AvisosService;
+use SPUI\Service\PreferenciasService;
+use Doctrine\Persistence\ManagerRegistry;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
+
+/**
+ * Las preferencias de avisos de cada usuario (diciembre 2026, etapa 5): qué
+ * categorías le aparecen en la campana y de qué edificios. Página propia, no
+ * modal. Lo del correo y los vencimientos se suma en su etapa.
+ */
+#[Route('/spui/notificaciones')]
+final class NotificacionesCmsController extends AbstractController
+{
+    public function __construct(
+        private readonly PreferenciasService $preferencias,
+        private readonly AvisosService $avisos,
+        private readonly ManagerRegistry $doctrine,
+    ) {
+    }
+
+    #[Route('', name: 'spui_cms_notificaciones', methods: ['GET', 'POST'])]
+    public function index(Request $request): Response
+    {
+        $usuario = $this->getUser();
+        $id = $usuario !== null && method_exists($usuario, 'getId') ? $usuario->getId() : null;
+        if (!is_int($id)) {
+            throw $this->createAccessDeniedException();
+        }
+
+        $pref = $this->preferencias->paraUsuario($id);
+        $form = $this->createForm(PreferenciaNotificacionType::class, $pref);
+        if ($pref->getAmbitoEdificios() !== []) {
+            $form->get('edificios')->setData(
+                $this->doctrine->getManager('SPUI')->getRepository(Edificio::class)->findBy(['id' => $pref->getAmbitoEdificios()])
+            );
+        }
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted() && $form->isValid()) {
+            foreach (PreferenciasService::CATEGORIAS_CON_AVISOS as $cat) {
+                $pref->setVerEnCampana($cat, (bool) $form->get('cat_' . $cat)->getData());
+            }
+            $pref->setAmbitoEdificios($form->get('ambito')->getData() === 'elegir'
+                ? array_map(static fn(Edificio $e) => (int) $e->getId(), [...($form->get('edificios')->getData() ?? [])])
+                : []);
+            $this->preferencias->guardar($pref);
+            $this->avisos->preferenciasCambiaron($id);
+            $this->addFlash('success', 'Preferencias guardadas.');
+            return $this->redirectToRoute('spui_cms_notificaciones');
+        }
+
+        return $this->render('@SPUI/notificaciones/index.html.twig', [
+            'form' => $form,
+            'categorias' => PreferenciasService::CATEGORIAS_CON_AVISOS,
+        ], new Response(null, $form->isSubmitted() ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK));
+    }
+}

@@ -2760,7 +2760,33 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
 .spui-campana-aviso.is-leido .spui-campana-titulo { font-weight: 600; color: #495057; }
 .spui-campana-detalle { font-size: .8rem; line-height: 1.35; color: #495057; overflow-wrap: anywhere; }
 .spui-campana-hace { font-size: .74rem; color: #6c757d; }
-.spui-campana-pie { display: flex; justify-content: flex-end; padding: .5rem .25rem .25rem; border-top: 1px solid #eef1f4; margin-top: .35rem; }
+.spui-campana-pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .75rem; padding: .5rem .35rem .25rem; border-top: 1px solid #eef1f4; margin-top: .35rem; }
+.spui-campana-preferencias { font-size: .82rem; font-weight: 600; color: var(--unraf-azul, #1b4d89); }
+.spui-campana-pie .unraf-btn { margin-left: auto; }
+
+/* ----- Página de preferencias de avisos (diciembre 2026, etapa 5) -----
+   Una fila por categoría: nombre y ayuda a la izquierda, Sí/No a la derecha;
+   en celular, el control baja debajo del texto. */
+.spui-notif-categorias { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem 1.5rem; }
+@media (max-width: 991.98px) { .spui-notif-categorias { grid-template-columns: minmax(0, 1fr); } }
+.spui-notif-categoria { display: flex; align-items: center; justify-content: space-between; gap: .5rem 1rem; flex-wrap: wrap; padding: .65rem .75rem; border: 1px solid #e6ebf0; border-radius: 10px; background: #fff; }
+.spui-notif-categoria-texto { flex: 1 1 14rem; min-width: 0; }
+.spui-notif-categoria-texto .unraf-form-label { margin-bottom: .1rem; }
+.spui-notif-ayuda { display: block; color: #6c757d; font-size: .8rem; line-height: 1.35; overflow-wrap: anywhere; }
+.spui-notif-categoria-control { flex: 0 0 auto; min-width: 9rem; }
+/* Fichas de esta página: el nombre completo, nunca recortado; si no entra, baja de renglón. */
+.spui-chip-completo { white-space: normal; overflow: visible; text-overflow: clip; text-align: left; }
+/* Es una página, no un modal: sin el relleno del modal que el pie compensa con márgenes negativos. */
+.spui-notif { --spui-modal-pad-x: 0rem; --spui-modal-pad-y: 0rem; max-width: 72rem; }
+.spui-notif .spui-form-pie { position: static; padding: 1rem 0 0; background: transparent; }
+@media (max-width: 575.98px) {
+    /* En celular el Sí/No baja debajo del texto y ocupa el ancho, como en los demás formularios. */
+    .spui-notif-categoria-control { flex-basis: 100%; }
+    /* Las dos fichas de «De qué edificios», del mismo alto aunque una baje de renglón. */
+    .spui-notif [role="radiogroup"].spui-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+    .spui-notif [role="radiogroup"] .spui-chip { justify-content: center; }
+}
+
 
 @media (max-width: 768px) {
     .spui-header { padding: 0 .75rem; }

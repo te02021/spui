@@ -41,7 +41,10 @@ final class AvisosCmsController extends AbstractController
     public function panel(): Response
     {
         return $this->render('@SPUI/avisos/_campana_panel.html.twig', [
-            'filas' => $this->avisos->panelPara($this->usuarioId()),
+            'filas'   => $this->avisos->panelPara($this->usuarioId()),
+            // Los que no ve por sus preferencias: se lo dice, para que no crea
+            // que no pasa nada (etapa 5, 22/12/2026).
+            'ocultos' => $this->avisos->ocultosPara($this->usuarioId()),
         ]);
     }
 

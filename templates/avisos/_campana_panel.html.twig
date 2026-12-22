@@ -6,7 +6,11 @@
 {% if filas is empty %}
     <p class="spui-campana-vacio">
         <img src="{{ asset('unraf-ui/icons/check-circle.svg') }}" alt="">
-        Sin avisos: los reproductores dan señal, sin temperatura alta ni problemas informados.
+        {% if ocultos|default(0) %}
+            Sin avisos de lo que elegiste ver.
+        {% else %}
+            Sin avisos: los reproductores dan señal, sin temperatura alta ni problemas informados.
+        {% endif %}
     </p>
 {% else %}
     {% for nivel, etiqueta in {urgente: 'Urgente', atencion: 'Atención', informativo: 'Informativo'} %}
@@ -40,11 +44,19 @@
             </ul>
         {% endif %}
     {% endfor %}
-    {% if sin_leer %}
-        <div class="spui-campana-pie">
-            <button type="button" class="unraf-btn unraf-btn-light unraf-btn-sm" data-spui-avisos-leidos="{{ path('spui_cms_avisos_leidos') }}">
-                Marcar todo como leído
-            </button>
-        </div>
-    {% endif %}
 {% endif %}
+{# Al pie, siempre: las preferencias, y cuántos avisos no se ven por ellas (etapa 5). #}
+<div class="spui-campana-pie">
+    <a class="spui-campana-preferencias" href="{{ path('spui_cms_notificaciones') }}">
+        {%- if ocultos|default(0) -%}
+            {{ ocultos == 1 ? '1 aviso oculto' : ocultos ~ ' avisos ocultos' }} por tus preferencias
+        {%- else -%}
+            Preferencias
+        {%- endif -%}
+    </a>
+    {% if sin_leer %}
+        <button type="button" class="unraf-btn unraf-btn-light unraf-btn-sm" data-spui-avisos-leidos="{{ path('spui_cms_avisos_leidos') }}">
+            Marcar todo como leído
+        </button>
+    {% endif %}
+</div>

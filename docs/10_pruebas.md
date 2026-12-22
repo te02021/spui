@@ -1283,7 +1283,7 @@ Si en vez de pasar la Pi a la PC (§6.2, pasos 3 a 5) se lleva la rama a la VM, 
    for r in sync eventos; do curl -s -o /dev/null -w "$r %{http_code}\n" -X POST https://<nombre_vm>.<tailnet>.ts.net/Intranet/public/api/spui/reproductores/$r; done
    ```
    Los dos tienen que dar `401`. Un `302` en `eventos` es que falta el paso 3. En el panel (Ctrl+F5): Reproductores → **Más** tiene **Historial**, **Reiniciar reproductor** y **Reiniciar equipo**.
-5. **La Pi,** que sigue apuntando a la VM: §6.2, pasos 1 y 2 (`deploy.ps1` y comprobar `spui-reiniciar`). A los dos minutos, en el Historial de `spui-pi-01` en la VM aparece «Arrancó…». Después, §6.3 a §6.5, §6.8 y §6.9 en el panel de la VM.
+5. **La Pi,** que sigue apuntando a la VM: §6.2, pasos 1 y 2 (`deploy.ps1` y comprobar `spui-reiniciar`). A los dos minutos, en el Historial de `spui-pi-01` en la VM aparece «Arrancó…». Después, §6.3 a §6.5 y §6.8 a §6.10 en el panel de la VM.
 6. **Volver la VM al piloto:**
    ```bash
    cd /var/www/html/Intranet/apps/spui
@@ -1333,7 +1333,23 @@ Lo que **no** se prueba acá: un TV con el volumen del TV en 0 o muteado sigue m
 
 **Qué no prueba:** la temperatura alta y la CPU alta (los cubre `tools/verificacion/avisos.php` con datos de prueba), ni «leído es de cada usuario» con dos personas reales (también lo cubre `avisos.php`).
 
-### 6.10. Si algo no anda
+### 6.10. Qué te aparece en la campana (etapa 5)
+
+**Qué demuestra:** que cada usuario elige qué avisos ve, sin cambiar lo que ven los demás, y que la campana lo respeta en el momento.
+
+1. **La VM**, como en §6.7, pasos 1, 2 y 4. Hay una migración nueva (`Version20261222134641`: `preferencia_notificacion`). Reiniciar `spui-telemetria` como siempre en §6.7 (esta etapa no cambia el daemon). No hay cambios en la Pi.
+2. Abrir el panel de la VM en **dos navegadores** con tu usuario (la PC y el celular), Ctrl+F5 la primera vez. En el menú de tu nombre está **Notificaciones**, y al pie de la campana, **Preferencias**: los dos llevan a la misma página, con todo en **Sí** y **Todos los edificios**.
+3. **Un aviso abierto:** como en §6.9 paso 4, `ssh -t mateo@spui-pi-01 "sudo systemctl stop spui"` (con la pantalla en horario de encendido) y esperar a que la campana muestre «spui-pi-01 está desconectado».
+4. **Apagar un tipo:** en la PC, **Conexión de reproductores → No** y **Guardar**. Sale «Preferencias guardadas.» y, sin recargar:
+   - la campana de la PC **y la del celular** ya no cuentan ese aviso;
+   - al abrir la campana, el pie dice «1 aviso oculto por tus preferencias» (o más, si hay otros de ese tipo).
+5. **De qué edificios:** volver a poner Conexión en **Sí**, elegir **Sólo estos edificios** y tocar **Guardar** sin elegir ninguno: el aviso «Elegí al menos un edificio…» aparece debajo de la lista y no se guarda nada. Elegir un edificio que **no** sea el de `spui-pi-01` y **Guardar**: el aviso desaparece de la campana. Elegir el de `spui-pi-01`: vuelve.
+6. **Otro usuario no cambia** (si hay un segundo usuario con acceso a SPUI): con sus preferencias sin tocar, sigue viendo el aviso en todo momento.
+7. **Al terminar:** `ssh -t mateo@spui-pi-01 "sudo systemctl start spui"`, y en Notificaciones dejar todo en **Sí** y **Todos los edificios**, **Guardar**.
+
+**Qué no prueba:** los avisos sin edificio («te aparecen siempre») ni «Marcar todo como leído» con avisos ocultos; los cubre `tools/verificacion/avisos.php` con datos de prueba.
+
+### 6.11. Si algo no anda
 
 | Qué pasa | Qué mirar |
 |---|---|

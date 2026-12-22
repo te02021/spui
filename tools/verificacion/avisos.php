@@ -13,6 +13,10 @@
  * falla en el medio. Los intentos con clave inválida que hubiera de antes se
  * guardan y se vuelven a poner.
  *
+ * Desde la etapa 5 (22/12/2026), también las preferencias de cada usuario:
+ * una categoría apagada, sólo algunos edificios, y que lo que no es de ningún
+ * edificio se vea igual.
+ *
  * Uso: php tools/verificacion/avisos.php   (sale con 1 si algo falla)
  */
 
@@ -48,6 +52,8 @@ foreach ((new ReflectionClass($sync))->getProperties() as $p) {
     if ((string) $p->getType() === SPUI\Service\ReproductorAuthService::class) { $auth = $p->getValue($sync); }
 }
 $cacheAuth = (new ReflectionProperty($auth, 'cache'))->getValue($auth);
+$preferencias = (new ReflectionProperty(SPUI\Controller\Cms\NotificacionesCmsController::class, 'preferencias'))
+    ->getValue($c->get(SPUI\Controller\Cms\NotificacionesCmsController::class));
 $conexion = null;
 foreach ((new ReflectionClass($sync))->getProperties() as $p) {
     if ((string) $p->getType() === SPUI\Service\ConexionPublisherService::class) { $conexion = $p->getValue($sync); }
@@ -142,6 +148,45 @@ try {
     $ver('marcar uno solo resta uno', $avisos->contadorPara($u2)['no_leidos'] === $c1['no_leidos'] - 1);
     $ver('el panel pone primero lo que no leyó', $avisos->panelPara($u2)[0][1] === false);
 
+    // 3a. Las preferencias de cada usuario (etapa 5): sólo cambian lo que ve él.
+    $u3 = 990003;
+    $claves = fn(int $u): array => array_map(static fn(array $f) => $f[0]->getClave(), $avisos->panelPara($u));
+    $ver('sin preferencias guardadas ve lo mismo que cualquiera', count($claves($u3)) === count($claves($u2)) && $avisos->ocultosPara($u3) === 0);
+    $pref = $preferencias->paraUsuario($u3);
+    $pref->setVerEnCampana('rendimiento', false);
+    $preferencias->guardar($pref);
+    $em->clear();
+    $vistas = $claves($u3);
+    $ver('con «Rendimiento» apagado no ve la temperatura ni la CPU', !in_array($k('temperatura_alta', $caliente), $vistas, true)
+        && !in_array($k('cpu_alta', $cpu), $vistas, true) && in_array($k('reproductor_desconectado', $desconectado), $vistas, true));
+    $ver('la campana le cuenta cuántos quedaron ocultos (' . $avisos->ocultosPara($u3) . ')', $avisos->ocultosPara($u3) >= 2);
+    $ver('y otro usuario los sigue viendo', in_array($k('temperatura_alta', $caliente), $claves($u2), true));
+    $pref = $preferencias->paraUsuario($u3);
+    $ver('lo guardado vuelve de la base', $pref->getId() !== null && !$pref->verEnCampana('rendimiento') && $pref->verEnCampana('conexion'));
+    $pref->setAmbitoEdificios([PHP_INT_MAX]);   // un edificio que no es el de la prueba
+    $preferencias->guardar($pref);
+    $em->clear();
+    $vistas = $claves($u3);
+    $ver('con otro edificio elegido no ve los del edificio de la prueba', !in_array($k('reproductor_desconectado', $desconectado), $vistas, true)
+        && !in_array($k('problema_informado', $problema), $vistas, true));
+    $ver('pero el de la clave inválida, que no es de ningún edificio, sí', in_array('clave_invalida', $vistas, true));
+    $antesU3 = $avisos->contadorPara($u3)['no_leidos'];
+    $avisos->marcarLeidos($u3);
+    $pref = $preferencias->paraUsuario($u3);
+    $pref->setVerEnCampana('rendimiento', true);
+    $pref->setAmbitoEdificios([$ed->getId()]);
+    $preferencias->guardar($pref);
+    $em->clear();
+    // Ahora ve el edificio de la prueba: sus 5 avisos siguen sin leer (estaban
+    // ocultos al marcar) y el de la clave inválida, que sí veía, quedó leído.
+    $leidoU3 = [];
+    foreach ($avisos->panelPara($u3) as [$a, $l]) { $leidoU3[$a->getClave()] = $l; }
+    $delEdificio = [$k('reproductor_desconectado', $desconectado), $k('reproductor_sin_registrar', $sinRegistrar),
+        $k('temperatura_alta', $caliente), $k('cpu_alta', $cpu), $k('problema_informado', $problema)];
+    $ver('«marcar todo como leído» marca sólo lo que veía: lo que estaba oculto sigue sin leer',
+        $antesU3 >= 1 && ($leidoU3['clave_invalida'] ?? false) === true
+        && array_filter($delEdificio, static fn(string $cl) => ($leidoU3[$cl] ?? true) !== false) === []);
+
     // 3b. En el momento en que cambia la conexión, sin esperar la revisión.
     $con->executeStatement('UPDATE reproductor SET ultimo_heartbeat = ? WHERE id = ?',
         [(new DateTimeImmutable('-4 minutes'))->format('Y-m-d H:i:s'), $corto->getId()]);
@@ -205,7 +250,8 @@ try {
             $cacheAuth->save($item->set($intentosAntes)->expiresAfter(3600));
         }
     }
-    $con->executeStatement('DELETE FROM aviso_lectura WHERE usuario_id IN (990001, 990002)');
+    $con->executeStatement('DELETE FROM aviso_lectura WHERE usuario_id IN (990001, 990002, 990003)');
+    $con->executeStatement('DELETE FROM preferencia_notificacion WHERE usuario_id = 990003');
     printf("\nAvisos: %d falla(s).\n", $fallas);
 }
 exit($fallas ? 1 : 0);
