@@ -131,6 +131,28 @@ class EventoReproductorRepository extends ServiceEntityRepository
             ->getOneOrNullResult();
     }
 
+    /**
+     * Cuándo llegó el último arranque de cada reproductor, por la hora del CMS
+     * (recibidoEn: la de la Pi puede estar sin confirmar al arrancar). Para no
+     * cerrar sus avisos mientras su diagnóstico todavía no está completo.
+     *
+     * @return array<int, DateTimeImmutable> por id de reproductor
+     */
+    public function ultimoArranquePorReproductor(): array
+    {
+        $filas = $this->createQueryBuilder('e')
+            ->select('IDENTITY(e.reproductor) AS reproductor, MAX(e.recibidoEn) AS llegada')
+            ->where("e.tipo = 'arranque'")
+            ->groupBy('e.reproductor')
+            ->getQuery()
+            ->getArrayResult();
+        $porId = [];
+        foreach ($filas as $f) {
+            $porId[(int) $f['reproductor']] = new DateTimeImmutable((string) $f['llegada']);
+        }
+        return $porId;
+    }
+
     /** Borra los anteriores a esa fecha (mantenimiento). Devuelve cuántos. */
     public function purgarAnterioresA(DateTimeImmutable $corte): int
     {

@@ -70,6 +70,7 @@
                       data-spui-campana-contador="{{ path('spui_cms_avisos_contador') }}"
                       data-spui-campana-panel="{{ path('spui_cms_avisos_panel') }}"
                       data-spui-campana-v="{{ campana.v }}"
+                      data-spui-campana-usuario="{{ app.user.id }}"
                       data-spui-icono-con="{{ asset('unraf-ui/icons/bell-ringing.svg') }}"
                       data-spui-icono-sin="{{ asset('unraf-ui/icons/bell.svg') }}">
                     <button type="button" class="spui-campana-btn{{ campana.no_leidos ? (campana.urgentes ? ' is-grave' : ' is-hay') : '' }}"

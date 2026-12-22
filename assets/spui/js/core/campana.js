@@ -26,6 +26,10 @@
     var cuerpo = raiz.querySelector('[data-spui-campana-cuerpo]');
 
     var versionVista = parseInt(raiz.dataset.spuiCampanaV, 10) || 0;
+    var miUsuario    = parseInt(raiz.dataset.spuiCampanaUsuario, 10) || 0;
+    // Esta pestaña: al marcar como leído se manda, y su propia señal se ignora
+    // (ya está al día).
+    var miPestana    = Math.random().toString(36).slice(2, 12);
     var pendiente    = false;
     var espera       = null;
     var sondeo       = null;
@@ -71,9 +75,15 @@
     }
 
     function alLlegarSenal(topic, texto) {
-        var v = 0;
-        try { v = JSON.parse(texto).v || 0; } catch (e) { /* sin versión: se pide igual */ }
-        if (v && v <= versionVista) return;
+        var datos = {};
+        try { datos = JSON.parse(texto) || {}; } catch (e) { /* sin datos: se pide igual */ }
+        if (datos.leidos !== undefined) {
+            // Alguien marcó avisos como leídos: sólo le importa a sus propias
+            // pestañas (leído es de cada uno).
+            if (datos.leidos !== miUsuario || datos.pestana === miPestana) return;
+        } else if (datos.v && datos.v <= versionVista) {
+            return;
+        }
         if (espera) return;
         espera = setTimeout(function () { espera = null; pedirContador(); }, Math.random() * 2000);
     }
@@ -94,6 +104,7 @@
         if (!a) return;
         var fd = new FormData();
         fd.append('_token', token());
+        fd.append('_pestana', miPestana);
         try {
             fetch(a.dataset.spuiAvisoLeer, { method: 'POST', body: fd, keepalive: true, headers: { 'X-Requested-With': 'XMLHttpRequest' } });
         } catch (err) { /* se va igual: sigue sin leer */ }
@@ -106,6 +117,7 @@
         b.disabled = true;
         var fd = new FormData();
         fd.append('_token', token());
+        fd.append('_pestana', miPestana);
         fetch(b.dataset.spuiAvisosLeidos, { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
             .then(function (r) { return r.json(); })
             .then(function (c) {

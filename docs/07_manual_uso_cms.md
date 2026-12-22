@@ -55,20 +55,20 @@ En el encabezado de todas las páginas, a la izquierda de tu nombre, hay una **c
 - **El número** son los avisos que **vos** no leíste: **rojo** (latiendo) si hay alguno urgente, **ámbar** si son de atención. Sin número, no hay nada sin leer. Con más de 99 dice «99+».
 - **Al tocarla** se abre la lista, agrupada en **Urgente** y **Atención**, con lo que no leíste primero (con un punto de color). Cada aviso dice qué pasa, el detalle completo y hace cuánto empezó. **Tocar un aviso** lo marca leído y lleva a donde se resuelve (por ejemplo, Reproductores con ese equipo buscado).
 - **«Marcar todo como leído»**, al pie de la lista.
-- **Leído es de cada usuario:** si vos marcás un aviso, a otra persona del equipo le sigue apareciendo sin leer.
+- **Leído es de cada usuario:** si vos marcás un aviso, a otra persona del equipo le sigue apareciendo sin leer. En tus otras pestañas y navegadores se actualiza solo.
 - **Un aviso se abre y se cierra solo:** cuando el problema se resuelve, desaparece de la lista. Queda guardado (la página con toda la historia llega en una etapa siguiente).
 
 | Aviso | Cuándo aparece | Cuándo se va | Qué hacer |
 |---|---|---|---|
-| **Reproductor desconectado** (urgente) | **5 minutos** sin señal, y sólo si su pantalla tendría que estar encendida según su horario de energía (sin horario, a cualquier hora). Un corte de 2 minutos que se resuelve solo no avisa | Vuelve la señal | Revisar que esté encendido y con red |
+| **Reproductor desconectado** (urgente) | En el mismo momento en que su tarjeta pasa a **Desconectado** (150 s sin señal), y sólo si su pantalla tendría que estar encendida según su horario de energía (sin horario, a cualquier hora) | Vuelve la señal, también en el momento | Revisar que esté encendido y con red |
 | **Nunca dio señal** (atención) | Dado de alta hace **más de una hora** y nunca se conectó | Su primera señal | Revisar que la Pi esté encendida y con red, y que tenga su clave y la dirección del servidor |
 | **Temperatura alta** (urgente) | La última lectura llegó a **80 °C** | Baja de **75 °C** (con margen, para que no aparezca y desaparezca) | Revisar la ventilación y el disipador |
 | **CPU alta** (atención) | El promedio de los últimos 10 minutos pasa el **90 %** | Baja | Revisar qué está mostrando (un video muy pesado) |
-| **Informa un problema** (atención) | El reproductor está conectado pero informa algo que le impide mostrar bien (por ejemplo, la pantalla no responde al apagado programado) | Deja de informarlo | Leer el detalle |
+| **Informa un problema** (atención) | El reproductor está conectado pero informa algo que le impide mostrar bien (por ejemplo, la pantalla no responde al apagado programado) | Deja de informarlo. En los 3 minutos después de reiniciarse no se cierra: la Pi tarda un minuto en volver a detectar la pantalla | Leer el detalle |
 | **Clave inválida** (urgente) | En la última hora, algún equipo pidió datos con una clave que no es la vigente | Una hora sin intentos | Si nombra un reproductor que «usa la clave anterior», cargarle la nueva y reiniciarlo |
 | **Tareas automáticas detenidas** (urgente) | El proceso del servidor (`spui-telemetria`) que marca reproductores caídos, vence alertas, resume la telemetría y revisa estos avisos no corre hace más de dos horas | Vuelve a correr | Reiniciar el servicio `spui-telemetria` del servidor |
 
-**Por qué el Dashboard y la campana pueden no coincidir por unos minutos:** el Dashboard muestra el estado en vivo (desconectado a los 150 s) y la campana avisa lo que **sigue** pasando (desconectado a los 5 minutos, en horario). Es a propósito: la campana llama la atención de alguien, y no debería hacerlo por un corte que se resuelve solo.
+**La campana va junto con el panel** (desde el 22/12/2026): un reproductor aparece en la campana en el mismo momento en que su tarjeta pasa a Desconectado, y se va cuando vuelve. La única diferencia a propósito es el horario de energía: fuera de horario, la tarjeta dice Desconectado pero la campana no avisa.
 
 La temperatura se pinta en ámbar a partir del 85 % del umbral y en rojo al superarlo; la RAM y el disco, en ámbar desde el 75 % y en rojo desde el 90 %.
 

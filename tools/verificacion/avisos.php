@@ -4,7 +4,9 @@
  * cierra lo suyo, y leído es de cada usuario.
  *
  * Contra la base real: crea situaciones de prueba marcadas «[AVISO]» (un
- * reproductor sin señal con su pantalla en horario, uno que nunca dio señal,
+ * reproductor sin señal con su pantalla en horario —desconectado con el mismo
+ * criterio que el panel, y en el momento en que cambia su conexión—, uno que
+ * nunca dio señal,
  * uno caliente, uno con la CPU alta, uno que informa un problema y un pedido
  * con una clave inválida), corre AvisosService::revisar(), comprueba que se
  * abran, las arregla, comprueba que se cierren, y borra todo, también si
@@ -18,6 +20,7 @@ declare(strict_types=1);
 
 use SPUI\Entity\Aviso;
 use SPUI\Entity\Edificio;
+use SPUI\Entity\EventoReproductor;
 use SPUI\Entity\Pantalla;
 use SPUI\Entity\Reproductor;
 use SPUI\Entity\Telemetria;
@@ -45,6 +48,10 @@ foreach ((new ReflectionClass($sync))->getProperties() as $p) {
     if ((string) $p->getType() === SPUI\Service\ReproductorAuthService::class) { $auth = $p->getValue($sync); }
 }
 $cacheAuth = (new ReflectionProperty($auth, 'cache'))->getValue($auth);
+$conexion = null;
+foreach ((new ReflectionClass($sync))->getProperties() as $p) {
+    if ((string) $p->getType() === SPUI\Service\ConexionPublisherService::class) { $conexion = $p->getValue($sync); }
+}
 
 $fallas = 0;
 $ver = function (string $que, bool $ok) use (&$fallas): void {
@@ -77,7 +84,7 @@ try {
         return $r;
     };
     $desconectado = $nuevo('desconectado', '-10 minutes');
-    $corto        = $nuevo('corte corto', '-3 minutes');
+    $corto        = $nuevo('corte corto', '-1 minute');
     $sinRegistrar = $nuevo('sin registrar', null);
     $recien       = $nuevo('recién dado de alta', null);
     $caliente     = $nuevo('caliente', 'now');
@@ -106,7 +113,7 @@ try {
     $revisar();
     $k = fn(string $tipo, Reproductor $r): string => $tipo . ':' . $r->getId();
     $ver('desconectado hace 10 min, en horario: urgente', $abierto($k('reproductor_desconectado', $desconectado)));
-    $ver('desconectado hace 3 min: todavía no', !$abierto($k('reproductor_desconectado', $corto)));
+    $ver('sin señal hace 1 min (el panel todavía lo muestra conectado): todavía no', !$abierto($k('reproductor_desconectado', $corto)));
     $ver('nunca dio señal, dado de alta hace 2 h', $abierto($k('reproductor_sin_registrar', $sinRegistrar)));
     $ver('recién dado de alta: todavía no', !$abierto($k('reproductor_sin_registrar', $recien)));
     $ver('85 °C: temperatura alta', $abierto($k('temperatura_alta', $caliente)));
@@ -135,6 +142,28 @@ try {
     $ver('marcar uno solo resta uno', $avisos->contadorPara($u2)['no_leidos'] === $c1['no_leidos'] - 1);
     $ver('el panel pone primero lo que no leyó', $avisos->panelPara($u2)[0][1] === false);
 
+    // 3b. En el momento en que cambia la conexión, sin esperar la revisión.
+    $con->executeStatement('UPDATE reproductor SET ultimo_heartbeat = ? WHERE id = ?',
+        [(new DateTimeImmutable('-4 minutes'))->format('Y-m-d H:i:s'), $corto->getId()]);
+    $em->clear();
+    $conexion->avisar([$corto->getId()], SPUI\Service\ConexionPublisherService::DESCONECTADO);
+    $ver('al marcarse desconectado, el aviso se abre en el momento', $abierto($k('reproductor_desconectado', $corto)));
+    $con->executeStatement('UPDATE reproductor SET ultimo_heartbeat = NOW() WHERE id = ?', [$corto->getId()]);
+    $em->clear();
+    $conexion->avisar([$corto->getId()], SPUI\Service\ConexionPublisherService::CONECTADO);
+    $ver('y al volver, se cierra en el momento', !$abierto($k('reproductor_desconectado', $corto)));
+
+    // 3c. Recién arrancado, el diagnóstico vacío no cierra el problema.
+    $em->persist((new EventoReproductor())->setReproductor($em->getReference(Reproductor::class, $problema->getId()))
+        ->setUid(bin2hex(random_bytes(8)))->setTipo('arranque')->setNivel('info')->setMensaje('Arrancó (prueba).')
+        ->setOrigen(EventoReproductor::ORIGEN_PI));
+    $em->flush();
+    $con->executeStatement("UPDATE reproductor SET diagnostico = NULL WHERE id = ?", [$problema->getId()]);
+    $revisar();
+    $ver('arrancó hace instantes y todavía no informa nada: el problema sigue abierto', $abierto($k('problema_informado', $problema)));
+    $con->executeStatement("UPDATE evento_reproductor SET recibido_en = ? WHERE reproductor_id = ? AND tipo = 'arranque'",
+        [(new DateTimeImmutable('-4 minutes'))->format('Y-m-d H:i:s'), $problema->getId()]);
+
     // 4. Se cierran.
     $v = $avisos->contadorPara($u1)['v'];
     $con->executeStatement('UPDATE reproductor SET ultimo_heartbeat = NOW() WHERE id IN (?, ?)', [$desconectado->getId(), $sinRegistrar->getId()]);
@@ -142,7 +171,6 @@ try {
     $revisar();
     $ver('a 78 °C sigue abierto (se cierra bajo 75 °C)', $abierto($k('temperatura_alta', $caliente)));
     $lectura($caliente, 74.0);
-    $con->executeStatement("UPDATE reproductor SET diagnostico = NULL WHERE id = ?", [$problema->getId()]);
     $con->executeStatement('DELETE FROM telemetria WHERE reproductor_id = ?', [$cpu->getId()]);
     $cacheAuth->deleteItem('spui_auth_intentos_fallidos');
     $revisar();
@@ -150,7 +178,7 @@ try {
     $ver('dio su primera señal: se cierra', !$abierto($k('reproductor_sin_registrar', $sinRegistrar)));
     $ver('a 74 °C: se cierra', !$abierto($k('temperatura_alta', $caliente)));
     $ver('sin CPU alta: se cierra', !$abierto($k('cpu_alta', $cpu)));
-    $ver('sin problemas informados: se cierra', !$abierto($k('problema_informado', $problema)));
+    $ver('pasados los 3 min del arranque, sin problemas informados: se cierra', !$abierto($k('problema_informado', $problema)));
     $ver('sin intentos inválidos: se cierra', !$abierto('clave_invalida'));
     $ver('la versión subió (la campana se entera)', $avisos->contadorPara($u1)['v'] > $v);
     $cerrado = $con->fetchOne('SELECT cerrado_en FROM aviso WHERE clave = ?', [$k('reproductor_desconectado', $desconectado)]);
@@ -159,6 +187,7 @@ try {
     if ($ids !== []) {
         $lista = implode(',', array_map('intval', $ids));
         $con->executeStatement("DELETE FROM aviso WHERE entidad_tipo = 'reproductor' AND entidad_id IN ($lista)");
+        $con->executeStatement("DELETE FROM evento_reproductor WHERE reproductor_id IN ($lista)");
         $con->executeStatement("DELETE FROM telemetria WHERE reproductor_id IN ($lista)");
         $con->executeStatement('DELETE FROM pantalla WHERE nombre LIKE ?', [MARCA . '%']);
         $con->executeStatement("DELETE FROM reproductor WHERE id IN ($lista)");

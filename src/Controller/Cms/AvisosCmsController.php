@@ -50,7 +50,7 @@ final class AvisosCmsController extends AbstractController
     public function leido(int $id, Request $request): Response
     {
         if ($r = $this->denegarSiCsrfInvalido($request)) { return $r; }
-        $this->avisos->marcarLeidos($this->usuarioId(), [$id]);
+        $this->avisos->marcarLeidos($this->usuarioId(), [$id], $this->pestana($request));
         return $this->json($this->avisos->contadorPara($this->usuarioId()));
     }
 
@@ -58,8 +58,15 @@ final class AvisosCmsController extends AbstractController
     public function leidos(Request $request): Response
     {
         if ($r = $this->denegarSiCsrfInvalido($request)) { return $r; }
-        $this->avisos->marcarLeidos($this->usuarioId());
+        $this->avisos->marcarLeidos($this->usuarioId(), null, $this->pestana($request));
         return $this->json($this->avisos->contadorPara($this->usuarioId()));
+    }
+
+    /** La pestaña que marcó (core/campana.js): la señal la ignora. Sólo letras y números. */
+    private function pestana(Request $request): ?string
+    {
+        $p = (string) $request->request->get('_pestana', '');
+        return preg_match('/^[a-z0-9]{4,16}$/', $p) ? $p : null;
     }
 
     private function usuarioId(): int

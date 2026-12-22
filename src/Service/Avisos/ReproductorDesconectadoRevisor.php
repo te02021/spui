@@ -9,32 +9,38 @@ use SPUI\Entity\Pantalla;
 use SPUI\Entity\Reproductor;
 use SPUI\Repository\ProgramacionEnergeticaRepository;
 use SPUI\Repository\ReproductorRepository;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
- * Un reproductor sin señal hace 5 minutos, cuando su pantalla tendría que
- * estar encendida. Más paciente que el estado del Dashboard (150 s): un corte
- * de Wi-Fi de dos minutos que se resuelve solo no merece un aviso urgente, y
- * una Pi apagada fuera de su horario tampoco (decisión de Mateo, 21/12/2026).
+ * Un reproductor desconectado cuando su pantalla tendría que estar encendida.
+ * Desconectado con el mismo criterio que el panel (SPUI_UMBRAL_CONEXION_SEG,
+ * Reproductor::estadoCalculado): la campana y la tarjeta van juntas
+ * (decisión de Mateo, 22/12/2026; el 21/12 eran 5 minutos y en la prueba se
+ * notaba la diferencia). Además se revisa en el momento en que cambia la
+ * conexión (ConexionPublisherService), no una vez por minuto. Una Pi apagada
+ * fuera de su horario sigue sin avisar.
  */
 final class ReproductorDesconectadoRevisor implements RevisorAvisos
 {
     use DatosReproductorTrait;
 
-    public const SIN_SENAL_SEG = 300;
+    public const TIPO = 'reproductor_desconectado';
 
     public function __construct(
         private readonly ReproductorRepository $reproductores,
         private readonly ProgramacionEnergeticaRepository $energia,
+        #[Autowire('%env(int:default:spui_umbral_conexion_default:SPUI_UMBRAL_CONEXION_SEG)%')]
+        private readonly int $umbralConexionSeg,
     ) {
     }
 
-    public function tipo(): string { return 'reproductor_desconectado'; }
+    public function tipo(): string { return self::TIPO; }
 
     public function revisar(DateTimeImmutable $ahora): iterable
     {
         foreach ($this->reproductores->findAll() as $r) {
             $hb = $r->getUltimoHeartbeat();
-            if ($hb === null || $ahora->getTimestamp() - $hb->getTimestamp() < self::SIN_SENAL_SEG) {
+            if ($hb === null || $ahora->getTimestamp() - $hb->getTimestamp() <= $this->umbralConexionSeg) {
                 continue;
             }
             if (!$this->enHorario($r, $ahora)) {

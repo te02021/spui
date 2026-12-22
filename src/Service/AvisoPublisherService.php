@@ -37,12 +37,25 @@ final class AvisoPublisherService
     ) {
     }
 
-    public function avisar(int $version): void
+    /**
+     * Con $leidosPor, la señal es de que ese usuario marcó avisos como leídos
+     * (22/12/2026): sólo sus pestañas vuelven a pedir el contador; las de los
+     * demás la ignoran, porque leído es de cada uno. $pestana es la que lo
+     * hizo: ya está al día y no vuelve a pedir nada.
+     */
+    public function avisar(int $version, ?int $leidosPor = null, ?string $pestana = null): void
     {
+        $mensaje = ['v' => $version];
+        if ($leidosPor !== null) {
+            $mensaje['leidos'] = $leidosPor;
+            if ($pestana !== null) {
+                $mensaje['pestana'] = $pestana;
+            }
+        }
         try {
             $client = new MqttClient($this->mqttHost, $this->mqttPort, 'spui-cms-avisos-' . bin2hex(random_bytes(4)));
             $client->connect($this->conexion(), useCleanSession: true);
-            $client->publish(self::TOPIC, json_encode(['v' => $version]), MqttClient::QOS_AT_MOST_ONCE, false);
+            $client->publish(self::TOPIC, json_encode($mensaje), MqttClient::QOS_AT_MOST_ONCE, false);
             $client->disconnect();
         } catch (\Throwable $e) {
             // Sin la señal, lo único que se pierde es que la campana se

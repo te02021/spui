@@ -147,11 +147,21 @@ final class AvisosService
         return $filas;
     }
 
-    /** @param list<int>|null $avisoIds null = todos los que ve hoy */
-    public function marcarLeidos(int $usuarioId, ?array $avisoIds = null): int
+    /**
+     * Marca como leídos y, si cambió algo, avisa a las otras pestañas y
+     * navegadores de ESE usuario (22/12/2026: en la prueba en la VM, el
+     * segundo navegador seguía mostrando el número).
+     *
+     * @param list<int>|null $avisoIds null = todos los que ve hoy
+     */
+    public function marcarLeidos(int $usuarioId, ?array $avisoIds = null, ?string $pestana = null): int
     {
         $avisoIds ??= array_map(static fn(Aviso $a) => (int) $a->getId(), $this->avisos->visibles());
-        return $this->lecturas->marcar($usuarioId, $avisoIds);
+        $n = $this->lecturas->marcar($usuarioId, $avisoIds);
+        if ($n > 0) {
+            $this->publisher->avisar($this->avisos->version(), $usuarioId, $pestana);
+        }
+        return $n;
     }
 
     private function volcar(Aviso $aviso, AvisoDetectado $d): void
