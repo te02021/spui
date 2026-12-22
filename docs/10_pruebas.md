@@ -514,6 +514,24 @@ Análisis de las corridas en la VM, con la comparación con desarrollo: `pruebas
 
 Las planillas completas de cada corrida se agregan debajo, con la fecha. La más reciente va primero.
 
+### 22/12/2026 — La página Avisos y silenciar (etapa 6a), en la VM y con la Pi
+
+**Condiciones.**
+- La VM de ensayo, con `9767c28` (la migración `Version20261222151443`), que también trae `9c0dfa3` (el edificio borrado se quita de la base en el momento), con `spui-telemetria` reiniciado.
+- La Pi del banco, en casa, con su cliente sin cambios. Mateo, con la página Avisos abierta en la PC y el celular.
+- Se siguió §6.11.
+
+| Prueba | Resultado |
+|---|---|
+| Aviso abierto | ✅ Al detener la Pi, «spui-pi-01 está desconectado» apareció en la página de los dos navegadores sin recargar, con sus chips; Ver llevó a Reproductores |
+| Silenciar sin motivo | ✅ El error apareció debajo del campo y no se silenció nada |
+| Silenciar | ✅ El aviso salió de «Abiertos» y de la campana en los dos navegadores, sin recargar |
+| Silenciados | ✅ El aviso, con quién lo silenció, cuándo y el motivo completo |
+| Quitar silencio | ✅ El aviso volvió a la campana de los dos; en «Todos», con los dos renglones |
+| Filtros | ✅ Edificio, «Sólo lo mío», buscador y los números de cada filtro coincidieron |
+| Se cierra solo | ✅ Al arrancar la Pi, el aviso pasó a «Cerrados» con cuándo se cerró y cuánto duró |
+| Edificio borrado (`9c0dfa3`) | ✅ Al borrar el único edificio elegido, la página mostró «Todos los edificios» y en la base `ambito_edificios` quedó vacío |
+
 ### 22/12/2026 — Qué te aparece en la campana (etapa 5), en la VM y con la Pi
 
 **Condiciones.**
