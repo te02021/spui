@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SPUI\Service;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\Persistence\ManagerRegistry;
 use SPUI\Entity\Aviso;
 use SPUI\Entity\PreferenciaNotificacion;
@@ -17,6 +18,11 @@ use SPUI\Repository\PreferenciaNotificacionRepository;
  * los edificios que eligió. Los avisos que no son de ningún edificio (tareas
  * automáticas detenidas, clave inválida, un reproductor sin pantallas) se ven
  * siempre: son del sistema entero (decisión de Mateo, 22/12/2026).
+ *
+ * Un edificio elegido no impide borrarlo (22/12/2026, también decisión de
+ * Mateo): al leer las preferencias se descartan los que ya no existen, y si no
+ * queda ninguno vale «Todos los edificios». Si no, quien eligió sólo ese
+ * edificio dejaba de ver todos los avisos de edificios sin enterarse.
  */
 final class PreferenciasService
 {
@@ -29,10 +35,23 @@ final class PreferenciasService
     ) {
     }
 
-    /** La del usuario, o una nueva con los valores por defecto (sin guardar). */
+    /**
+     * La del usuario, o una nueva con los valores por defecto (sin guardar),
+     * sin los edificios que ya no existen. El descarte queda guardado la
+     * próxima vez que se graba algo en la base.
+     */
     public function paraUsuario(int $usuarioId): PreferenciaNotificacion
     {
-        return $this->repo->deUsuario($usuarioId) ?? new PreferenciaNotificacion($usuarioId);
+        $p = $this->repo->deUsuario($usuarioId) ?? new PreferenciaNotificacion($usuarioId);
+        $elegidos = $p->getAmbitoEdificios();
+        if ($elegidos !== []) {
+            $existen = array_map('intval', $this->doctrine->getConnection('spui')->fetchFirstColumn(
+                'SELECT id FROM edificio WHERE id IN (?)', [$elegidos], [ArrayParameterType::INTEGER]));
+            if (count($existen) !== count($elegidos)) {
+                $p->setAmbitoEdificios(array_values(array_intersect($elegidos, $existen)));   // vacío: todos
+            }
+        }
+        return $p;
     }
 
     public function visiblePara(Aviso $aviso, PreferenciaNotificacion $p): bool

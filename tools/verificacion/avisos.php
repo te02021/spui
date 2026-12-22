@@ -73,6 +73,9 @@ try {
     // Infraestructura de prueba: un edificio, una ubicación y una pantalla
     // por reproductor (sin horario de energía: tendría que estar encendida).
     $ed = (new Edificio())->setNombre(MARCA)->setDescripcion('Temporal')->setActivo(true);
+    // Otro edificio, sin nada: para elegir uno que no es el de los avisos.
+    $otro = (new Edificio())->setNombre(MARCA . ' otro')->setDescripcion('Temporal')->setActivo(true);
+    $em->persist($otro);
     $ub = (new Ubicacion())->setEdificio($ed)->setSector(MARCA)->setActivo(true);
     $em->persist($ed); $em->persist($ub);
     $nuevo = function (string $nombre, ?string $hace) use ($em, $ub, &$ids): Reproductor {
@@ -163,12 +166,30 @@ try {
     $ver('y otro usuario los sigue viendo', in_array($k('temperatura_alta', $caliente), $claves($u2), true));
     $pref = $preferencias->paraUsuario($u3);
     $ver('lo guardado vuelve de la base', $pref->getId() !== null && !$pref->verEnCampana('rendimiento') && $pref->verEnCampana('conexion'));
-    $pref->setAmbitoEdificios([PHP_INT_MAX]);   // un edificio que no es el de la prueba
+    $pref->setAmbitoEdificios([$otro->getId()]);   // un edificio que no es el de la prueba
     $preferencias->guardar($pref);
     $em->clear();
     $vistas = $claves($u3);
     $ver('con otro edificio elegido no ve los del edificio de la prueba', !in_array($k('reproductor_desconectado', $desconectado), $vistas, true)
         && !in_array($k('problema_informado', $problema), $vistas, true));
+    // Un edificio elegido que se borró no limita nada (22/12/2026).
+    $pref = $preferencias->paraUsuario($u3);
+    $pref->setAmbitoEdificios([$otro->getId(), PHP_INT_MAX]);
+    $preferencias->guardar($pref);
+    $em->clear();
+    $ver('de dos elegidos, uno borrado: vale el que queda', $preferencias->paraUsuario($u3)->getAmbitoEdificios() === [$otro->getId()]
+        && !in_array($k('reproductor_desconectado', $desconectado), $claves($u3), true));
+    $pref = $preferencias->paraUsuario($u3);
+    $pref->setAmbitoEdificios([PHP_INT_MAX]);
+    $preferencias->guardar($pref);
+    $em->clear();
+    $ver('el único elegido, borrado: vale «Todos los edificios»', $preferencias->paraUsuario($u3)->todosLosEdificios()
+        && in_array($k('reproductor_desconectado', $desconectado), $claves($u3), true));
+    $pref = $preferencias->paraUsuario($u3);
+    $pref->setAmbitoEdificios([$otro->getId()]);
+    $preferencias->guardar($pref);
+    $em->clear();
+    $vistas = $claves($u3);
     $ver('pero el de la clave inválida, que no es de ningún edificio, sí', in_array('clave_invalida', $vistas, true));
     $antesU3 = $avisos->contadorPara($u3)['no_leidos'];
     $avisos->marcarLeidos($u3);
@@ -238,7 +259,7 @@ try {
         $con->executeStatement("DELETE FROM reproductor WHERE id IN ($lista)");
     }
     $con->executeStatement('DELETE u FROM ubicacion u JOIN edificio e ON e.id = u.edificio_id WHERE e.nombre = ?', [MARCA]);
-    $con->executeStatement('DELETE FROM edificio WHERE nombre = ?', [MARCA]);
+    $con->executeStatement('DELETE FROM edificio WHERE nombre IN (?, ?)', [MARCA, MARCA . ' otro']);
     // Los intentos con clave inválida de antes de la prueba, como estaban; y
     // el aviso de la prueba, si no había ninguno real.
     if ($intentosAntes !== null) {
