@@ -98,12 +98,15 @@ $sh = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'desplegar-vm.sh')) -repla
 
 # Lo de SPUI que vive en el monorepo y no viaja con la app (el caso real: la
 # ruta de eventos en security.yaml, 16/12/2026). La VM compara con lo suyo.
-$archivos = 'config/packages/security.yaml', 'config/packages/doctrine.yaml', 'config/packages/asset_mapper.yaml', 'importmap.php'
+# doctrine.yaml no: la VM arma la conexión con sus propias variables
+# (DATABASE_BASE_URL), y si faltara la de SPUI el panel no andaría, que se ve.
+# Las comillas simples y dobles cuentan igual (la VM escribe unas, la PC otras).
+$archivos = 'config/packages/security.yaml', 'config/packages/asset_mapper.yaml', 'importmap.php'
 $texto = foreach ($f in $archivos) {
     "### $f"
     $ruta = Join-Path $mono $f
     if (Test-Path $ruta) {
-        Get-Content $ruta -Encoding UTF8 | ForEach-Object { $_.Trim() } | Where-Object { $_ -match 'spui' -and $_ -notmatch '^(#|//|\*)' }
+        Get-Content $ruta -Encoding UTF8 | ForEach-Object { $_.Trim() -replace "'", '"' } | Where-Object { $_ -match 'spui' -and $_ -notmatch '^(#|//|\*)' }
     }
 }
 [IO.File]::WriteAllText($lineas, (($texto -join "`n") + "`n"), $sinBom)

@@ -102,7 +102,11 @@ $script = @(
     'echo "PID antes=$antes despues=$despues estado=$(systemctl is-active spui)"',
     '[ "$(systemctl is-active spui)" = active ] || exit 11',
     '[ "$despues" != "$antes" ] && [ "$despues" != 0 ] || exit 12',
-    'journalctl -u spui -o cat --no-pager -n 50 | grep "SPUI Client iniciado" | tail -1'
+    # La linea de arranque del proceso NUEVO (por su PID): a los 3 s puede no
+    # haberla escrito todavia, y sin el filtro salia la del arranque anterior
+    # (22/12/2026: mostraba otra version que la que se acababa de copiar).
+    'for i in $(seq 1 20); do l=$(journalctl -u spui _PID=$despues -o cat --no-pager | grep "SPUI Client iniciado" | tail -1); [ -n "$l" ] && break; sleep 1; done',
+    'echo "${l:-(el proceso nuevo todavia no anoto su arranque: ver journalctl -u spui -f)}"'
 ) -join "`n"
 $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($script))
 

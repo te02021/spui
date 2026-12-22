@@ -192,7 +192,7 @@ paso 'Monorepo (no viaja con la app)'
 DISTINTOS=''
 while IFS= read -r f; do
     ESPERADAS=$(awk -v t="### $f" '$0 == t { on = 1; next } /^### / { on = 0 } on' "$MONO")
-    ACTUALES=$(grep -i spui "$RAIZ/$f" 2>/dev/null | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | grep -vE '^(#|//|\*)')
+    ACTUALES=$(grep -i spui "$RAIZ/$f" 2>/dev/null | sed "s/^[[:space:]]*//; s/[[:space:]]*\$//; s/'/\"/g" | grep -vE '^(#|//|\*)')
     if [ "$ESPERADAS" != "$ACTUALES" ]; then
         DISTINTOS="$DISTINTOS $f"
         echo "$f: las líneas de SPUI no son las de la PC"
