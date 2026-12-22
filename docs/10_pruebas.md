@@ -514,6 +514,22 @@ Análisis de las corridas en la VM, con la comparación con desarrollo: `pruebas
 
 Las planillas completas de cada corrida se agregan debajo, con la fecha. La más reciente va primero.
 
+### 22/12/2026 — Qué te aparece en la campana (etapa 5), en la VM y con la Pi
+
+**Condiciones.**
+- La VM de ensayo, con `34b19a5` (la migración `Version20261222134641`) y después `256b5e3`, que suma que un edificio borrado deja de contar (`aa0dc39`), que la página se abre en el primer error (`9678857`) y que el QR nunca lleva una dirección de loopback (`256b5e3`).
+- La Pi del banco, en casa, con su cliente sin cambios. Mateo, con el panel abierto en la PC y el celular.
+- Se siguió §6.10.
+
+| Prueba | Resultado |
+|---|---|
+| Aviso abierto | ✅ Al detener la Pi, el aviso apareció en la campana unos segundos después de que la tarjeta pasó a Desconectado |
+| Apagar un tipo | ✅ Con Conexión en No, el número se fue de la campana, sin recargar |
+| Sin edificio | ✅ Con `34b19a5`, el error apareció debajo de la lista y la campana siguió igual, pero la página volvía arriba de todo, como un guardado correcto. Con `256b5e3`, la página se abre en el error |
+| Otro edificio | ✅ Los avisos desaparecieron y el pie de la campana dijo cuántos quedaron ocultos; el texto lleva a Notificaciones |
+| El edificio de la Pi | ✅ El aviso volvió |
+| Edificio borrado (`256b5e3`) | ✅ Con sólo `Prueba etapa 5` elegido, el aviso quedó oculto; el edificio se borró sin ningún aviso, y al recargar el aviso volvió y Notificaciones mostró «Todos los edificios». En la base quedaba `[14]` (el edificio borrado, sin efecto): desde `9c0dfa3` se quita en el momento |
+
 ### 22/12/2026 — La campana (etapa 4), en la VM y con la Pi
 
 **Condiciones.**
