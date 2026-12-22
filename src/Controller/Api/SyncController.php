@@ -20,8 +20,8 @@ use SPUI\Enum\TipoContenido;
 use SPUI\Repository\AlertaEmergenciaRepository;
 use SPUI\Repository\CronogramaItemRepository;
 use SPUI\Repository\ProgramacionEnergeticaRepository;
-use SPUI\Repository\ProgramacionRepository;
 use SPUI\Service\ConexionPublisherService;
+use SPUI\Service\ContenidoPantallaService;
 use SPUI\Service\HistorialReproductorService;
 use SPUI\Service\HorarioProgramacionService;
 use SPUI\Service\ReinicioRemotoService;
@@ -46,7 +46,6 @@ class SyncController extends AbstractController
 {
     public function __construct(
         private readonly ReproductorAuthService $authService,
-        private readonly ProgramacionRepository $progRepo,
         private readonly AlertaEmergenciaRepository $alertaRepo,
         private readonly CronogramaItemRepository $cronogramaItemRepo,
         private readonly ProgramacionEnergeticaRepository $energiaRepo,
@@ -62,6 +61,7 @@ class SyncController extends AbstractController
         private readonly HistorialReproductorService $historial,
         private readonly RateLimiterFactory $spuiReproductorEventosLimiter,
         private readonly ReinicioRemotoService $reinicio,
+        private readonly ContenidoPantallaService $contenido,
         #[Autowire('%env(int:default:spui_umbral_conexion_default:SPUI_UMBRAL_CONEXION_SEG)%')]
         private readonly int $umbralConexionSeg,
     ) {}
@@ -121,16 +121,10 @@ class SyncController extends AbstractController
         $pantallasData = [];
         $proximoCambio = null;
         foreach ($reproductor->getPantallas() as $pantalla) {
-            $vigentes     = $this->progRepo->findVigentesParaPantalla($pantalla);
-            $progActiva   = $this->resolverProgramacionActiva($vigentes, $ahora);
-
-            // Si la playlist de la regla no tiene nada que mostrar (todos sus
-            // contenidos archivados o vencidos), la pantalla cae a su playlist
-            // de respaldo, como si no hubiera regla, y no a la pantalla de espera.
-            $playlist = $progActiva?->getPlaylist();
-            if (($playlist === null || $playlist->getItemsVigentes($ahora) === []) && $pantalla->getPlaylistFallback() !== null) {
-                $playlist = $pantalla->getPlaylistFallback();
-            }
+            // Regla en horario, o la playlist de respaldo si la regla no tiene
+            // nada vigente: ContenidoPantallaService, el mismo criterio que el
+            // aviso «pantalla sin contenido» (diciembre 2026).
+            ['vigentes' => $vigentes, 'regla' => $progActiva, 'playlist' => $playlist] = $this->contenido->resolver($pantalla, $ahora);
             $playlistData = $playlist !== null ? $this->serializePlaylist($playlist, $request, $ahora) : null;
 
             // El próximo cambio también es el vencimiento de un ítem de lo que
@@ -312,19 +306,6 @@ class SyncController extends AbstractController
     }
 
     // -------------------------------------------------------------------------
-
-    /** @param Programacion[] $vigentes las de findVigentesParaPantalla(), ya ordenadas por prioridad */
-    private function resolverProgramacionActiva(array $vigentes, DateTimeImmutable $ahora): ?Programacion
-    {
-        // Gana la primera que está en horario.
-        foreach ($vigentes as $prog) {
-            if ($this->horario->dentroDelHorario($prog, $ahora)) {
-                return $prog;
-            }
-        }
-
-        return null;
-    }
 
     /**
      * Horario energético de la pantalla, un elemento por día configurado.

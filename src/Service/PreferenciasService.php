@@ -26,8 +26,12 @@ use SPUI\Repository\PreferenciaNotificacionRepository;
  */
 final class PreferenciasService
 {
-    /** Las categorías que hoy tienen avisos: sólo esas se ofrecen en la página (decisión del 22/12). */
-    public const CATEGORIAS_CON_AVISOS = ['conexion', 'rendimiento', 'problemas_pi', 'seguridad', 'sistema'];
+    /**
+     * Las categorías que hoy tienen avisos, en el orden de Aviso::CATEGORIAS:
+     * sólo esas se ofrecen en la página (decisión del 22/12). La etapa 6b-1
+     * sumó «Pantallas sin contenido», «Programación» y «Acciones remotas».
+     */
+    public const CATEGORIAS_CON_AVISOS = ['conexion', 'sin_contenido', 'rendimiento', 'problemas_pi', 'seguridad', 'sistema', 'programacion', 'acciones'];
 
     public function __construct(
         private readonly PreferenciaNotificacionRepository $repo,

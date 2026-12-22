@@ -153,6 +153,26 @@ class EventoReproductorRepository extends ServiceEntityRepository
         return $porId;
     }
 
+    /**
+     * Los arranques de todos los reproductores desde esa fecha (por la hora de
+     * la Pi), con su reproductor, del más viejo al más nuevo. Para el aviso de
+     * reinicios inesperados (diciembre 2026).
+     *
+     * @return list<EventoReproductor>
+     */
+    public function arranquesDesde(DateTimeImmutable $desde): array
+    {
+        return $this->createQueryBuilder('e')
+            ->addSelect('r')
+            ->join('e.reproductor', 'r')
+            ->where("e.tipo = 'arranque'")
+            ->andWhere('e.ocurridoEn >= :desde')
+            ->setParameter('desde', $desde)
+            ->orderBy('e.ocurridoEn', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
+
     /** Borra los anteriores a esa fecha (mantenimiento). Devuelve cuántos. */
     public function purgarAnterioresA(DateTimeImmutable $corte): int
     {

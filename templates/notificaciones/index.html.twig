@@ -16,9 +16,12 @@
 {% set ayudas = {
     conexion: 'Un reproductor desconectado en su horario de encendido, o que nunca dio señal.',
     rendimiento: 'Temperatura alta o CPU alta de un reproductor.',
-    problemas_pi: 'Lo que informa un reproductor: por ejemplo, que la pantalla no responde al apagado programado.',
+    problemas_pi: 'Lo que informa un reproductor (por ejemplo, que la pantalla no responde al apagado programado), o que se reinició solo más de dos veces en un día.',
     seguridad: 'Pedidos con una clave que no es válida.',
     sistema: 'Las tareas automáticas del servidor detenidas.',
+    sin_contenido: 'Una pantalla que en su horario no tiene nada para mostrar, sin playlist de respaldo, o una playlist en uso sin contenidos vigentes.',
+    programacion: 'Una regla activa que no llega a ninguna pantalla activa.',
+    acciones: 'Un reinicio pedido desde el panel que no volvió, terminó con problemas nuevos o no se pudo confirmar.',
 } %}
 
 {% block body %}

@@ -7,8 +7,8 @@ namespace SPUI\Service\Avisos;
 use DateTimeImmutable;
 use SPUI\Entity\Pantalla;
 use SPUI\Entity\Reproductor;
-use SPUI\Repository\ProgramacionEnergeticaRepository;
 use SPUI\Repository\ReproductorRepository;
+use SPUI\Service\EnergiaPantallaService;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
@@ -28,7 +28,7 @@ final class ReproductorDesconectadoRevisor implements RevisorAvisos
 
     public function __construct(
         private readonly ReproductorRepository $reproductores,
-        private readonly ProgramacionEnergeticaRepository $energia,
+        private readonly EnergiaPantallaService $energia,
         #[Autowire('%env(int:default:spui_umbral_conexion_default:SPUI_UMBRAL_CONEXION_SEG)%')]
         private readonly int $umbralConexionSeg,
     ) {
@@ -64,10 +64,9 @@ final class ReproductorDesconectadoRevisor implements RevisorAvisos
     }
 
     /**
-     * Si alguna de sus pantallas activas tendría que estar encendida ahora,
-     * con el mismo criterio que la Pi (pi-client/spui/energia.py): sin regla
-     * para hoy, encendida; encendido igual a apagado, apagada todo el día.
-     * Sin pantallas activas, no hay horario que lo excuse.
+     * Si alguna de sus pantallas activas tendría que estar encendida ahora
+     * (EnergiaPantallaService, el criterio de la Pi). Sin pantallas activas,
+     * no hay horario que lo excuse.
      */
     private function enHorario(Reproductor $r, DateTimeImmutable $ahora): bool
     {
@@ -75,19 +74,8 @@ final class ReproductorDesconectadoRevisor implements RevisorAvisos
         if ($activas === []) {
             return true;
         }
-        $dia = (int) $ahora->format('N');
-        $hora = $ahora->format('H:i');
         foreach ($activas as $p) {
-            $regla = $this->energia->findByPantallaIndexadoPorDia($p)[$dia] ?? null;
-            if ($regla === null) {
-                return true;
-            }
-            $enciende = $regla->getHoraEncendido()?->format('H:i') ?? '00:00';
-            $apaga = $regla->getHoraApagado()?->format('H:i') ?? '23:59';
-            $encendida = $enciende <= $apaga
-                ? $enciende <= $hora && $hora < $apaga
-                : $hora >= $enciende || $hora < $apaga;
-            if ($encendida) {
+            if ($this->energia->encendida($p, $ahora)) {
                 return true;
             }
         }

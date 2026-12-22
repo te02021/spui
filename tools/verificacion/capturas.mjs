@@ -177,7 +177,7 @@ async function revisarDom(page, alcance, esCelular) {
     if (r.desborde && esCelular) aviso(`scroll horizontal: la página mide ${r.desborde.ancho}px en una ventana de ${r.desborde.ventana}px (${r.desborde.culpables.join(', ')})`);
 }
 
-async function capturar(page, vista, nombre, alcance) {
+async function capturar(page, vista, nombre, alcance, agrandar = true) {
     const archivo = path.join(SALIDA, vista, `${String(capturas.length + 1).padStart(3, '0')}-${nombre}.png`);
     if (!alcance) {
         await page.screenshot({ path: archivo, fullPage: true, animations: 'disabled' });
@@ -187,7 +187,7 @@ async function capturar(page, vista, nombre, alcance) {
     // Un modal con scroll interno sólo mostraría la parte visible: se agranda
     // la ventana a la altura real de su contenido, se captura y se restaura.
     const original = page.viewportSize();
-    const extra = await page.evaluate((sel) => {
+    const extra = !agrandar ? 0 : await page.evaluate((sel) => {
         const raiz = document.querySelector(sel);
         let max = 0;
         for (const e of [raiz, ...raiz.querySelectorAll('*')]) max = Math.max(max, e.scrollHeight - e.clientHeight);
@@ -228,11 +228,31 @@ async function revisarCampana(page, vista, esCelular) {
     console.log('  campana');
     const boton = page.locator('[data-spui-campana] > [data-spui-desp]');
     if (!await boton.count()) { falla('no está la campana en el encabezado'); return; }
-    await boton.click();
-    await page.locator('#spui-campana-panel .spui-campana-lista, #spui-campana-panel .spui-campana-vacio').first().waitFor({ timeout: 5000 });
+    const abrir = async () => {
+        await boton.click();
+        await page.locator('#spui-campana-panel .spui-campana-lista, #spui-campana-panel .spui-campana-vacio').first().waitFor({ timeout: 5000 });
+    };
+    await abrir();
     await revisarDom(page, '#spui-campana-panel', esCelular);
-    await capturar(page, vista, 'campana', '#spui-campana-panel');
+    // Con muchos avisos la lista tiene su propia barra (alto máximo 32rem) y
+    // sólo se vería una parte. Agrandar la ventana con la campana abierta la
+    // cierra (desplegable.js cierra todo al cambiar el tamaño, 22/12/2026):
+    // se mide, se cierra, se agranda, se abre otra vez y se captura entera.
+    const original = page.viewportSize();
+    const necesario = await page.evaluate(() => {
+        const p = document.querySelector('#spui-campana-panel');
+        return Math.ceil(p.getBoundingClientRect().top + p.scrollHeight + 40);
+    });
+    if (necesario > original.height) {
+        await page.keyboard.press('Escape');
+        await page.setViewportSize({ width: original.width, height: necesario });
+        await page.waitForTimeout(250);
+        await abrir();
+    }
+    await page.evaluate(() => { document.querySelector('#spui-campana-panel').style.maxHeight = 'none'; });
+    await capturar(page, vista, 'campana', '#spui-campana-panel', false);
     await page.keyboard.press('Escape');
+    if (necesario > original.height) await page.setViewportSize(original);
 }
 
 /** Un botón representativo por tipo de modal (crear, ver, editar, ítems…). */

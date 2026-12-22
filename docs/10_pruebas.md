@@ -1317,7 +1317,7 @@ Si en vez de pasar la Pi a la PC (§6.2, pasos 3 a 5) se lleva la rama a la VM, 
    for r in sync eventos; do curl -s -o /dev/null -w "$r %{http_code}\n" -X POST https://<nombre_vm>.<tailnet>.ts.net/Intranet/public/api/spui/reproductores/$r; done
    ```
    Los dos tienen que dar `401`. Un `302` en `eventos` es que falta el paso 3. En el panel (Ctrl+F5): Reproductores → **Más** tiene **Historial**, **Reiniciar reproductor** y **Reiniciar equipo**.
-5. **La Pi,** que sigue apuntando a la VM: §6.2, pasos 1 y 2 (`deploy.ps1` y comprobar `spui-reiniciar`). A los dos minutos, en el Historial de `spui-pi-01` en la VM aparece «Arrancó…». Después, §6.3 a §6.5 y §6.8 a §6.11 en el panel de la VM.
+5. **La Pi,** que sigue apuntando a la VM: §6.2, pasos 1 y 2 (`deploy.ps1` y comprobar `spui-reiniciar`). A los dos minutos, en el Historial de `spui-pi-01` en la VM aparece «Arrancó…». Después, §6.3 a §6.5 y §6.8 a §6.12 en el panel de la VM.
 6. **Volver la VM al piloto:**
    ```bash
    cd /var/www/html/Intranet/apps/spui
@@ -1401,7 +1401,21 @@ Lo que **no** se prueba acá: un TV con el volumen del TV en 0 o muteado sigue m
 
 **Qué no prueba:** que un aviso silenciado no se reabre con la revisión de cada minuto, ni que las cantidades de los filtros coincidan con la lista; los cubre `tools/verificacion/avisos.php`.
 
-### 6.12. Si algo no anda
+### 6.12. Pantallas, playlists, reglas y reinicios en la campana (etapa 6b-1)
+
+**Qué demuestra:** que la campana avisa cuando una pantalla se queda sin nada para mostrar, cuando una playlist en uso no tiene contenidos, cuando una regla no llega a ninguna pantalla y cuando un reinicio termina mal o la Pi se reinicia sola; y que lo que se arregla en el panel cierra su aviso **en el momento de guardar**.
+
+1. **La VM y la Pi:** `tools\despliegue\Llevar a la VM.cmd` (`11` §1.1). No hay migraciones; reinicia `spui-telemetria` porque cambió su código. Cuando pregunta por la Pi, **s** (cambió `deploy.ps1`): al final, la línea «SPUI Client iniciado (versión …)» tiene que traer **el commit que se acaba de llevar**, no el anterior.
+2. **Preparación:** el panel de la VM en **dos navegadores** (la PC y el celular), Ctrl+F5. La pantalla de `spui-pi-01` en **horario de encendido** (Energía). En **Ajustes de notificaciones** están los 8 tipos, con los nuevos **Pantallas sin contenido**, **Programación** y **Acciones remotas**, todos en **Sí**, y **Todos los edificios**.
+3. **Sin playlist de respaldo.** Anotar qué playlist de respaldo tiene la pantalla de `spui-pi-01` (Pantallas → **Editar**). Elegir **— ninguna: muestra la pantalla de espera —** y **Guardar**. **En el momento**, sin recargar, en las dos campanas: ««<la pantalla>» no tiene playlist de respaldo» (Atención). Si en ese momento ninguna regla de Programación está en horario con contenidos, además ««<la pantalla>» no tiene nada para mostrar» (Urgente), y el TV pasa a la pantalla de espera. Volver a poner la playlist anotada y **Guardar**: los avisos se van en el momento y el TV vuelve a lo suyo.
+4. **Una playlist en uso sin contenidos.** Playlists → nueva, `Prueba 6b`, sin contenidos. Programación → nueva regla para la pantalla de `spui-pi-01`, con la playlist `Prueba 6b`, desde hoy, de 00:00 a 23:59, todos los días, **Guardar**. En el momento: «La playlist «Prueba 6b» no tiene contenidos para mostrar», con «No tiene contenidos.» y «La usa: una regla para la pantalla «<la pantalla>».». El TV sigue mostrando su playlist de respaldo (la regla no tiene nada que mostrar). **Eliminar** la regla: el aviso se va en el momento.
+5. **Una regla que no llega a ninguna pantalla.** Edificios → nuevo, `Prueba 6b`, sin ubicaciones. Programación → nueva regla para el **edificio** `Prueba 6b`, con cualquier playlist que tenga contenidos, desde hoy, **Guardar**. En el momento, en «Programación»: «Una regla de «<la playlist>» no llega a ninguna pantalla», con «Es para el edificio «Prueba 6b», que no tiene pantallas.». **Eliminar** la regla: se va. Después, eliminar el edificio y la playlist `Prueba 6b`.
+6. **Un reinicio que no volvió.** Como en §6.4, paso 4: tener lista `ssh -t mateo@spui-pi-01 "sudo systemctl stop spui"`, **Más → Reiniciar reproductor** y, apenas la tarjeta dice que la Pi lo recibió, correr el comando. A los 5 minutos del pedido, junto con el chip **Reinicio: no volvió**, en las dos campanas: ««spui-pi-01» no volvió del reinicio» (Urgente, **Acciones remotas**), con «No volvió en 5 minutos.». Abrir el chip y tocar **Entendido**: el chip y el aviso se van **juntos, en el momento**, también en el otro navegador. Después, `ssh -t mateo@spui-pi-01 "sudo systemctl start spui"` (la Pi avisa que volvió por el pedido y el reinicio se reabre, como en §6.4: es lo esperado).
+7. **Se reinició solo.** Tres veces, con un minuto entre una y otra: `ssh -t mateo@spui-pi-01 "sudo systemctl kill -s KILL spui"` (el TV se pone en negro unos 15 s y vuelve: systemd lo levanta a los 10 s). Uno o dos minutos después del tercero, en las campanas: ««spui-pi-01» se reinició solo 3 veces en 24 horas» (Atención, **Problemas que informa la Pi**), con las tres horas y «el programa se cerró por un fallo», y «Mirá su Historial…». En el Historial, tres «Arrancó de nuevo: el programa anterior se cerró por un fallo». El aviso queda 24 horas: **Silenciarlo** desde Avisos con el motivo `Prueba de la etapa 6b-1`.
+
+**Qué no prueba:** «Da señal pero no actualiza su contenido» (en la Pi real hace falta que el heartbeat llegue y el sync no, y eso no se puede provocar sin tocar el servidor), «no confirmó» y «no se pudo», y que la revisión del minuto no duplica nada; los cubre `tools/verificacion/avisos_contenido.php`, que además pasa por el sync real.
+
+### 6.13. Si algo no anda
 
 | Qué pasa | Qué mirar |
 |---|---|

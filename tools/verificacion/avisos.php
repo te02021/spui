@@ -291,6 +291,8 @@ try {
     if ($ids !== []) {
         $lista = implode(',', array_map('intval', $ids));
         $con->executeStatement("DELETE FROM aviso WHERE entidad_tipo = 'reproductor' AND entidad_id IN ($lista)");
+        // Los de sus pantallas (sin respaldo, sin nada para mostrar: etapa 6b-1).
+        $con->executeStatement("DELETE a FROM aviso a JOIN pantalla p ON a.entidad_tipo = 'pantalla' AND a.entidad_id = p.id WHERE p.nombre LIKE ?", [MARCA . '%']);
         $con->executeStatement("DELETE FROM evento_reproductor WHERE reproductor_id IN ($lista)");
         $con->executeStatement("DELETE FROM telemetria WHERE reproductor_id IN ($lista)");
         $con->executeStatement('DELETE FROM pantalla WHERE nombre LIKE ?', [MARCA . '%']);

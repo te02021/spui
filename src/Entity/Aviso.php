@@ -34,7 +34,12 @@ class Aviso
         self::INFORMATIVO => 'Informativo',
     ];
 
-    /** Las 10 categorías de las preferencias (§3.4 del plan), en su orden. */
+    /**
+     * Las 10 categorías de los ajustes de notificaciones, en su orden.
+     * Agrupadas por sección del menú (decisión de Mateo, 22/12/2026): en
+     * «Programación» van los vencimientos de una regla y la regla que no llega
+     * a ninguna pantalla; en «Contenidos y QR», lo que vence de los dos.
+     */
     public const CATEGORIAS = [
         'conexion'      => 'Conexión de reproductores',
         'sin_contenido' => 'Pantallas sin contenido',
@@ -42,10 +47,10 @@ class Aviso
         'problemas_pi'  => 'Problemas que informa la Pi',
         'seguridad'     => 'Seguridad',
         'sistema'       => 'Sistema',
-        'venc_prog'     => 'Vencimientos de Programación',
-        'venc_qr'       => 'Vencimientos de QR',
-        'venc_contenido' => 'Vencimientos de contenidos',
-        'alertas'       => 'Alertas de emergencia',
+        'programacion'  => 'Programación',
+        'contenidos'    => 'Contenidos y QR',
+        'alertas'       => 'Alertas',
+        'acciones'      => 'Acciones remotas',
     ];
 
     #[ORM\Id]
