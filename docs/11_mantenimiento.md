@@ -54,7 +54,21 @@ sudo systemctl restart spui-telemetria
 
 La VM de ensayo (`08_pendientes_vm.md` §4.1) no tiene de dónde hacer `git pull`: los commits de la rama de trabajo están sólo en la PC de desarrollo, sin subir a GitHub. Se llevan en un **`git bundle`**, un archivo con los commits que el repo de la VM lee como si fuera un remoto. Lo demás es igual que en §1.
 
-**En la PC de desarrollo** (PowerShell):
+**Con el script (lo normal, desde el 22/12/2026):** doble clic en `tools\despliegue\Llevar a la VM.cmd`, o `.\tools\despliegue\llevar-a-vm.ps1` desde PowerShell en `apps\spui`.
+
+- **La primera vez** pregunta la VM, su usuario, la carpeta del monorepo y la Pi (Enter deja el valor sugerido). Se guardan en `%LOCALAPPDATA%\spui\llevar-a-vm.json`, fuera del repo; `-Configurar` los vuelve a preguntar.
+- **Cada vez** pregunta la rama (Enter: la abierta) y avisa si hay cambios sin commitear, que no viajan. Pide la contraseña de la VM dos veces (una para copiar y otra para entrar; con una llave SSH, ninguna) y la de `sudo` una.
+- **En la VM hace estos mismos pasos de abajo** (`tools/despliegue/desplegar-vm.sh`) y decide lo que antes se decidía a mano:
+  - frena si `git status` no sale vacío o si `merge --ff-only` se niega;
+  - corre las migraciones (si no hay nuevas, no hace nada) y dice cuáles;
+  - reinicia `spui-telemetria` sólo si cambió `src/`, `config/` o `migrations/`;
+  - si `asset-map:compile` da `Permission denied`, ofrece el arreglo de la ACL de abajo.
+- **Avisa lo que no viaja con la app:** compara las líneas de SPUI de `security.yaml`, `doctrine.yaml`, `asset_mapper.yaml` e `importmap.php` del monorepo con las de la PC, y prueba que `sync` y `eventos` contesten `401` sin clave. Un aviso ahí se corrige a mano (§1).
+- **Al final, un Resumen** (paso, resultado y detalle, con el commit de la vuelta atrás) para pegar en la bitácora. Termina en verde, con avisos para mirar o con una falla.
+- **La Pi:** si cambió `pi-client/` desde la última vez que se llevó con el script, pregunta si llevarlo con `pi-client\deploy.ps1` (§3). Sólo con la rama abierta en la PC y sin cambios sin commitear en `pi-client/`, porque `deploy.ps1` copia la carpeta tal como está.
+- **`-Simular`** arma todo en la PC y muestra los comandos de `scp` y `ssh` sin tocar la VM ni la Pi.
+
+**A mano (respaldo, si el script no anda).** En la PC de desarrollo (PowerShell):
 
 ```powershell
 cd C:\wamp64\www\intranet\apps\spui

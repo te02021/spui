@@ -145,6 +145,8 @@ Verificados contra código. Si algo "deja de andar", empezar por acá.
 
 32. **La historia de los avisos está en la página Avisos** (menú lateral, desde el 22/12/2026; `/spui/avisos`): abiertos, silenciados y cerrados, con cuánto duraron. Un aviso **silenciado** no aparece en la campana de nadie mientras su condición siga: si alguien pregunta por qué «la campana no avisa» algo que está pasando, mirar **Estado → Silenciados**, donde figura quién lo silenció y por qué. Silenciar y quitar el silencio quedan en `aviso_silencio`. Ver `06` §6.4.
 
+33. **Llevar la rama a la VM de ensayo es un doble clic** (desde el 22/12/2026): `tools\despliegue\Llevar a la VM.cmd` hace los pasos de `11` §1.1 y termina con un Resumen; los pasos a mano quedan de respaldo. Lo que no viaja con la app (las líneas de SPUI del monorepo) lo compara con la PC y lo avisa, pero no lo corrige.
+
 ---
 
 ## 4. Convención de placeholders — no escribir IPs concretas
