@@ -514,6 +514,24 @@ Análisis de las corridas en la VM, con la comparación con desarrollo: `pruebas
 
 Las planillas completas de cada corrida se agregan debajo, con la fecha. La más reciente va primero.
 
+### 22/12/2026 — La campana (etapa 4), en la VM y con la Pi
+
+**Condiciones.**
+- La VM de ensayo, con `775d005` (la migración `Version20261221175133`) y después `8622673`, con `spui-telemetria` reiniciado.
+- La Pi del banco, en casa, con su cliente sin cambios. Mateo, con el panel abierto en dos navegadores.
+- Se siguió §6.9.
+
+| Prueba | Resultado |
+|---|---|
+| Con `775d005`: desconectado | ⚠️ La campana se puso roja recién a los 5 minutos de la caída (08:28:49), con la tarjeta ya en Desconectado desde antes: era el criterio del 21/12. «Informa un problema» se cerró al reiniciar la Pi (08:31:49) y se volvió a abrir como nuevo al minuto (08:32:49). Marcar todo como leído no llegaba al otro navegador |
+| Con `8622673`: desconectado | ✅ La campana se puso roja en los dos navegadores **al mismo tiempo** que la tarjeta pasó a Desconectado, sin recargar |
+| Vuelve | ✅ El aviso se fue en el momento en que la tarjeta volvió a Conectado (aviso abierto de 10:20:54 a 10:21:19) |
+| Sin reabrir problemas | ✅ «Informa un problema» siguió abierto desde las 08:32:49, a través de dos reconexiones de la Pi (09:46 y 10:21) |
+| Leído en todas las pestañas | ✅ «Marcar todo como leído» en un navegador dejó sin número al otro, sin recargar |
+| Corte de luz (08:47 a 09:46) | ✅ La Pi quedó desconectada en horario de encendido: el aviso se abrió y se cerró solo al volver |
+
+**En el entorno de desarrollo (Playwright, 21 y 22/12):** el número subió sin recargar en dos navegadores, una pestaña oculta no hizo ningún pedido y se puso al día al volver, y **0 pedidos HTTP en 3 minutos** sin avisos nuevos.
+
 ### 21/12/2026 — Reinicio remoto con chip y modal (`c62271e`), a distancia
 
 **Condiciones.**
