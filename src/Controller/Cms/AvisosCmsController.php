@@ -87,7 +87,7 @@ final class AvisosCmsController extends AbstractController
                 + ['sin' => ['Sin edificio', ['edificio' => 'sin']]], $otros('edificio')),
             $filtro->grupo($contar, $request, 'mio', 'Mostrar', [
                 ''   => ['Todos los avisos', []],
-                'si' => ['Sólo lo mío', ['mio' => true]],
+                'si' => ['Según mis ajustes', ['mio' => true]],
             ], $otros('mio')),
         ];
         $criterio = array_merge(...array_map(static fn(array $g) => $g['criterio'], $grupos));

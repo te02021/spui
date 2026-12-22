@@ -56,7 +56,7 @@ final class NotificacionesCmsController extends AbstractController
                 : []);
             $this->preferencias->guardar($pref);
             $this->avisos->preferenciasCambiaron($id);
-            $this->addFlash('success', 'Preferencias guardadas.');
+            $this->addFlash('success', 'Ajustes de notificaciones guardados.');
             return $this->redirectToRoute('spui_cms_notificaciones');
         }
 

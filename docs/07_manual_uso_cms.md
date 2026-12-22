@@ -68,15 +68,15 @@ En el encabezado de todas las páginas, a la izquierda de tu nombre, hay una **c
 | **Clave inválida** (urgente) | En la última hora, algún equipo pidió datos con una clave que no es la vigente | Una hora sin intentos | Si nombra un reproductor que «usa la clave anterior», cargarle la nueva y reiniciarlo |
 | **Tareas automáticas detenidas** (urgente) | El proceso del servidor (`spui-telemetria`) que marca reproductores caídos, vence alertas, resume la telemetría y revisa estos avisos no corre hace más de dos horas | Vuelve a correr | Reiniciar el servicio `spui-telemetria` del servidor |
 
-**Elegir qué te aparece** (desde el 22/12/2026): en el menú de tu nombre, **Notificaciones** (también el enlace **Preferencias** al pie de la campana). Son sólo tuyas: no cambian lo que ven los demás.
+**Elegir qué te aparece** (desde el 22/12/2026): en el menú de tu nombre, **Ajustes de notificaciones** (también el botón del mismo nombre en la página Avisos y el enlace al pie de la campana). Son sólo tuyos: no cambian lo que ven los demás.
 
 - **Qué te aparece en la campana:** Sí o No para cada tipo — Conexión de reproductores, Temperatura y rendimiento, Problemas que informa la Pi, Seguridad y Sistema. De entrada están todos en Sí.
 - **De qué edificios:** **Todos los edificios**, o **Sólo estos edificios** y tocar los que te interesan (al menos uno: si no, al guardar la página se abre en ese lugar, con el aviso debajo de la lista, y no se guarda nada).
 - Los avisos que no son de ningún edificio (las tareas automáticas detenidas, una clave inválida, un reproductor sin pantallas) **te aparecen siempre**.
-- Un edificio se puede borrar aunque alguien lo tenga elegido: deja de contar en sus preferencias, y si era el único que había elegido, pasa a ver **todos los edificios**.
-- **Guardar** aplica los cambios en el momento, también en tus otras pestañas. Si hay avisos que no ves por lo que elegiste, el pie de la campana lo dice («2 avisos ocultos por tus preferencias») y lleva a esta página. «Marcar todo como leído» marca sólo los que ves: si después volvés a prender un tipo, sus avisos aparecen sin leer.
+- Un edificio se puede borrar aunque alguien lo tenga elegido: deja de contar en sus ajustes, y si era el único que había elegido, pasa a ver **todos los edificios**.
+- **Guardar** aplica los cambios en el momento, también en tus otras pestañas. Si hay avisos que no ves por lo que elegiste, el pie de la campana lo dice («2 avisos ocultos por tus ajustes») y lleva a esta página. «Marcar todo como leído» marca sólo los que ves: si después volvés a prender un tipo, sus avisos aparecen sin leer.
 
-**La historia: página Avisos** (desde el 22/12/2026): en el menú lateral, **Avisos** (también **Ver todos**, al pie de la campana). Muestra lo que sigue abierto y, con el filtro **Estado**, lo silenciado y lo que ya se resolvió, con cuándo se abrió y cuánto duró. Se puede filtrar por nivel, categoría y edificio, buscar por texto y elegir **Sólo lo mío** (lo que te muestra tu campana). Se actualiza sola.
+**La historia: página Avisos** (desde el 22/12/2026): en el menú lateral, **Avisos** (también **Ver todos**, al pie de la campana). Muestra lo que sigue abierto y, con el filtro **Estado**, lo silenciado y lo que ya se resolvió, con cuándo se abrió y cuánto duró. Se puede filtrar por nivel, categoría y edificio, buscar por texto y elegir **Según mis ajustes** (lo que te muestra tu campana). Se actualiza sola.
 
 - **Ver** lleva a donde se resuelve, como tocar el aviso en la campana.
 - **Silenciar** saca un aviso abierto de la campana **de todos**, mientras siga pasando. Hay que escribir el motivo (por ejemplo, «la pantalla está en reparación hasta el lunes»): queda en la tarjeta, con quién lo silenció y cuándo. Si el problema se resuelve y vuelve a pasar, aparece de nuevo.
@@ -551,7 +551,7 @@ Los datos se agrupan por hora: con una lectura por minuto, 7 días serían unos 
 - **En celular:** los botones son un poco más chicos y Guardar y Cancelar se reparten el ancho.
 - **Al elegir el tipo de un contenido nuevo,** sus campos aparecen desplegándose de a poco.
 
-**Encabezado:** a la derecha, el círculo con tus iniciales abre tu cuenta (nombre, email, **Notificaciones** —qué te aparece en la campana— y **Volver a la Intranet**). El CMS no tiene cierre de sesión propio: la sesión es la de la Intranet.
+**Encabezado:** a la derecha, el círculo con tus iniciales abre tu cuenta (nombre, email, **Ajustes de notificaciones** —qué te aparece en la campana— y **Volver a la Intranet**). El CMS no tiene cierre de sesión propio: la sesión es la de la Intranet.
 
 **Menú lateral plegable** (escritorio): el botón « a la derecha de "Principal" lo oculta y el contenido toma todo el ancho; queda un botón flotante arriba a la izquierda para volver a abrirlo. La elección se recuerda al cambiar de sección. En celular sigue el menú de hamburguesa.
 

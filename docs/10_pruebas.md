@@ -1372,14 +1372,14 @@ Lo que **no** se prueba acá: un TV con el volumen del TV en 0 o muteado sigue m
 **Qué demuestra:** que cada usuario elige qué avisos ve, sin cambiar lo que ven los demás, y que la campana lo respeta en el momento.
 
 1. **La VM**, como en §6.7, pasos 1, 2 y 4. Hay una migración nueva (`Version20261222134641`: `preferencia_notificacion`). Reiniciar `spui-telemetria` como siempre en §6.7 (esta etapa no cambia el daemon). No hay cambios en la Pi.
-2. Abrir el panel de la VM en **dos navegadores** con tu usuario (la PC y el celular), Ctrl+F5 la primera vez. En el menú de tu nombre está **Notificaciones**, y al pie de la campana, **Preferencias**: los dos llevan a la misma página, con todo en **Sí** y **Todos los edificios**.
+2. Abrir el panel de la VM en **dos navegadores** con tu usuario (la PC y el celular), Ctrl+F5 la primera vez. En el menú de tu nombre está **Ajustes de notificaciones**, y al pie de la campana, el enlace del mismo nombre: los dos llevan a la misma página, con todo en **Sí** y **Todos los edificios**.
 3. **Un aviso abierto:** como en §6.9 paso 4, `ssh -t mateo@spui-pi-01 "sudo systemctl stop spui"` (con la pantalla en horario de encendido) y esperar a que la campana muestre «spui-pi-01 está desconectado».
-4. **Apagar un tipo:** en la PC, **Conexión de reproductores → No** y **Guardar**. Sale «Preferencias guardadas.» y, sin recargar:
+4. **Apagar un tipo:** en la PC, **Conexión de reproductores → No** y **Guardar**. Sale «Ajustes de notificaciones guardados.» y, sin recargar:
    - la campana de la PC **y la del celular** ya no cuentan ese aviso;
-   - al abrir la campana, el pie dice «1 aviso oculto por tus preferencias» (o más, si hay otros de ese tipo).
+   - al abrir la campana, el pie dice «1 aviso oculto por tus ajustes» (o más, si hay otros de ese tipo).
 5. **De qué edificios:** volver a poner Conexión en **Sí**, elegir **Sólo estos edificios** y tocar **Guardar** sin elegir ninguno: el aviso «Elegí al menos un edificio…» aparece debajo de la lista y no se guarda nada. Elegir un edificio que **no** sea el de `spui-pi-01` y **Guardar**: el aviso desaparece de la campana. Elegir el de `spui-pi-01`: vuelve.
-6. **Otro usuario no cambia** (si hay un segundo usuario con acceso a SPUI): con sus preferencias sin tocar, sigue viendo el aviso en todo momento.
-7. **Al terminar:** `ssh -t mateo@spui-pi-01 "sudo systemctl start spui"`, y en Notificaciones dejar todo en **Sí** y **Todos los edificios**, **Guardar**.
+6. **Otro usuario no cambia** (si hay un segundo usuario con acceso a SPUI): con sus ajustes sin tocar, sigue viendo el aviso en todo momento.
+7. **Al terminar:** `ssh -t mateo@spui-pi-01 "sudo systemctl start spui"`, y en Ajustes de notificaciones dejar todo en **Sí** y **Todos los edificios**, **Guardar**.
 
 **Qué no prueba:** los avisos sin edificio («te aparecen siempre») ni «Marcar todo como leído» con avisos ocultos; los cubre `tools/verificacion/avisos.php` con datos de prueba.
 
@@ -1396,7 +1396,7 @@ Lo que **no** se prueba acá: un TV con el volumen del TV en 0 o muteado sigue m
    - la campana de los dos ya no lo cuenta.
 6. **Estado → Silenciados:** el aviso está ahí, con «Silenciado por <tu usuario> el …: «<el motivo>»», completo.
 7. **Quitar silencio** (y confirmar): vuelve a «Abiertos» y a la campana de los dos navegadores. En **Estado → Todos**, la tarjeta muestra las dos líneas: el silencio y el silencio quitado.
-8. **Filtros:** con **Edificio** en el de `spui-pi-01` el aviso está; con otro edificio, no. **Mostrar → Sólo lo mío** muestra lo mismo que tu campana.
+8. **Filtros:** con **Edificio** en el de `spui-pi-01` el aviso está; con otro edificio, no. **Mostrar → Según mis ajustes** muestra lo mismo que tu campana. El botón **Ajustes de notificaciones**, arriba a la derecha, lleva a esa página.
 9. **Se cierra solo:** `ssh -t mateo@spui-pi-01 "sudo systemctl start spui"`. Cuando vuelve a Conectado, el aviso sale de «Abiertos» y en **Estado → Cerrados** figura con «Se cerró el … · duró …».
 
 **Qué no prueba:** que un aviso silenciado no se reabre con la revisión de cada minuto, ni que las cantidades de los filtros coincidan con la lista; los cubre `tools/verificacion/avisos.php`.
