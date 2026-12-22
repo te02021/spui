@@ -64,6 +64,8 @@ const PANTALLAS = [
     ['alertas', '/spui/alertas'],
     // Preferencias de avisos de la campana (etapa 5, diciembre 2026).
     ['notificaciones', '/spui/notificaciones'],
+    // La historia de los avisos (etapa 6a); con un aviso abierto, también el modal Silenciar.
+    ['avisos', '/spui/avisos'],
     // La telemetría es por reproductor: la ruta sale del primer botón
     // "Telemetría" del listado (ver resolverRuta).
     ['telemetria', '@.spui-btn-telemetria'],

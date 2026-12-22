@@ -1299,7 +1299,7 @@ Si en vez de pasar la Pi a la PC (§6.2, pasos 3 a 5) se lleva la rama a la VM, 
    for r in sync eventos; do curl -s -o /dev/null -w "$r %{http_code}\n" -X POST https://<nombre_vm>.<tailnet>.ts.net/Intranet/public/api/spui/reproductores/$r; done
    ```
    Los dos tienen que dar `401`. Un `302` en `eventos` es que falta el paso 3. En el panel (Ctrl+F5): Reproductores → **Más** tiene **Historial**, **Reiniciar reproductor** y **Reiniciar equipo**.
-5. **La Pi,** que sigue apuntando a la VM: §6.2, pasos 1 y 2 (`deploy.ps1` y comprobar `spui-reiniciar`). A los dos minutos, en el Historial de `spui-pi-01` en la VM aparece «Arrancó…». Después, §6.3 a §6.5 y §6.8 a §6.10 en el panel de la VM.
+5. **La Pi,** que sigue apuntando a la VM: §6.2, pasos 1 y 2 (`deploy.ps1` y comprobar `spui-reiniciar`). A los dos minutos, en el Historial de `spui-pi-01` en la VM aparece «Arrancó…». Después, §6.3 a §6.5 y §6.8 a §6.11 en el panel de la VM.
 6. **Volver la VM al piloto:**
    ```bash
    cd /var/www/html/Intranet/apps/spui
@@ -1365,7 +1365,25 @@ Lo que **no** se prueba acá: un TV con el volumen del TV en 0 o muteado sigue m
 
 **Qué no prueba:** los avisos sin edificio («te aparecen siempre») ni «Marcar todo como leído» con avisos ocultos; los cubre `tools/verificacion/avisos.php` con datos de prueba.
 
-### 6.11. Si algo no anda
+### 6.11. La página Avisos y silenciar (etapa 6a)
+
+**Qué demuestra:** que la historia de los avisos se ve y se filtra, y que silenciar un aviso lo saca de la campana de todos, con su motivo a la vista, sin recargar.
+
+1. **La VM**, como en §6.7, pasos 1, 2 y 4. Hay una migración nueva (`Version20261222151443`: `aviso_silencio`). Reiniciar `spui-telemetria` como siempre. No hay cambios en la Pi.
+2. Abrir el panel de la VM en **dos navegadores** (la PC y el celular), Ctrl+F5 la primera vez. En el menú lateral, bajo Operaciones, está **Avisos**; al pie de la campana, **Ver todos**. Los dos llevan a la misma página, con **Estado: Abiertos**.
+3. **Un aviso abierto:** `ssh -t mateo@spui-pi-01 "sudo systemctl stop spui"` (con la pantalla en horario de encendido). Cuando la tarjeta del reproductor pase a Desconectado, en la página Avisos de los dos navegadores aparece «spui-pi-01 está desconectado», **sin recargar**, con «Se abrió el…» y «Lleva…».
+4. **Silenciar sin motivo:** en la PC, **Silenciar** en ese aviso y **Guardar** sin escribir nada: el error aparece debajo del campo y el modal no se cierra.
+5. **Silenciar:** escribir un motivo y **Guardar**. Sin recargar:
+   - el aviso sale de «Abiertos» en los dos navegadores;
+   - la campana de los dos ya no lo cuenta.
+6. **Estado → Silenciados:** el aviso está ahí, con «Silenciado por <tu usuario> el …: «<el motivo>»», completo.
+7. **Quitar silencio** (y confirmar): vuelve a «Abiertos» y a la campana de los dos navegadores. En **Estado → Todos**, la tarjeta muestra las dos líneas: el silencio y el silencio quitado.
+8. **Filtros:** con **Edificio** en el de `spui-pi-01` el aviso está; con otro edificio, no. **Mostrar → Sólo lo mío** muestra lo mismo que tu campana.
+9. **Se cierra solo:** `ssh -t mateo@spui-pi-01 "sudo systemctl start spui"`. Cuando vuelve a Conectado, el aviso sale de «Abiertos» y en **Estado → Cerrados** figura con «Se cerró el … · duró …».
+
+**Qué no prueba:** que un aviso silenciado no se reabre con la revisión de cada minuto, ni que las cantidades de los filtros coincidan con la lista; los cubre `tools/verificacion/avisos.php`.
+
+### 6.12. Si algo no anda
 
 | Qué pasa | Qué mirar |
 |---|---|

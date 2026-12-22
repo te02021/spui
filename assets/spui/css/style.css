@@ -2762,6 +2762,14 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
 .spui-campana-hace { font-size: .74rem; color: #6c757d; }
 .spui-campana-pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .75rem; padding: .5rem .35rem .25rem; border-top: 1px solid #eef1f4; margin-top: .35rem; }
 .spui-campana-preferencias { font-size: .82rem; font-weight: 600; color: var(--unraf-azul, #1b4d89); }
+.spui-campana-pie-enlaces { display: flex; flex-wrap: wrap; gap: .2rem .9rem; }
+
+/* ----- Página Avisos (diciembre 2026, etapa 6a) ----- */
+/* El detalle y los silencios, completos: nunca recortados con «…». */
+.spui-aviso-detalle { white-space: pre-line; overflow: visible; text-overflow: clip; display: block; -webkit-line-clamp: unset; }
+.spui-aviso-silencio { display: flex; align-items: flex-start; gap: .45rem; margin: .5rem 0 0; padding: .45rem .65rem; font-size: .84rem; color: #3d4a57; background: #f3f5f7; border-radius: .45rem; overflow-wrap: anywhere; }
+.spui-aviso-silencio img { flex: 0 0 auto; width: 1rem; height: 1rem; margin-top: .12rem; opacity: .75; }
+.spui-silenciar-titulo { margin: 0 0 .3rem; font-weight: 700; color: #2b3a4a; overflow-wrap: anywhere; }
 .spui-campana-pie .unraf-btn { margin-left: auto; }
 
 /* ----- Página de preferencias de avisos (diciembre 2026, etapa 5) -----

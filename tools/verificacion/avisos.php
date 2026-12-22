@@ -15,7 +15,8 @@
  *
  * Desde la etapa 5 (22/12/2026), también las preferencias de cada usuario:
  * una categoría apagada, sólo algunos edificios, y que lo que no es de ningún
- * edificio se vea igual.
+ * edificio se vea igual. Desde la 6a, silenciar (para todos, con su rastro) y
+ * la historia de la página Avisos con sus filtros.
  *
  * Uso: php tools/verificacion/avisos.php   (sale con 1 si algo falla)
  */
@@ -211,6 +212,39 @@ try {
     $ver('«marcar todo como leído» marca sólo lo que veía: lo que estaba oculto sigue sin leer',
         $antesU3 >= 1 && ($leidoU3['clave_invalida'] ?? false) === true
         && array_filter($delEdificio, static fn(string $cl) => ($leidoU3[$cl] ?? true) !== false) === []);
+
+    // 3a'. Silenciar (etapa 6a): para todos, sin reabrir, con su rastro.
+    $repoAv = $em->getRepository(Aviso::class);
+    $aCal = $repoAv->findOneBy(['clave' => $k('temperatura_alta', $caliente), 'cerradoEn' => null]);
+    $vAntes = $avisos->contadorPara($u1)['v'];
+    $noLeidosU2 = $avisos->contadorPara($u2)['no_leidos'];
+    $ver('silenciar un aviso abierto', $avisos->silenciar($aCal, $u1, 'verificacion@spui', 'Prueba de avisos.php'));
+    $em->clear();
+    $ver('sale de la campana de todos, también de quien no lo silenció',
+        !in_array($k('temperatura_alta', $caliente), $claves($u2), true) && $avisos->contadorPara($u2)['no_leidos'] === $noLeidosU2 - 1);
+    $ver('la versión sube (la campana se entera)', $avisos->contadorPara($u1)['v'] > $vAntes);
+    $revisar();
+    $ver('una revisión no lo reabre ni abre otro igual',
+        (int) $con->fetchOne('SELECT COUNT(*) FROM aviso WHERE clave = ? AND cerrado_en IS NULL', [$k('temperatura_alta', $caliente)]) === 1
+        && $con->fetchOne('SELECT silenciado_en FROM aviso WHERE clave = ? AND cerrado_en IS NULL', [$k('temperatura_alta', $caliente)]) !== null);
+    $ver('queda el rastro: quién, cuándo y por qué', (int) $con->fetchOne(
+        "SELECT COUNT(*) FROM aviso_silencio WHERE aviso_id = ? AND accion = 'silenciar' AND motivo = 'Prueba de avisos.php' AND por = 'verificacion@spui'", [$aCal->getId()]) === 1);
+    $aCal = $repoAv->find($aCal->getId());
+    $ver('silenciar dos veces no hace nada', !$avisos->silenciar($aCal, $u2, 'otro@spui', 'Otra vez'));
+    $hist = fn(array $c, ?SPUI\Entity\PreferenciaNotificacion $mio = null): array =>
+        array_map(static fn(Aviso $a) => $a->getClave(), $repoAv->historia($c, '', $mio)->getQuery()->getResult());
+    $ver('historia: en «Abiertos» no está, en «Silenciados» sí',
+        !in_array($aCal->getClave(), $hist(['estado' => 'abiertos']), true) && in_array($aCal->getClave(), $hist(['estado' => 'silenciados']), true));
+    $ver('historia: el filtro de edificio y de categoría', in_array($k('reproductor_desconectado', $desconectado), $hist(['estado' => 'abiertos', 'edificio' => (string) $ed->getId(), 'categoria' => 'conexion']), true)
+        && !in_array($k('reproductor_desconectado', $desconectado), $hist(['estado' => 'abiertos', 'edificio' => (string) $otro->getId()]), true)
+        && in_array('clave_invalida', $hist(['estado' => 'abiertos', 'edificio' => 'sin']), true));
+    $contarHist = $repoAv->contadorHistoria('', null);
+    $ver('historia: las cantidades de los filtros coinciden con la lista', $contarHist(['estado' => 'silenciados']) === count($hist(['estado' => 'silenciados']))
+        && $contarHist(['estado' => 'todos', 'nivel' => 'urgente']) === count($hist(['estado' => 'todos', 'nivel' => 'urgente'])));
+    $ver('quitar el silencio lo vuelve a la campana', $avisos->quitarSilencio($aCal, $u2, 'otro@spui'));
+    $em->clear();
+    $ver('y queda también en el rastro', in_array($k('temperatura_alta', $caliente), $claves($u2), true)
+        && (int) $con->fetchOne("SELECT COUNT(*) FROM aviso_silencio WHERE aviso_id = ? AND accion = 'quitar'", [$aCal->getId()]) === 1);
 
     // 3b. En el momento en que cambia la conexión, sin esperar la revisión.
     $con->executeStatement('UPDATE reproductor SET ultimo_heartbeat = ? WHERE id = ?',

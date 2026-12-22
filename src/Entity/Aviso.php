@@ -158,4 +158,44 @@ class Aviso
     public function getSilenciadoPorId(): ?int { return $this->silenciadoPorId; }
     public function getSilenciadoMotivo(): ?string { return $this->silenciadoMotivo; }
     public function estaSilenciado(): bool { return $this->silenciadoEn !== null; }
+
+    /**
+     * Silenciado, para todos (etapa 6a): sale de la campana y de los correos
+     * mientras su condición siga; no se reabre por eso. Si se cierra y vuelve
+     * a pasar, es un aviso nuevo, sin silenciar. El rastro queda en AvisoSilencio.
+     */
+    public function silenciar(DateTimeImmutable $en, int $porId, string $motivo): static
+    {
+        $this->silenciadoEn = $en;
+        $this->silenciadoPorId = $porId;
+        $this->silenciadoMotivo = $motivo;
+        return $this;
+    }
+
+    public function quitarSilencio(): static
+    {
+        $this->silenciadoEn = null;
+        $this->silenciadoPorId = null;
+        $this->silenciadoMotivo = null;
+        return $this;
+    }
+
+    /** abierto | silenciado | cerrado: la etiqueta de la tarjeta en la página Avisos. */
+    public function estado(): string
+    {
+        return $this->cerradoEn !== null ? 'cerrado' : ($this->silenciadoEn !== null ? 'silenciado' : 'abierto');
+    }
+
+    /** Lo mismo, legible: "12 min", "3 h 5 min", "2 d 4 h" (como el Historial de un reproductor). */
+    public function duracionTexto(): string
+    {
+        return \SPUI\Service\HistorialReproductorService::duracion($this->duracionSeg());
+    }
+
+    /** Cuánto lleva abierto, o cuánto duró si ya se cerró, en segundos. */
+    public function duracionSeg(?DateTimeImmutable $ahora = null): int
+    {
+        $fin = $this->cerradoEn ?? $ahora ?? new DateTimeImmutable();
+        return max(0, $fin->getTimestamp() - $this->abiertoEn->getTimestamp());
+    }
 }

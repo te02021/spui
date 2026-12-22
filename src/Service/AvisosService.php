@@ -8,6 +8,7 @@ use DateTimeImmutable;
 use Doctrine\Persistence\ManagerRegistry;
 use Psr\Log\LoggerInterface;
 use SPUI\Entity\Aviso;
+use SPUI\Entity\AvisoSilencio;
 use SPUI\Repository\AvisoLecturaRepository;
 use SPUI\Repository\AvisoRepository;
 use SPUI\Service\Avisos\AvisoDetectado;
@@ -171,6 +172,42 @@ final class AvisosService
             $this->publisher->avisar($this->avisos->version(), $usuarioId, $pestana);
         }
         return $n;
+    }
+
+    /**
+     * Silencia un aviso abierto, para todos y con su motivo (etapa 6a; decisión
+     * de Mateo, 15/12/2026). Sale de la campana de todos en el momento.
+     * Devuelve false si ya estaba cerrado o silenciado: no cambia nada.
+     */
+    public function silenciar(Aviso $aviso, int $usuarioId, string $quien, string $motivo): bool
+    {
+        if (!$aviso->estaAbierto() || $aviso->estaSilenciado()) {
+            return false;
+        }
+        $ahora = new DateTimeImmutable();
+        $aviso->silenciar($ahora, $usuarioId, $motivo);
+        $this->guardarSilencio(new AvisoSilencio($aviso, AvisoSilencio::SILENCIAR, $motivo, $usuarioId, $quien, $ahora));
+        return true;
+    }
+
+    /** Vuelve a la campana un aviso silenciado que sigue abierto. False si no había nada que quitar. */
+    public function quitarSilencio(Aviso $aviso, int $usuarioId, string $quien): bool
+    {
+        if (!$aviso->estaAbierto() || !$aviso->estaSilenciado()) {
+            return false;
+        }
+        $aviso->quitarSilencio();
+        $this->guardarSilencio(new AvisoSilencio($aviso, AvisoSilencio::QUITAR, null, $usuarioId, $quien, new DateTimeImmutable()));
+        return true;
+    }
+
+    private function guardarSilencio(AvisoSilencio $s): void
+    {
+        $em = $this->doctrine->getManager('SPUI');
+        $em->persist($s);
+        $em->flush();
+        // La campana de todos, y la página Avisos abierta en otro navegador.
+        $this->publisher->avisar($this->avisos->version());
     }
 
     /**

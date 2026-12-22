@@ -145,6 +145,10 @@
                 <a href="{{ path('spui_cms_alertas_index') }}" class="unraf-nav-item {{ app.request.get('_route') starts with 'spui_cms_alertas' ? 'active' : '' }}">
                     <img src="{{ asset('unraf-ui/icons/warning.svg') }}" class="unraf-icon-svg" alt=""> Alertas
                 </a>
+                {# La historia de la campana (etapa 6a de las notificaciones). #}
+                <a href="{{ path('spui_cms_avisos_index') }}" class="unraf-nav-item {{ app.request.get('_route') == 'spui_cms_avisos_index' ? 'active' : '' }}">
+                    <img src="{{ asset('unraf-ui/icons/bell.svg') }}" class="unraf-icon-svg" alt=""> Avisos
+                </a>
             </div>
             <div class="d-md-none p-2 mt-4">
                 <a href="{{ path('sistemas') }}" class="unraf-nav-item nav-item-intranet">

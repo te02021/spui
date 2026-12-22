@@ -1,0 +1,119 @@
+{% extends '@SPUI/base.html.twig' %}
+{% block title %}Avisos — SPUI{% endblock %}
+{% block descripcion %}La historia de los avisos del panel: abiertos, silenciados y cerrados, con cuándo empezaron y cuánto duraron.{% endblock %}
+
+{#
+  La página Avisos (diciembre 2026, etapa 6a de las notificaciones): la
+  historia de lo que pasó la campana. Se actualiza sola con la misma señal que
+  la campana (spui/cms/avisos, conexion-vivo.js), sin ningún intervalo.
+  Silenciar es para todos y con motivo (decisión de Mateo, 15/12/2026).
+#}
+
+{% block body %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2 spui-header-actions">
+    <div>
+        <h1 style="color:var(--unraf-azul);font-family:var(--unraf-font-principal);margin:0">Avisos</h1>
+        <p class="text-muted mb-0">Todo lo que pasó por la campana: lo que sigue abierto, lo silenciado y lo que ya se resolvió.</p>
+    </div>
+    <a class="unraf-btn spui-btn-back flex-shrink-0" href="{{ path('spui_cms_notificaciones') }}">
+        <img src="{{ asset('unraf-ui/icons/bell.svg') }}" class="spui-action-icon" alt=""> Qué me aparece
+    </a>
+</div>
+
+{{ include('@SPUI/_partials/barra_lista.html.twig', {filtros: filtros, que: 'avisos', placeholder: 'Buscar por título o detalle'}) }}
+<div id="spui-table-body" data-spui-refresh="push" data-spui-busqueda-zona>
+<div class="spui-lista">
+{% for aviso in avisos %}
+    {% set estado = aviso.estado %}
+    {# Abierto: rojo si es urgente, ámbar si no. Silenciado, gris. Cerrado: se resolvió, verde. #}
+    {% set clase = estado == 'abierto' ? (aviso.esUrgente ? 'grave' : 'aviso') : (estado == 'silenciado' ? 'apagado' : 'ok') %}
+    <div class="unraf-card spui-item is-{{ clase }}">
+        <div class="spui-item-cuerpo">
+            <div class="spui-item-cab">
+                <span class="spui-etiqueta is-{{ clase }}">
+                    {%- if estado == 'abierto' %}<span class="spui-etiqueta-latido"></span>Abierto{% elseif estado == 'silenciado' %}Silenciado{% else %}Cerrado{% endif -%}
+                </span>
+                <span class="spui-item-titulo">{{ aviso.titulo }}</span>
+            </div>
+            {% if aviso.detalle %}<p class="spui-item-detalle spui-aviso-detalle">{{ aviso.detalle }}</p>{% endif %}
+            <div class="spui-chips">
+                <span class="spui-chip spui-chip-completo">
+                    <img src="{{ asset('unraf-ui/icons/' ~ (aviso.esUrgente ? 'warning-octagon.svg' : 'warning.svg')) }}" alt=""> {{ aviso.etiquetaNivel }}
+                </span>
+                <span class="spui-chip spui-chip-completo">
+                    <img src="{{ asset('unraf-ui/icons/tag.svg') }}" alt=""> {{ aviso.etiquetaCategoria }}
+                </span>
+                {% if aviso.edificioId %}
+                    <span class="spui-chip spui-chip-completo">
+                        <img src="{{ asset('unraf-ui/icons/buildings.svg') }}" alt=""> {{ edificios[aviso.edificioId] is defined ? edificios[aviso.edificioId].nombre : 'Edificio borrado' }}
+                    </span>
+                {% endif %}
+                <span class="spui-chip spui-chip-completo">
+                    <img src="{{ asset('unraf-ui/icons/clock.svg') }}" alt=""> Se abrió el {{ aviso.abiertoEn|date('d/m/Y H:i') }}
+                </span>
+                {% if aviso.cerradoEn %}
+                    <span class="spui-chip spui-chip-completo">
+                        <img src="{{ asset('unraf-ui/icons/check-circle.svg') }}" alt=""> Se cerró el {{ aviso.cerradoEn|date('d/m/Y H:i') }} · duró {{ aviso.duracionTexto }}
+                    </span>
+                {% else %}
+                    <span class="spui-chip spui-chip-completo">
+                        <img src="{{ asset('unraf-ui/icons/hourglass.svg') }}" alt=""> Lleva {{ aviso.duracionTexto }}
+                    </span>
+                {% endif %}
+            </div>
+            {# Los silencios, en orden: quién, cuándo y por qué. Completos, nunca recortados. #}
+            {% for s in silencios[aviso.id]|default([]) %}
+                <p class="spui-aviso-silencio">
+                    <img src="{{ asset('unraf-ui/icons/' ~ (s.esSilenciar ? 'bell-slash.svg' : 'bell.svg')) }}" alt="">
+                    <span>
+                        {%- if s.esSilenciar -%}
+                            <strong>Silenciado</strong> por {{ s.por }} el {{ s.en|date('d/m/Y H:i') }}: «{{ s.motivo }}»
+                        {%- else -%}
+                            <strong>Silencio quitado</strong> por {{ s.por }} el {{ s.en|date('d/m/Y H:i') }}
+                        {%- endif -%}
+                    </span>
+                </p>
+            {% endfor %}
+        </div>
+
+        <div class="spui-acciones spui-item-acciones">
+            {% if aviso.ruta %}
+                <a class="unraf-btn spui-btn-ver unraf-btn-sm" href="{{ path(aviso.ruta, aviso.rutaParametros) }}" title="Ir a donde se resuelve">
+                    <img src="{{ asset('unraf-ui/icons/eye.svg') }}" class="spui-action-icon" alt=""> Ver
+                </a>
+            {% endif %}
+            {% if estado == 'abierto' %}
+                <button type="button" class="unraf-btn spui-btn-desactivar unraf-btn-sm"
+                        data-spui-form="{{ path('spui_cms_avisos_silenciar', {id: aviso.id}) }}"
+                        data-spui-title="Silenciar aviso"
+                        title="Silenciar para todos">
+                    <img src="{{ asset('unraf-ui/icons/bell-slash.svg') }}" class="spui-action-icon" alt=""> Silenciar
+                </button>
+            {% elseif estado == 'silenciado' %}
+                <button type="button" class="unraf-btn spui-btn-activar unraf-btn-sm"
+                        data-spui-action="{{ path('spui_cms_avisos_quitar_silencio', {id: aviso.id}) }}"
+                        data-spui-title="Quitar silencio"
+                        data-spui-message="«{{ aviso.titulo }}» vuelve a aparecer en la campana de todos."
+                        data-spui-variant="activar"
+                        data-spui-confirm-label="Quitar silencio"
+                        title="Que vuelva a la campana">
+                    <img src="{{ asset('unraf-ui/icons/bell.svg') }}" class="spui-action-icon" alt=""> Quitar silencio
+                </button>
+            {% endif %}
+        </div>
+    </div>
+{% else %}
+    {# Por defecto se ven los abiertos: «no hay» quiere decir que nada requiere atención ahora. #}
+    {{ include('@SPUI/_partials/vacio.html.twig', {que: filtros[0].actual == '' ? 'avisos abiertos' : 'avisos', icono: 'check-circle.svg',
+        mensaje: 'Nada requiere atención ahora. Lo que ya se resolvió está en Estado → Cerrados.'}) }}
+{% endfor %}
+</div>
+{{ include('@SPUI/_partials/paginacion.html.twig', {pag: paginacion, que: 'avisos'}) }}
+</div>
+{% endblock %}
+
+{% block javascripts %}
+    {{ parent() }}
+    {# Se actualiza con la señal de la campana: abrir, cerrar o silenciar un aviso. #}
+    {{ include('@SPUI/_partials/conexion_vivo.html.twig', {topics: constant('SPUI\\Service\\AvisoPublisherService::TOPIC')}) }}
+{% endblock %}

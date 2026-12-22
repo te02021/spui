@@ -27,6 +27,8 @@ $con    = $kernel->getContainer()->get('doctrine')->getConnection('spui');
 $uno = fn(string $sql): ?int => ($v = $con->fetchOne($sql)) === false ? null : (int) $v;
 $ids = [
     'alertas'        => $uno('SELECT id FROM alerta_emergencia ORDER BY id DESC LIMIT 1'),
+    // Silenciar (etapa 6a) sólo abre su modal con un aviso abierto y sin silenciar.
+    'avisos'         => $uno('SELECT id FROM aviso WHERE cerrado_en IS NULL AND silenciado_en IS NULL ORDER BY id DESC LIMIT 1'),
     'alerta_sonido'  => $uno('SELECT id FROM alerta_emergencia WHERE sonido_archivo IS NOT NULL ORDER BY id DESC LIMIT 1'),
     'contenidos'     => $uno("SELECT id FROM contenido WHERE tipo <> 'cronograma' ORDER BY id DESC LIMIT 1"),
     'contenido_arch' => $uno('SELECT id FROM contenido WHERE ruta_archivo IS NOT NULL ORDER BY id DESC LIMIT 1'),
@@ -103,7 +105,7 @@ foreach ($router->getRouteCollection()->all() as $nombre => $ruta) {
 
     // Las páginas se piden como navegación; las acciones que existen para un
     // modal (ver, nuevo, editar, ítems, energía) se piden también como XHR.
-    $esModal = (bool) preg_match('#/(ver|nuevo|nueva|nueva-regla|editar|items|cronograma|energia|agregar|pantalla|importar|reinicio)(/|$)#', $ruta->getPath())
+    $esModal = (bool) preg_match('#/(ver|nuevo|nueva|nueva-regla|editar|items|cronograma|energia|agregar|pantalla|importar|reinicio|silenciar)(/|$)#', $ruta->getPath())
         || str_contains($nombre, '_items') || str_contains($nombre, '_energia_') || str_contains($nombre, '_cronograma_');
 
     foreach ($esModal ? [true] : [false] as $xhr) {

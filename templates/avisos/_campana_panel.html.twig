@@ -45,15 +45,19 @@
         {% endif %}
     {% endfor %}
 {% endif %}
-{# Al pie, siempre: las preferencias, y cuántos avisos no se ven por ellas (etapa 5). #}
+{# Al pie, siempre: la historia (etapa 6a), las preferencias y cuántos avisos
+   no se ven por ellas (etapa 5). #}
 <div class="spui-campana-pie">
-    <a class="spui-campana-preferencias" href="{{ path('spui_cms_notificaciones') }}">
-        {%- if ocultos|default(0) -%}
-            {{ ocultos == 1 ? '1 aviso oculto' : ocultos ~ ' avisos ocultos' }} por tus preferencias
-        {%- else -%}
-            Preferencias
-        {%- endif -%}
-    </a>
+    <span class="spui-campana-pie-enlaces">
+        <a class="spui-campana-preferencias" href="{{ path('spui_cms_avisos_index') }}">Ver todos</a>
+        <a class="spui-campana-preferencias" href="{{ path('spui_cms_notificaciones') }}">
+            {%- if ocultos|default(0) -%}
+                {{ ocultos == 1 ? '1 aviso oculto' : ocultos ~ ' avisos ocultos' }} por tus preferencias
+            {%- else -%}
+                Preferencias
+            {%- endif -%}
+        </a>
+    </span>
     {% if sin_leer %}
         <button type="button" class="unraf-btn unraf-btn-light unraf-btn-sm" data-spui-avisos-leidos="{{ path('spui_cms_avisos_leidos') }}">
             Marcar todo como leído

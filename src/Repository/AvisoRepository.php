@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace SPUI\Repository;
 
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 use SPUI\Entity\Aviso;
+use SPUI\Entity\PreferenciaNotificacion;
 
 /** @extends ServiceEntityRepository<Aviso> */
 class AvisoRepository extends ServiceEntityRepository
@@ -60,9 +62,79 @@ class AvisoRepository extends ServiceEntityRepository
      */
     public function version(): int
     {
+        // Más los silencios puestos y quitados (etapa 6a): también cambian lo
+        // que muestra la campana, y la cuenta sólo puede subir.
         $fila = $this->getEntityManager()->getConnection()->fetchAssociative(
-            'SELECT COALESCE(MAX(id), 0) AS ultimo, COALESCE(SUM(cerrado_en IS NOT NULL), 0) AS cerrados FROM aviso'
+            'SELECT COALESCE(MAX(id), 0) AS ultimo, COALESCE(SUM(cerrado_en IS NOT NULL), 0) AS cerrados,
+                    (SELECT COUNT(*) FROM aviso_silencio) AS silencios FROM aviso'
         );
-        return (int) ($fila['ultimo'] ?? 0) + (int) ($fila['cerrados'] ?? 0);
+        return (int) ($fila['ultimo'] ?? 0) + (int) ($fila['cerrados'] ?? 0) + (int) ($fila['silencios'] ?? 0);
+    }
+
+    /**
+     * La historia de la página Avisos (etapa 6a): la consulta para
+     * Paginador::paginarConsulta() con lo que eligió el usuario.
+     *
+     * El criterio usa las claves de los filtros de la página (no campos de la
+     * entidad): estado (abiertos | cerrados | silenciados | todos), nivel,
+     * categoria, edificio (un id, o «sin») y mio (las preferencias del que
+     * mira: sus categorías y edificios, y lo que no es de ningún edificio, igual
+     * que PreferenciasService::visiblePara()).
+     *
+     * @param array<string, mixed> $criterio
+     */
+    public function historia(array $criterio, string $q = '', ?PreferenciaNotificacion $mio = null): QueryBuilder
+    {
+        $qb = $this->createQueryBuilder('a');
+        switch ($criterio['estado'] ?? 'abiertos') {
+            case 'abiertos':
+                $qb->andWhere('a.cerradoEn IS NULL AND a.silenciadoEn IS NULL');
+                break;
+            case 'silenciados':
+                $qb->andWhere('a.cerradoEn IS NULL AND a.silenciadoEn IS NOT NULL');
+                break;
+            case 'cerrados':
+                $qb->andWhere('a.cerradoEn IS NOT NULL');
+                break;
+        }
+        if (isset($criterio['nivel'])) {
+            $qb->andWhere('a.nivel = :nivel')->setParameter('nivel', $criterio['nivel']);
+        }
+        if (isset($criterio['categoria'])) {
+            $qb->andWhere('a.categoria = :categoria')->setParameter('categoria', $criterio['categoria']);
+        }
+        if (isset($criterio['edificio'])) {
+            $criterio['edificio'] === 'sin'
+                ? $qb->andWhere('a.edificioId IS NULL')
+                : $qb->andWhere('a.edificioId = :edificio')->setParameter('edificio', (int) $criterio['edificio']);
+        }
+        if (!empty($criterio['mio']) && $mio !== null) {
+            $apagadas = array_values(array_filter(array_keys(Aviso::CATEGORIAS), static fn(string $c) => !$mio->verEnCampana($c)));
+            if ($apagadas !== []) {
+                $qb->andWhere('a.categoria NOT IN (:apagadas)')->setParameter('apagadas', $apagadas);
+            }
+            if (!$mio->todosLosEdificios()) {
+                $qb->andWhere('(a.edificioId IS NULL OR a.edificioId IN (:mios))')->setParameter('mios', $mio->getAmbitoEdificios());
+            }
+        }
+        if ($q !== '') {
+            $qb->andWhere('(a.titulo LIKE :q OR a.detalle LIKE :q)')->setParameter('q', '%' . addcslashes($q, '%_\\') . '%');
+        }
+        // Lo abierto arriba (con «Todos»), y dentro, lo más nuevo primero.
+        return $qb->addSelect('CASE WHEN a.cerradoEn IS NULL THEN 0 ELSE 1 END AS HIDDEN cerrado')
+            ->orderBy('cerrado', 'ASC')
+            ->addOrderBy('a.abiertoEn', 'DESC')
+            ->addOrderBy('a.id', 'DESC');
+    }
+
+    /**
+     * Para FiltroListado: cuántos hay con un criterio de historia().
+     *
+     * @return callable(array<string, mixed>): int
+     */
+    public function contadorHistoria(string $q, ?PreferenciaNotificacion $mio): callable
+    {
+        return fn(array $criterio): int => (int) $this->historia($criterio, $q, $mio)
+            ->select('COUNT(a.id)')->resetDQLPart('orderBy')->getQuery()->getSingleScalarResult();
     }
 }

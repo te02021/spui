@@ -76,6 +76,12 @@ En el encabezado de todas las páginas, a la izquierda de tu nombre, hay una **c
 - Un edificio se puede borrar aunque alguien lo tenga elegido: deja de contar en sus preferencias, y si era el único que había elegido, pasa a ver **todos los edificios**.
 - **Guardar** aplica los cambios en el momento, también en tus otras pestañas. Si hay avisos que no ves por lo que elegiste, el pie de la campana lo dice («2 avisos ocultos por tus preferencias») y lleva a esta página. «Marcar todo como leído» marca sólo los que ves: si después volvés a prender un tipo, sus avisos aparecen sin leer.
 
+**La historia: página Avisos** (desde el 22/12/2026): en el menú lateral, **Avisos** (también **Ver todos**, al pie de la campana). Muestra lo que sigue abierto y, con el filtro **Estado**, lo silenciado y lo que ya se resolvió, con cuándo se abrió y cuánto duró. Se puede filtrar por nivel, categoría y edificio, buscar por texto y elegir **Sólo lo mío** (lo que te muestra tu campana). Se actualiza sola.
+
+- **Ver** lleva a donde se resuelve, como tocar el aviso en la campana.
+- **Silenciar** saca un aviso abierto de la campana **de todos**, mientras siga pasando. Hay que escribir el motivo (por ejemplo, «la pantalla está en reparación hasta el lunes»): queda en la tarjeta, con quién lo silenció y cuándo. Si el problema se resuelve y vuelve a pasar, aparece de nuevo.
+- **Quitar silencio** lo vuelve a la campana de todos; también queda anotado.
+
 **La campana va junto con el panel** (desde el 22/12/2026): un reproductor aparece en la campana en el mismo momento en que su tarjeta pasa a Desconectado, y se va cuando vuelve. La única diferencia a propósito es el horario de energía: fuera de horario, la tarjeta dice Desconectado pero la campana no avisa.
 
 La temperatura se pinta en ámbar a partir del 85 % del umbral y en rojo al superarlo; la RAM y el disco, en ámbar desde el 75 % y en rojo desde el 90 %.

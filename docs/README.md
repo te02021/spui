@@ -43,6 +43,8 @@ Esta es la terminología real del sistema. **No usar sinónimos** en documentaci
 | Panel CMS — listado de reproductores | `/spui/reproductores` | `ReproductorCmsController` |
 | Panel CMS — telemetría de uno | `/spui/reproductores/{id}/telemetria` | `ReproductorCmsController` |
 | Panel CMS — Historial de uno | `/spui/reproductores/{id}/historial` (CSV: `…/historial/exportar`) | `ReproductorCmsController` |
+| Panel CMS — Avisos (historia de la campana) | `/spui/avisos` (silenciar: `…/{id}/silenciar`) | `AvisosCmsController` |
+| Panel CMS — Notificaciones (preferencias de cada usuario) | `/spui/notificaciones` | `NotificacionesCmsController` |
 | API — sync (lo llama la Pi) | `POST /api/spui/reproductores/sync` | `SyncController` |
 | API — heartbeat (lo llama la Pi) | `POST /api/spui/reproductores/heartbeat` | `SyncController` |
 | API — eventos del Historial (lo llama la Pi, con el heartbeat) | `POST /api/spui/reproductores/eventos` | `SyncController` |
@@ -138,6 +140,8 @@ Verificados contra código. Si algo "deja de andar", empezar por acá.
 30. **La campana reemplazó al botón «Avisos» del Dashboard** (desde el 21/12/2026). Los avisos los abre y cierra `spui:mqtt:subscribe` cada `SPUI_INTERVALO_AVISOS_SEG` (60 s) —a mano, `spui:avisos:revisar --id=spui`—, y la campana se entera por `spui/cms/avisos`. Si la campana «no se mueve», mirar que `spui-telemetria` esté corriendo (si se detuvo, la propia campana lo avisa al recargar). Desconectado va junto con el panel (150 s, revisado en el momento en que cambia la conexión) pero sólo en horario de encendido; sin registrar, a la hora del alta; temperatura que se cierra bajo 75 °C; un problema informado no se cierra en los 3 minutos después de un arranque. Marcar como leído actualiza las otras pestañas del mismo usuario. No suena. Ver `06` §6.4.
 
 31. **Cada usuario elige qué le aparece en la campana** (desde el 22/12/2026): menú de su nombre → **Notificaciones** (`/spui/notificaciones`, tabla `preferencia_notificacion`): tipos de aviso y edificios. Si alguien dice que «la campana no le avisa» algo que otro sí ve, mirar primero sus preferencias: el pie de su campana dice cuántos avisos tiene ocultos. Los avisos sin edificio se ven siempre, y un edificio elegido que se borra deja de contar (si era el único, vale «todos»). La página ofrece sólo los tipos que hoy tienen avisos. Ver `06` §6.4.
+
+32. **La historia de los avisos está en la página Avisos** (menú lateral, desde el 22/12/2026; `/spui/avisos`): abiertos, silenciados y cerrados, con cuánto duraron. Un aviso **silenciado** no aparece en la campana de nadie mientras su condición siga: si alguien pregunta por qué «la campana no avisa» algo que está pasando, mirar **Estado → Silenciados**, donde figura quién lo silenció y por qué. Silenciar y quitar el silencio quedan en `aviso_silencio`. Ver `06` §6.4.
 
 ---
 
