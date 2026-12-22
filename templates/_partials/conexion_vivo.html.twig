@@ -10,20 +10,12 @@
    el mismo del contador de escaneos de un QR. Si el broker no confirmó su alta,
    no se emite nada: la página funciona igual, sólo que hay que recargarla.
 
-   incluir_mqtt: false cuando la página ya carga mqtt.js por su cuenta
-   (Contenidos, por el contador de QR).
    topics: otros topics, separados por espacio, en vez de los avisos de todos
    los reproductores (el Historial de uno escucha su conexión y su historial). #}
-{% set cfg = spui_mqtt_web.paraNavegador(app.request, topics|default(constant('SPUI\\Service\\ConexionPublisherService::TOPIC_TODOS'))) %}
-{% if cfg %}
-    <div hidden
-         data-spui-conexion-vivo
-         data-spui-mqtt-url="{{ cfg.url }}"
-         data-spui-mqtt-usuario="{{ cfg.usuario }}"
-         data-spui-mqtt-password="{{ cfg.password }}"
-         data-spui-mqtt-topic="{{ cfg.topic }}"></div>
-    {% if incluir_mqtt ?? true %}
-        <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
-    {% endif %}
-    <script src="{{ asset('spui/js/core/conexion-vivo.js') }}"></script>
-{% endif %}
+{# Las credenciales ya no van acá: la conexión es la única de la pestaña
+   (core/mqtt-panel.js, con el [data-spui-mqtt-panel] de base.html.twig, que
+   también carga mqtt.js). Sin broker, ese elemento no está y esto no hace nada. #}
+<div hidden
+     data-spui-conexion-vivo
+     data-spui-mqtt-topic="{{ topics|default(constant('SPUI\\Service\\ConexionPublisherService::TOPIC_TODOS')) }}"></div>
+<script src="{{ asset('spui/js/core/conexion-vivo.js') }}"></script>

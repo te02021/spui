@@ -1,0 +1,182 @@
+<?php
+/**
+ * Los avisos de la campana (diciembre 2026, etapa 4): cada revisor abre y
+ * cierra lo suyo, y leído es de cada usuario.
+ *
+ * Contra la base real: crea situaciones de prueba marcadas «[AVISO]» (un
+ * reproductor sin señal con su pantalla en horario, uno que nunca dio señal,
+ * uno caliente, uno con la CPU alta, uno que informa un problema y un pedido
+ * con una clave inválida), corre AvisosService::revisar(), comprueba que se
+ * abran, las arregla, comprueba que se cierren, y borra todo, también si
+ * falla en el medio. Los intentos con clave inválida que hubiera de antes se
+ * guardan y se vuelven a poner.
+ *
+ * Uso: php tools/verificacion/avisos.php   (sale con 1 si algo falla)
+ */
+
+declare(strict_types=1);
+
+use SPUI\Entity\Aviso;
+use SPUI\Entity\Edificio;
+use SPUI\Entity\Pantalla;
+use SPUI\Entity\Reproductor;
+use SPUI\Entity\Telemetria;
+use SPUI\Entity\Ubicacion;
+use Symfony\Component\HttpFoundation\Request;
+
+require __DIR__ . '/lib/kernel.php';
+
+// Las horas, como las guarda el CMS (TimezoneSubscriber): PHP CLI arranca en UTC.
+date_default_timezone_set('America/Argentina/Buenos_Aires');
+
+const MARCA = '[AVISO]';
+
+$kernel = spuiKernel();
+$c = $kernel->getContainer();
+$em = $c->get('doctrine')->getManager('SPUI');
+$con = $em->getConnection();
+// AvisosService y ReproductorAuthService no son públicos: se toman de los
+// controllers, que sí lo son.
+$avisos = (new ReflectionProperty(SPUI\Controller\Cms\AvisosCmsController::class, 'avisos'))
+    ->getValue($c->get(SPUI\Controller\Cms\AvisosCmsController::class));
+$sync = $c->get(SPUI\Controller\Api\SyncController::class);
+$auth = null;
+foreach ((new ReflectionClass($sync))->getProperties() as $p) {
+    if ((string) $p->getType() === SPUI\Service\ReproductorAuthService::class) { $auth = $p->getValue($sync); }
+}
+$cacheAuth = (new ReflectionProperty($auth, 'cache'))->getValue($auth);
+
+$fallas = 0;
+$ver = function (string $que, bool $ok) use (&$fallas): void {
+    echo ($ok ? '  OK    ' : '  FALLA ') . $que . "\n";
+    if (!$ok) $fallas++;
+};
+$abierto = fn(string $clave): bool => (bool) $con->fetchOne('SELECT 1 FROM aviso WHERE clave = ? AND cerrado_en IS NULL', [$clave]);
+$revisar = function () use ($avisos, $em): void { $em->clear(); $avisos->revisar(); $em->clear(); };
+
+$intentosAntes = null;
+$ids = [];
+try {
+    // Infraestructura de prueba: un edificio, una ubicación y una pantalla
+    // por reproductor (sin horario de energía: tendría que estar encendida).
+    $ed = (new Edificio())->setNombre(MARCA)->setDescripcion('Temporal')->setActivo(true);
+    $ub = (new Ubicacion())->setEdificio($ed)->setSector(MARCA)->setActivo(true);
+    $em->persist($ed); $em->persist($ub);
+    $nuevo = function (string $nombre, ?string $hace) use ($em, $ub, &$ids): Reproductor {
+        $r = (new Reproductor())->setHostname(MARCA . ' ' . $nombre)->setVersionFirmware('prueba')
+            ->setApiKeyHash(hash('sha256', bin2hex(random_bytes(16))))->setIntervaloSyncMin(5);
+        if ($hace !== null) { $r->registrarHeartbeat(); }
+        $p = (new Pantalla())->setNombre(MARCA . ' ' . $nombre)->setUbicacion($ub)->setReproductor($r)->setActiva(true);
+        $em->persist($r); $em->persist($p);
+        $em->flush();
+        if ($hace !== null) {
+            $em->getConnection()->executeStatement('UPDATE reproductor SET ultimo_heartbeat = ? WHERE id = ?',
+                [(new DateTimeImmutable($hace))->format('Y-m-d H:i:s'), $r->getId()]);
+        }
+        $ids[] = $r->getId();
+        return $r;
+    };
+    $desconectado = $nuevo('desconectado', '-10 minutes');
+    $corto        = $nuevo('corte corto', '-3 minutes');
+    $sinRegistrar = $nuevo('sin registrar', null);
+    $recien       = $nuevo('recién dado de alta', null);
+    $caliente     = $nuevo('caliente', 'now');
+    $cpu          = $nuevo('cpu', 'now');
+    $problema     = $nuevo('problema', 'now');
+    $con->executeStatement('UPDATE reproductor SET creado_en = ? WHERE id = ?',
+        [(new DateTimeImmutable('-2 hours'))->format('Y-m-d H:i:s'), $sinRegistrar->getId()]);
+
+    $lectura = function (Reproductor $r, float $temp, float $cpuPct = 20.0) use ($em): void {
+        $em->persist((new Telemetria())->setReproductor($em->getReference(Reproductor::class, $r->getId()))
+            ->setTemperaturaSocCelsius($temp)->setUsoRamPorcentaje(30.0)->setUsoCpuPorcentaje($cpuPct)
+            ->setEspacioDiscoLibreMb(1000));
+        $em->flush();
+    };
+    $lectura($caliente, 85.0);
+    for ($i = 0; $i < 5; $i++) { $lectura($cpu, 50.0, 97.0); }
+    $em->getRepository(Reproductor::class)->find($problema->getId())->setDiagnostico(['La pantalla no responde por HDMI-CEC.']);
+    $em->flush();
+
+    $item = $cacheAuth->getItem('spui_auth_intentos_fallidos');
+    $intentosAntes = $item->isHit() ? $item->get() : [];
+    $req = Request::create('/api/spui/reproductores/sync', 'POST', server: ['HTTP_X_API_KEY' => 'clave-que-no-existe-' . bin2hex(random_bytes(4)), 'REMOTE_ADDR' => '10.9.9.9']);
+    $auth->autenticar($req);
+
+    // 1. Se abren.
+    $revisar();
+    $k = fn(string $tipo, Reproductor $r): string => $tipo . ':' . $r->getId();
+    $ver('desconectado hace 10 min, en horario: urgente', $abierto($k('reproductor_desconectado', $desconectado)));
+    $ver('desconectado hace 3 min: todavía no', !$abierto($k('reproductor_desconectado', $corto)));
+    $ver('nunca dio señal, dado de alta hace 2 h', $abierto($k('reproductor_sin_registrar', $sinRegistrar)));
+    $ver('recién dado de alta: todavía no', !$abierto($k('reproductor_sin_registrar', $recien)));
+    $ver('85 °C: temperatura alta', $abierto($k('temperatura_alta', $caliente)));
+    $ver('CPU al 97 % sostenida', $abierto($k('cpu_alta', $cpu)));
+    $ver('la Pi informa un problema', $abierto($k('problema_informado', $problema)));
+    $ver('un pedido con una clave inválida', $abierto('clave_invalida'));
+    $fila = $con->fetchAssociative('SELECT nivel, categoria, titulo, ruta, edificio_id FROM aviso WHERE clave = ? AND cerrado_en IS NULL', [$k('reproductor_desconectado', $desconectado)]);
+    $ver('con su texto, su enlace y su edificio: «' . $fila['titulo'] . '»', $fila['nivel'] === 'urgente' && $fila['categoria'] === 'conexion'
+        && $fila['ruta'] === 'spui_cms_reproductores_index' && (int) $fila['edificio_id'] === $ed->getId());
+
+    // 2. Una segunda revisión no duplica nada.
+    $antes = (int) $con->fetchOne('SELECT COUNT(*) FROM aviso');
+    $revisar();
+    $ver('una segunda revisión no abre nada repetido', (int) $con->fetchOne('SELECT COUNT(*) FROM aviso') === $antes);
+
+    // 3. Leído es de cada usuario.
+    $u1 = 990001; $u2 = 990002;
+    // Los 6 de la prueba (3 urgentes), más los reales que haya en la base.
+    $c1 = $avisos->contadorPara($u1);
+    $ver("contador de un usuario: {$c1['no_leidos']} sin leer, {$c1['urgentes']} urgentes", $c1['no_leidos'] >= 6 && $c1['urgentes'] >= 3);
+    $avisos->marcarLeidos($u1);
+    $ver('marcar todo como leído deja en 0 a ese usuario', $avisos->contadorPara($u1)['no_leidos'] === 0);
+    $ver('y a otro usuario le siguen sin leer', $avisos->contadorPara($u2)['no_leidos'] === $c1['no_leidos']);
+    $primero = $avisos->panelPara($u2)[0][0];
+    $avisos->marcarLeidos($u2, [$primero->getId()]);
+    $ver('marcar uno solo resta uno', $avisos->contadorPara($u2)['no_leidos'] === $c1['no_leidos'] - 1);
+    $ver('el panel pone primero lo que no leyó', $avisos->panelPara($u2)[0][1] === false);
+
+    // 4. Se cierran.
+    $v = $avisos->contadorPara($u1)['v'];
+    $con->executeStatement('UPDATE reproductor SET ultimo_heartbeat = NOW() WHERE id IN (?, ?)', [$desconectado->getId(), $sinRegistrar->getId()]);
+    $lectura($caliente, 78.0);
+    $revisar();
+    $ver('a 78 °C sigue abierto (se cierra bajo 75 °C)', $abierto($k('temperatura_alta', $caliente)));
+    $lectura($caliente, 74.0);
+    $con->executeStatement("UPDATE reproductor SET diagnostico = NULL WHERE id = ?", [$problema->getId()]);
+    $con->executeStatement('DELETE FROM telemetria WHERE reproductor_id = ?', [$cpu->getId()]);
+    $cacheAuth->deleteItem('spui_auth_intentos_fallidos');
+    $revisar();
+    $ver('volvió la señal: se cierra', !$abierto($k('reproductor_desconectado', $desconectado)));
+    $ver('dio su primera señal: se cierra', !$abierto($k('reproductor_sin_registrar', $sinRegistrar)));
+    $ver('a 74 °C: se cierra', !$abierto($k('temperatura_alta', $caliente)));
+    $ver('sin CPU alta: se cierra', !$abierto($k('cpu_alta', $cpu)));
+    $ver('sin problemas informados: se cierra', !$abierto($k('problema_informado', $problema)));
+    $ver('sin intentos inválidos: se cierra', !$abierto('clave_invalida'));
+    $ver('la versión subió (la campana se entera)', $avisos->contadorPara($u1)['v'] > $v);
+    $cerrado = $con->fetchOne('SELECT cerrado_en FROM aviso WHERE clave = ?', [$k('reproductor_desconectado', $desconectado)]);
+    $ver('el cerrado queda guardado, con su hora: ' . $cerrado, $cerrado !== false && $cerrado !== null);
+} finally {
+    if ($ids !== []) {
+        $lista = implode(',', array_map('intval', $ids));
+        $con->executeStatement("DELETE FROM aviso WHERE entidad_tipo = 'reproductor' AND entidad_id IN ($lista)");
+        $con->executeStatement("DELETE FROM telemetria WHERE reproductor_id IN ($lista)");
+        $con->executeStatement('DELETE FROM pantalla WHERE nombre LIKE ?', [MARCA . '%']);
+        $con->executeStatement("DELETE FROM reproductor WHERE id IN ($lista)");
+    }
+    $con->executeStatement('DELETE u FROM ubicacion u JOIN edificio e ON e.id = u.edificio_id WHERE e.nombre = ?', [MARCA]);
+    $con->executeStatement('DELETE FROM edificio WHERE nombre = ?', [MARCA]);
+    // Los intentos con clave inválida de antes de la prueba, como estaban; y
+    // el aviso de la prueba, si no había ninguno real.
+    if ($intentosAntes !== null) {
+        $item = $cacheAuth->getItem('spui_auth_intentos_fallidos');
+        if ($intentosAntes === []) {
+            $cacheAuth->deleteItem('spui_auth_intentos_fallidos');
+            $con->executeStatement("DELETE FROM aviso WHERE clave = 'clave_invalida' AND detalle LIKE '%10.9.9.9%'");
+        } else {
+            $cacheAuth->save($item->set($intentosAntes)->expiresAfter(3600));
+        }
+    }
+    $con->executeStatement('DELETE FROM aviso_lectura WHERE usuario_id IN (990001, 990002)');
+    printf("\nAvisos: %d falla(s).\n", $fallas);
+}
+exit($fallas ? 1 : 0);

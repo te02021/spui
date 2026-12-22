@@ -336,10 +336,11 @@ final class MqttSecurityService
     public function asegurarClienteWeb(): bool
     {
         // La clave lleva versión: al sumar permisos (v2: avisos de conexión;
-        // v3: telemetría en vivo; v4: avisos del Historial), cambiarla fuerza a rehacer el alta en el
+        // v3: telemetría en vivo; v4: avisos del Historial; v5: la campana,
+        // spui/cms/avisos, diciembre 2026), cambiarla fuerza a rehacer el alta en el
         // próximo pedido en vez de esperar a que venza la que quedó cacheada
         // con los permisos viejos.
-        return $this->cache->get('spui.mqtt.cliente_web.v4', function (ItemInterface $item): bool {
+        return $this->cache->get('spui.mqtt.cliente_web.v5', function (ItemInterface $item): bool {
             $comandos = [
                 ['command' => 'createRole', 'rolename' => self::ROL_WEB],
                 [
@@ -455,6 +456,33 @@ final class MqttSecurityService
                     'rolename' => self::ROL_CMS,
                     'acltype'  => 'publishClientSend',
                     'topic'    => HistorialPublisherService::TOPIC_PATRON,
+                    'priority' => -1,
+                    'allow'    => true,
+                ],
+                // La señal de la campana (AvisoPublisherService, diciembre
+                // 2026): sólo un número de versión, para que cada pestaña
+                // vuelva a pedir su contador.
+                [
+                    'command'  => 'addRoleACL',
+                    'rolename' => self::ROL_WEB,
+                    'acltype'  => 'subscribePattern',
+                    'topic'    => AvisoPublisherService::TOPIC,
+                    'priority' => -1,
+                    'allow'    => true,
+                ],
+                [
+                    'command'  => 'addRoleACL',
+                    'rolename' => self::ROL_WEB,
+                    'acltype'  => 'publishClientReceive',
+                    'topic'    => AvisoPublisherService::TOPIC,
+                    'priority' => -1,
+                    'allow'    => true,
+                ],
+                [
+                    'command'  => 'addRoleACL',
+                    'rolename' => self::ROL_CMS,
+                    'acltype'  => 'publishClientSend',
+                    'topic'    => AvisoPublisherService::TOPIC,
                     'priority' => -1,
                     'allow'    => true,
                 ],

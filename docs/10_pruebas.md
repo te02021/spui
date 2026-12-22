@@ -1265,7 +1265,7 @@ Si en vez de pasar la Pi a la PC (§6.2, pasos 3 a 5) se lleva la rama a la VM, 
    for r in sync eventos; do curl -s -o /dev/null -w "$r %{http_code}\n" -X POST https://<nombre_vm>.<tailnet>.ts.net/Intranet/public/api/spui/reproductores/$r; done
    ```
    Los dos tienen que dar `401`. Un `302` en `eventos` es que falta el paso 3. En el panel (Ctrl+F5): Reproductores → **Más** tiene **Historial**, **Reiniciar reproductor** y **Reiniciar equipo**.
-5. **La Pi,** que sigue apuntando a la VM: §6.2, pasos 1 y 2 (`deploy.ps1` y comprobar `spui-reiniciar`). A los dos minutos, en el Historial de `spui-pi-01` en la VM aparece «Arrancó…». Después, §6.3 a §6.5 y §6.8 en el panel de la VM.
+5. **La Pi,** que sigue apuntando a la VM: §6.2, pasos 1 y 2 (`deploy.ps1` y comprobar `spui-reiniciar`). A los dos minutos, en el Historial de `spui-pi-01` en la VM aparece «Arrancó…». Después, §6.3 a §6.5, §6.8 y §6.9 en el panel de la VM.
 6. **Volver la VM al piloto:**
    ```bash
    cd /var/www/html/Intranet/apps/spui
@@ -1298,7 +1298,24 @@ Con el TV en un volumen cómodo, que **no se toca** en toda la prueba: el del CM
 
 Lo que **no** se prueba acá: un TV con el volumen del TV en 0 o muteado sigue mudo, haga lo que haga el CMS (`09` §8.6.1).
 
-### 6.9. Si algo no anda
+### 6.9. La campana (etapa 4)
+
+**Qué demuestra:** que los avisos se abren y se cierran solos en el servidor y que la campana de cada navegador se actualiza sin recargar.
+
+1. **La VM**, como en §6.7, pasos 1, 2 y 4. Hay una migración nueva (`Version20261221175133`: `aviso`, `aviso_lectura` y `reproductor.creado_en`). **Reiniciar `spui-telemetria` es obligatorio:** ahí corre la revisión de los avisos, y además desde esta versión el daemon ignora el `online` retenido del broker. No hay cambios en la Pi.
+2. **La campana está en todas las páginas** (Ctrl+F5 la primera vez). El Dashboard ya **no** tiene el botón «Avisos». Abrir el panel de la VM en **dos navegadores**: la PC y el celular.
+3. **Que la pantalla de `spui-pi-01` esté en horario de encendido** (Energía). Si no, el aviso de desconectado no se abre, a propósito.
+4. **Un aviso nuevo:** `ssh -t mateo@spui-pi-01 "sudo systemctl stop spui"`. Anotar la hora. Alrededor de **5 a 6 minutos** después, sin recargar:
+   - la campana de los dos navegadores muestra el número en **rojo**, que late;
+   - al abrirla, «spui-pi-01 está desconectado», con «Sin señal desde las HH:MM» y la pantalla;
+   - tocar el aviso lleva a Reproductores con `spui-pi-01` buscado, y ese aviso queda leído.
+5. **Se cierra solo:** `ssh -t mateo@spui-pi-01 "sudo systemctl start spui"`. Dentro de 1 o 2 minutos el aviso desaparece de la campana de los dos navegadores, sin recargar.
+6. **«Marcar todo como leído»** deja la campana sin número en ese navegador.
+7. **Sin broker no se rompe nada** (opcional): `sudo systemctl stop mosquitto` en la VM, recargar una página: la campana se ve igual, y pregunta sola cada 2 minutos. `sudo systemctl start mosquitto` al terminar.
+
+**Qué no prueba:** la temperatura alta y la CPU alta (los cubre `tools/verificacion/avisos.php` con datos de prueba), ni «leído es de cada usuario» con dos personas reales (también lo cubre `avisos.php`).
+
+### 6.10. Si algo no anda
 
 | Qué pasa | Qué mirar |
 |---|---|

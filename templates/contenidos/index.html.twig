@@ -157,12 +157,9 @@
 
 {# Contador de escaneos de un QR en vivo (el modal Ver de un contenido QR) y
    avisos de conexión de reproductores para destrabar los botones del listado.
-
-   Por CDN igual que Bootstrap y SortableJS en base.html.twig. Es el bundle de
-   navegador de mqtt.js (UMD): define el global `mqtt` que usan los scripts de
-   abajo, y por eso va primero — y una sola vez, de ahí incluir_mqtt: false. #}
+   mqtt.js y la conexión los pone base.html.twig, una sola vez por pestaña
+   (core/mqtt-panel.js, diciembre 2026). #}
 {% block javascripts %}
-    <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
     <script src="{{ asset('spui/js/core/qr-escaneos-vivo.js') }}"></script>
-    {{ include('@SPUI/_partials/conexion_vivo.html.twig', {incluir_mqtt: false}) }}
+    {{ include('@SPUI/_partials/conexion_vivo.html.twig') }}
 {% endblock %}

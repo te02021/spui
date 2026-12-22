@@ -16,6 +16,8 @@
       4b''''. media_flujo.php  los videos se entregan de a partes, sin cargarlos en memoria
       4b''. mqtt_permisos.php  contra el broker real, con un cliente temporal con el rol de un
                         reproductor: publica y recibe sólo lo suyo, nunca lo de otro equipo ni alertas
+      4b'''''. avisos.php  los avisos de la campana: cada revisor abre y cierra lo suyo con datos de
+                        prueba «[AVISO]», y leído es de cada usuario (se borra todo al terminar)
       4b. cliente-pi    sintaxis del cliente Python con 3.10 y sus tests (pi-client/tests) con el
                         venv de D:\tools\spui-python (py -3.14 -m venv + requests paho-mqtt psutil Pillow)
       5. assets.php     ¿el navegador recibe el JS/CSS actual? Si no, no falla: avisa que hay que
@@ -86,6 +88,7 @@ try {
     Paso 'qr_tiendas'     { php (Join-Path $aqui 'qr_tiendas.php') }
     Paso 'media_flujo'    { php (Join-Path $aqui 'media_flujo.php') }
     Paso 'mqtt permisos'  { php (Join-Path $aqui 'mqtt_permisos.php') }
+    Paso 'avisos'         { php (Join-Path $aqui 'avisos.php') }
 
     # Cliente de la Pi: sintaxis con el Python más viejo disponible (3.10: si
     # compila ahí vale en el 3.11 de Raspberry Pi OS Bookworm) y tests con el

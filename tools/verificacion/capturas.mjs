@@ -215,6 +215,22 @@ async function cerrarModales(page) {
     }
 }
 
+/**
+ * La campana del encabezado, abierta (diciembre 2026): con los avisos de
+ * prueba de reinicio_prueba.php adentro. Se revisa como un modal y se cierra.
+ */
+async function revisarCampana(page, vista, esCelular) {
+    contexto = `${vista} campana`;
+    console.log('  campana');
+    const boton = page.locator('[data-spui-campana] > [data-spui-desp]');
+    if (!await boton.count()) { falla('no está la campana en el encabezado'); return; }
+    await boton.click();
+    await page.locator('#spui-campana-panel .spui-campana-lista, #spui-campana-panel .spui-campana-vacio').first().waitFor({ timeout: 5000 });
+    await revisarDom(page, '#spui-campana-panel', esCelular);
+    await capturar(page, vista, 'campana', '#spui-campana-panel');
+    await page.keyboard.press('Escape');
+}
+
 /** Un botón representativo por tipo de modal (crear, ver, editar, ítems…). */
 async function botonesDeModal(page) {
     return page.evaluate(() => {
@@ -347,6 +363,7 @@ for (const v of VISTAS) {
             await page.waitForTimeout(800);
             await revisarDom(page, null, !!v.isMobile);
             await capturar(page, v.nombre, nombre);
+            if (nombre === 'dashboard') await revisarCampana(page, v.nombre, !!v.isMobile);
         } catch (e) {
             falla(`no se pudo recorrer la pantalla: ${e.message.split('\n')[0]}`);
             continue;

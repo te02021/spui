@@ -50,6 +50,39 @@
         </div>
         <div class="spui-header-der">
             {% if app.user %}
+                {# La campana (diciembre 2026, etapa 4 de las notificaciones):
+                   reemplazó al botón «Avisos» del Dashboard (decisión de Mateo,
+                   21/12/2026). El número es de este usuario (lo que no leyó) y
+                   se actualiza solo: core/campana.js escucha spui/cms/avisos por
+                   la conexión MQTT única de la pestaña (core/mqtt-panel.js) y
+                   recién ahí pide el contador. No hace ningún sonido. #}
+                {% do spui_avisos.revisarSistema() %}
+                {% set campana = spui_avisos.contadorPara(app.user.id) %}
+                {% set mqtt_panel = spui_mqtt_web.paraNavegador(app.request, '') %}
+                {% if mqtt_panel %}
+                    <div hidden data-spui-mqtt-panel
+                         data-spui-mqtt-url="{{ mqtt_panel.url }}"
+                         data-spui-mqtt-usuario="{{ mqtt_panel.usuario }}"
+                         data-spui-mqtt-password="{{ mqtt_panel.password }}"></div>
+                {% endif %}
+                <span class="spui-desp spui-campana"
+                      data-spui-campana
+                      data-spui-campana-contador="{{ path('spui_cms_avisos_contador') }}"
+                      data-spui-campana-panel="{{ path('spui_cms_avisos_panel') }}"
+                      data-spui-campana-v="{{ campana.v }}"
+                      data-spui-icono-con="{{ asset('unraf-ui/icons/bell-ringing.svg') }}"
+                      data-spui-icono-sin="{{ asset('unraf-ui/icons/bell.svg') }}">
+                    <button type="button" class="spui-campana-btn{{ campana.no_leidos ? (campana.urgentes ? ' is-grave' : ' is-hay') : '' }}"
+                            data-spui-desp aria-expanded="false" aria-controls="spui-campana-panel"
+                            aria-label="{{ campana.no_leidos ? (campana.no_leidos == 1 ? '1 aviso sin leer' : campana.no_leidos ~ ' avisos sin leer') : 'Avisos: ninguno sin leer' }}">
+                        <img src="{{ asset('unraf-ui/icons/' ~ (campana.no_leidos ? 'bell-ringing.svg' : 'bell.svg')) }}" alt="" data-spui-campana-icono>
+                        <span class="spui-campana-cuenta" data-spui-campana-cuenta{% if not campana.no_leidos %} hidden{% endif %}>{{ campana.no_leidos > 99 ? '99+' : campana.no_leidos }}</span>
+                    </button>
+                    <div id="spui-campana-panel" class="spui-desp-panel spui-campana-panel" role="region" aria-label="Avisos">
+                        <p class="spui-campana-cab"><strong>Avisos</strong></p>
+                        <div class="spui-campana-cuerpo" data-spui-campana-cuerpo aria-live="polite"></div>
+                    </div>
+                </span>
                 <span class="spui-desp spui-usuario">
                     <button type="button" class="spui-usuario-btn" data-spui-desp aria-expanded="false" aria-controls="spui-menu-usuario"
                             aria-label="Cuenta de {{ nombre_usuario ?: email }}">
@@ -264,6 +297,12 @@
 <script src="{{ asset('spui/js/core/auto-refresh.js') }}"></script>
 <script src="{{ asset('spui/js/core/refresco-en.js') }}"></script>
 <script src="{{ asset('spui/js/core/desplegable.js') }}"></script>
+{# mqtt.js una sola vez para todo el panel (diciembre 2026), y una sola
+   conexión por pestaña (core/mqtt-panel.js): la usan la campana, los avisos de
+   conexión de los listados y el contador de escaneos de un QR. #}
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script src="{{ asset('spui/js/core/mqtt-panel.js') }}"></script>
+<script src="{{ asset('spui/js/core/campana.js') }}"></script>
 <script src="{{ asset('spui/js/core/selector.js') }}"></script>
 <script src="{{ asset('spui/js/core/numero.js') }}"></script>
 <script src="{{ asset('spui/js/core/alcance-campo.js') }}"></script>

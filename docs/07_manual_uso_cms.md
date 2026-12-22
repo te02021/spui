@@ -32,7 +32,7 @@ Los pasos 1 a 4 se hacen una vez por pantalla instalada. Del 5 en adelante es el
 Es la pantalla de inicio (rehecha el 29 y el 30/10/2026). **El estado de cada reproductor cambia en el momento:** cuando un equipo vuelve o el sistema lo da por caído, el CMS avisa al navegador por MQTT y el panel se actualiza solo, sin recargar. El resto se refresca cada 20 s; el botón **Actualizar** lo fuerza. De arriba hacia abajo:
 
 - **Alerta en curso** (rojo, sólo si hay alguna activa): título, mensaje, a cuántas pantallas va, desde cuándo y cuándo vence, con el botón **Desactivar**.
-- **Avisos** (botón al lado de **Actualizar**): junta todo lo que requiere atención —cada reproductor desconectado o sobrecalentado, cada uno dado de alta que nunca dio señal (casi siempre su `spui.env` o el servicio), problemas que informan los equipos, accesos con clave inválida y tareas automáticas detenidas—. Verde con ✓ si no hay nada, ámbar con la cantidad si hay avisos, rojo (latiendo) si alguno es grave. Al tocarlo se abre un desplegable con la lista y el detalle de cada uno (con muchos, se desplaza por dentro); se cierra con la ×, tocando afuera o con Esc. Mientras está abierto, la lista se actualiza sola.
+- **Los avisos ya no están acá** (desde el 21/12/2026): el botón **Avisos** que estaba al lado de **Actualizar** se reemplazó por la **campana** del encabezado, en todas las páginas (ver «La campana», abajo). El Dashboard sigue mostrando el estado en vivo: un reproductor figura **Desconectado** a los 150 s, como siempre.
 - **Cuatro tarjetas del mismo tamaño**, cada una con una cifra, una barra que la pone en contexto y una línea de detalle; tocarlas lleva a su sección:
   - **Pantallas:** cuántas están en línea (activas y con el reproductor conectado) de las activas. Barra verde = en línea, roja = activas sin señal, gris = inactivas.
   - **Contenidos:** cuántos hay disponibles, con la barra y el detalle por tipo (texto, imagen, video, QR, cronograma).
@@ -48,14 +48,28 @@ Es la pantalla de inicio (rehecha el 29 y el 30/10/2026). **El estado de cada re
 - **Con más de 6 equipos y todos marcados,** la leyenda pasa a una fila con flechas, se agrega la línea punteada **Promedio de la red** y de entrada se ven sólo los 5 de valor más alto entre los que están reportando; tocando un nombre en la leyenda se lo muestra u oculta (la elección se mantiene mientras la página se actualiza). Se arrastra, se acerca con la rueda y tiene los mismos botones (acercar, alejar, volver a las 24 h, descargar como imagen). Se actualiza solo: cada punto es el promedio de una hora (marcado al inicio de esa hora) y el último es la lectura más reciente de cada equipo, que llega cada minuto, así que la línea siempre llega hasta ahora. Si se movió o se acercó el gráfico, la vista se queda donde estaba.
 - **Detalle por reproductor:** agrupado por gravedad —Desconectados, Sin registrar, Conectados, cada grupo con su subtítulo y cantidad, y por nombre dentro de cada uno—, una tarjeta por equipo con estado, pantallas que maneja, última señal, versión, y barras de temperatura, RAM y disco en uso, con el enlace a su telemetría. El borde izquierdo es verde si está conectado, rojo si no; en uno desconectado las métricas se ven en gris porque son las de su última señal.
 
-Los avisos de **Requiere atención** aparecen sólo cuando hay algo que atender:
+### La campana (avisos, desde el 21/12/2026)
 
-| Aviso | Cuándo aparece | Qué hacer |
-|---|---|---|
-| **Temperatura** (rojo) | Algún reproductor superó los 80 °C | Revisar la ventilación del equipo; lista cuáles y a cuánto están |
-| **Reproductores con problemas** (ámbar) | Un reproductor está conectado pero informa algo que le impide mostrar bien (por ejemplo, la pantalla no responde al apagado programado) | Leer el detalle que lista debajo de cada equipo |
-| **Intentos con API key inválida** (ámbar) | En la última hora, algún equipo pidió datos con una clave que no es la vigente | Si nombra un reproductor que "sigue usando la clave anterior", copiar la clave nueva a su `spui.env` y reiniciar el servicio en la Pi |
-| **Tareas automáticas detenidas** (rojo) | El proceso del servidor que cada minuto marca reproductores caídos y vence alertas, y cada hora resume la telemetría, dejó de correr hace más de dos horas | Reiniciar el servicio `spui-telemetria` del servidor. Esas tareas corren solas: no hay nada que ejecutar a mano. Hasta el 29/10/2026 este aviso salía también, durante un rato de cada hora, con el servicio funcionando: era un error de cálculo, corregido |
+En el encabezado de todas las páginas, a la izquierda de tu nombre, hay una **campana**. Junta lo que requiere atención y **se actualiza sola, sin recargar la página y sin hacer ningún sonido**:
+
+- **El número** son los avisos que **vos** no leíste: **rojo** (latiendo) si hay alguno urgente, **ámbar** si son de atención. Sin número, no hay nada sin leer. Con más de 99 dice «99+».
+- **Al tocarla** se abre la lista, agrupada en **Urgente** y **Atención**, con lo que no leíste primero (con un punto de color). Cada aviso dice qué pasa, el detalle completo y hace cuánto empezó. **Tocar un aviso** lo marca leído y lleva a donde se resuelve (por ejemplo, Reproductores con ese equipo buscado).
+- **«Marcar todo como leído»**, al pie de la lista.
+- **Leído es de cada usuario:** si vos marcás un aviso, a otra persona del equipo le sigue apareciendo sin leer.
+- **Un aviso se abre y se cierra solo:** cuando el problema se resuelve, desaparece de la lista. Queda guardado (la página con toda la historia llega en una etapa siguiente).
+
+| Aviso | Cuándo aparece | Cuándo se va | Qué hacer |
+|---|---|---|---|
+| **Reproductor desconectado** (urgente) | **5 minutos** sin señal, y sólo si su pantalla tendría que estar encendida según su horario de energía (sin horario, a cualquier hora). Un corte de 2 minutos que se resuelve solo no avisa | Vuelve la señal | Revisar que esté encendido y con red |
+| **Nunca dio señal** (atención) | Dado de alta hace **más de una hora** y nunca se conectó | Su primera señal | Revisar que la Pi esté encendida y con red, y que tenga su clave y la dirección del servidor |
+| **Temperatura alta** (urgente) | La última lectura llegó a **80 °C** | Baja de **75 °C** (con margen, para que no aparezca y desaparezca) | Revisar la ventilación y el disipador |
+| **CPU alta** (atención) | El promedio de los últimos 10 minutos pasa el **90 %** | Baja | Revisar qué está mostrando (un video muy pesado) |
+| **Informa un problema** (atención) | El reproductor está conectado pero informa algo que le impide mostrar bien (por ejemplo, la pantalla no responde al apagado programado) | Deja de informarlo | Leer el detalle |
+| **Clave inválida** (urgente) | En la última hora, algún equipo pidió datos con una clave que no es la vigente | Una hora sin intentos | Si nombra un reproductor que «usa la clave anterior», cargarle la nueva y reiniciarlo |
+| **Tareas automáticas detenidas** (urgente) | El proceso del servidor (`spui-telemetria`) que marca reproductores caídos, vence alertas, resume la telemetría y revisa estos avisos no corre hace más de dos horas | Vuelve a correr | Reiniciar el servicio `spui-telemetria` del servidor |
+
+**Por qué el Dashboard y la campana pueden no coincidir por unos minutos:** el Dashboard muestra el estado en vivo (desconectado a los 150 s) y la campana avisa lo que **sigue** pasando (desconectado a los 5 minutos, en horario). Es a propósito: la campana llama la atención de alguien, y no debería hacerlo por un corte que se resuelve solo.
+
 La temperatura se pinta en ámbar a partir del 85 % del umbral y en rojo al superarlo; la RAM y el disco, en ámbar desde el 75 % y en rojo desde el 90 %.
 
 ---

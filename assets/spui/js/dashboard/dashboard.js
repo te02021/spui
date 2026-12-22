@@ -186,29 +186,10 @@
     }
 
     // Leyenda: la misma acción con teclado o tocando la fila.
-    // ── Desplegable de avisos ───────────────────────────────────────────────
-    // Abierto o cerrado según aria-expanded del botón, que auto-refresh.js no
-    // toca; si un refresco reemplaza la cabecera entera, aplicarAvisos() lo
-    // vuelve a dejar como estaba.
-    var avisosAbierto = false;
-    function aplicarAvisos() {
-        var b = document.querySelector('[data-dash-avisos-btn]');
-        if (b) { b.setAttribute('aria-expanded', avisosAbierto ? 'true' : 'false'); }
-    }
-    function abrirAvisos(abrir, conFoco) {
-        avisosAbierto = abrir;
-        aplicarAvisos();
-        if (abrir) { cerrarGlobo(); }
-        if (!conFoco) { return; }
-        var destino = abrir ? document.querySelector('[data-dash-avisos-cerrar]') : document.querySelector('[data-dash-avisos-btn]');
-        if (destino) { destino.focus(); }
-    }
+    // El desplegable de avisos del Dashboard se sacó el 21/12/2026: lo
+    // reemplaza la campana del encabezado (core/campana.js).
 
     document.addEventListener('click', function (e) {
-        if (e.target.closest('[data-dash-avisos-btn]')) { abrirAvisos(!avisosAbierto, e.detail === 0); return; }
-        if (e.target.closest('[data-dash-avisos-cerrar]')) { abrirAvisos(false, true); return; }
-        if (avisosAbierto && !e.target.closest('.spui-dash-avisos')) { abrirAvisos(false); }
-
         var b = e.target.closest('[data-dash-estado]');
         if (b) {
             var r = b.getBoundingClientRect();
@@ -223,7 +204,6 @@
     });
     document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') { return; }
-        if (avisosAbierto) { abrirAvisos(false, true); }
         cerrarGlobo(true);
     });
 
@@ -527,7 +507,6 @@
     function dibujar() {
         datos = leerDatos();
         if (!datos) { return; }
-        aplicarAvisos();
         dibujarDona();
         dibujarMetricas();
         // Si el globo está abierto, que muestre lo que acaba de llegar.

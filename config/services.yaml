@@ -75,6 +75,13 @@ parameters:
     # Se puede pisar por entorno con SPUI_INTERVALO_ROLLUP_SEG.
     spui_intervalo_rollup_default: 3600
 
+    # Cada cuánto revisa spui:mqtt:subscribe los avisos del panel (la campana:
+    # reproductores desconectados, temperatura, tareas detenidas…), en
+    # segundos. Abre los nuevos, cierra los que ya no pasan y, si cambió algo,
+    # avisa a las pestañas abiertas (spui/cms/avisos). Diciembre 2026.
+    # Se puede pisar por entorno con SPUI_INTERVALO_AVISOS_SEG.
+    spui_intervalo_avisos_default: 60
+
     # Cuántos días se guarda el Historial de cada reproductor (eventos que
     # manda la Pi y los que anota el CMS). Los borra el mantenimiento, dentro
     # de spui:mqtt:subscribe. 90 por decisión de Mateo (16/12/2026); 0 = no se

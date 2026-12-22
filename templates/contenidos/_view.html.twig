@@ -104,9 +104,6 @@
                     <dt>Escaneos</dt>
                     <dd data-spui-qr-escaneos
                         {% if mqtt_web|default(null) %}
-                            data-spui-mqtt-url="{{ mqtt_web.url }}"
-                            data-spui-mqtt-usuario="{{ mqtt_web.usuario }}"
-                            data-spui-mqtt-password="{{ mqtt_web.password }}"
                             data-spui-mqtt-topic="{{ mqtt_web.topic }}"
                         {% endif %}>{{ qr.usosCount }}</dd>
                 </div>
