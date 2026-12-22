@@ -71,7 +71,7 @@ En el encabezado de todas las páginas, a la izquierda de tu nombre, hay una **c
 **Elegir qué te aparece** (desde el 22/12/2026): en el menú de tu nombre, **Notificaciones** (también el enlace **Preferencias** al pie de la campana). Son sólo tuyas: no cambian lo que ven los demás.
 
 - **Qué te aparece en la campana:** Sí o No para cada tipo — Conexión de reproductores, Temperatura y rendimiento, Problemas que informa la Pi, Seguridad y Sistema. De entrada están todos en Sí.
-- **De qué edificios:** **Todos los edificios**, o **Sólo estos edificios** y tocar los que te interesan (al menos uno: si no, el aviso aparece debajo de la lista).
+- **De qué edificios:** **Todos los edificios**, o **Sólo estos edificios** y tocar los que te interesan (al menos uno: si no, al guardar la página se abre en ese lugar, con el aviso debajo de la lista, y no se guarda nada).
 - Los avisos que no son de ningún edificio (las tareas automáticas detenidas, una clave inválida, un reproductor sin pantallas) **te aparecen siempre**.
 - Un edificio se puede borrar aunque alguien lo tenga elegido: deja de contar en sus preferencias, y si era el único que había elegido, pasa a ver **todos los edificios**.
 - **Guardar** aplica los cambios en el momento, también en tus otras pestañas. Si hay avisos que no ves por lo que elegiste, el pie de la campana lo dice («2 avisos ocultos por tus preferencias») y lleva a esta página. «Marcar todo como leído» marca sólo los que ves: si después volvés a prender un tipo, sus avisos aparecen sin leer.
