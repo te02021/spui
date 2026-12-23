@@ -514,6 +514,22 @@ Análisis de las corridas en la VM, con la comparación con desarrollo: `pruebas
 
 Las planillas completas de cada corrida se agregan debajo, con la fecha. La más reciente va primero.
 
+### 22/12/2026 — Pantallas, playlists, reglas y reinicios en la campana (etapa 6b-1), en la VM y con la Pi
+
+**Condiciones.**
+- La VM de ensayo, llevada con `tools\despliegue\Llevar a la VM.cmd` a `a8b4095` (sin migraciones; `spui-telemetria` reiniciado por el script).
+- La Pi del banco, en casa. Mateo, con el panel abierto en la PC y el celular.
+- Se siguió §6.12.
+
+| Prueba | Resultado |
+|---|---|
+| Ajustes de notificaciones | ✅ Los 8 tipos, con Pantallas sin contenido, Programación y Acciones remotas |
+| Sin playlist de respaldo | ✅ El aviso apareció al guardar, sin recargar, y se fue al volver a ponerla |
+| Playlist en uso sin contenidos | ✅ Apareció al guardar la regla, con quién la usa, y se fue al eliminarla |
+| Regla que no llega a ninguna pantalla | ✅ Apareció en Programación y se fue al eliminar la regla |
+| Reinicio que no volvió | ✅ A los 5 minutos, el chip y el aviso urgente juntos; **Entendido** sacó los dos en el momento |
+| Se reinició sola | ✅ Con tres `kill -s KILL`, el aviso con las tres horas, y el Historial con los tres arranques por fallo |
+
 ### 22/12/2026 — La página Avisos y silenciar (etapa 6a), en la VM y con la Pi
 
 **Condiciones.**
