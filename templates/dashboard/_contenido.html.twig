@@ -49,7 +49,7 @@
             <div class="flex-grow-1 min-w-0">
                 <div class="spui-dash-alerta-rotulo">Alerta de emergencia en curso</div>
                 <div class="spui-dash-alerta-titulo">{{ alerta.titulo }}</div>
-                <div class="spui-dash-alerta-mensaje">{{ alerta.mensaje|slice(0, 160) }}{% if alerta.mensaje|length > 160 %}…{% endif %}</div>
+                <div class="spui-dash-alerta-mensaje">{{ alerta.mensaje }}</div>
                 <div class="spui-dash-alerta-meta">
                     <span>{{ alerta.esGlobal ? 'En todas las pantallas' : 'En ' ~ texto.plural(alerta.pantallas|length, 'pantalla', 'pantallas') }}</span>
                     {% if alerta.activadaEn %}<span>Desde las {{ alerta.activadaEn|date('H:i') }} del {{ alerta.activadaEn|date('d/m') }}</span>{% endif %}
@@ -103,7 +103,7 @@
                     {% endfor %}
                 </span>
                 {% set tipos_txt = resumen_red.contenidos_tipo|filter(t => t.cantidad > 0)|map(t => t.etiqueta ~ ' ' ~ t.cantidad)|join(' · ') %}
-                <span class="spui-dash-kpi-pie" title="{{ tipos_txt }}">
+                <span class="spui-dash-kpi-pie">
                     {%- for t in resumen_red.contenidos_tipo|filter(t => t.cantidad > 0) -%}
                         <span class="spui-dash-kpi-tipo"><span class="spui-dash-punto" style="background:{{ COLORES_TIPO[t.tipo]|default('#adb5bd') }}"></span>{{ t.etiqueta }} {{ t.cantidad }}</span>
                     {%- else -%}

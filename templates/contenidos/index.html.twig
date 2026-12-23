@@ -66,7 +66,7 @@
                 {% endif %}
                 <h2 class="spui-item-titulo">{{ c.titulo }}</h2>
             </div>
-            {% if c.contenidoTexto %}<p class="spui-item-detalle" title="{{ c.contenidoTexto }}">{{ c.contenidoTexto }}</p>{% endif %}
+            {% if c.contenidoTexto %}<p class="spui-item-detalle">{{ c.contenidoTexto }}</p>{% endif %}
             <div class="spui-chips">
                 <span class="spui-chip"><img src="{{ asset('unraf-ui/icons/' ~ ICONOS[c.tipo.value]|default('stack.svg')) }}" alt=""> {{ c.tipo.etiqueta }}</span>
                 <span class="spui-chip"><img src="{{ asset('unraf-ui/icons/timer.svg') }}" alt=""> {{ c.etiquetaDuracion }}</span>

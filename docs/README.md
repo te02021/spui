@@ -153,6 +153,8 @@ Verificados contra código. Si algo "deja de andar", empezar por acá.
 
 36. **El correo de avisos tiene dos llaves** (etapas 8 y 9, desde el 23/12/2026: lo urgente, el reporte diario y el semanal): el interruptor del servidor (`SPUI_CORREO_ACTIVO`, apagado por defecto; `11` §1.2) y «Recibir correos» de cada usuario (No de entrada). Si a alguien no le llega: las dos llaves, sus tipos y días en Ajustes, `envio_correo` (estado y error) y el aviso «No se pudieron enviar los correos de avisos». En desarrollo todo va a `SPUI_CORREO_DESARROLLO`. Los enlaces usan `SPUI_URL_PUBLICA`. Ver `06` §6.4.
 
+37. **En el panel nada se corta con «…»** (pedido de Mateo del 18/12/2026; aplicado en todo el panel el 23/12/2026): un texto que no entra va completo, en los renglones que haga falta (`overflow-wrap: anywhere`), o en un bloque propio. **No usar** `text-overflow: ellipsis`, `-webkit-line-clamp` ni recortar en Twig o PHP (`|slice` con «…», `mb_substr` con «…»), y no esconder el resto en un `title`. Los «…» que quedan no esconden nada: «Cargando…», ejemplos dentro de los campos y el hueco de la paginación.
+
 ---
 
 ## 4. Convención de placeholders — no escribir IPs concretas
