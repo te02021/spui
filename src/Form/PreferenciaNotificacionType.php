@@ -13,6 +13,7 @@ use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
+use Symfony\Component\Form\Extension\Core\Type\TimeType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\Form\FormEvent;
@@ -86,8 +87,64 @@ final class PreferenciaNotificacionType extends AbstractType
         // Edificio de la base.
 
         // Con «Sólo estos edificios», al menos uno: el error va debajo del campo.
+        // Correo (etapa 8, diseño de Mateo del 23/12/2026).
+        $builder
+            ->add('correoActivo', CheckboxType::class, ['label' => 'Recibir correos', 'required' => false])
+            ->add('correoUrgentes', CheckboxType::class, ['label' => 'Lo urgente, en el momento', 'required' => false])
+            ->add('diarioHora', TimeType::class, [
+                'label'        => 'A qué hora',
+                'label_attr'   => ['class' => 'unraf-form-label'],
+                'widget'       => 'single_text',
+                'input'        => 'string',
+                'input_format' => 'H:i',
+                'attr'         => ['class' => 'unraf-form-control'],
+                'invalid_message' => 'Elegí una hora válida.',
+                'constraints'  => [new NotBlank(message: 'Elegí a qué hora te llega el reporte diario.')],
+            ])
+            ->add('diarioDias', ChoiceType::class, [
+                'label'    => 'Qué días',
+                'mapped'   => false,
+                'required' => false,
+                'multiple' => true,
+                'expanded' => true,
+                'choices'  => ['Lunes' => 1, 'Martes' => 2, 'Miércoles' => 3, 'Jueves' => 4, 'Viernes' => 5, 'Sábado' => 6, 'Domingo' => 7],
+                'data'     => $p->getDiarioDias(),
+            ]);
+        // Reporte semanal (etapa 9).
+        $builder
+            ->add('semanalActivo', CheckboxType::class, ['label' => 'Reporte semanal', 'required' => false])
+            ->add('semanalDia', ChoiceType::class, [
+                'label'    => 'Qué día',
+                'expanded' => true,
+                'multiple' => false,
+                'placeholder' => false,
+                'choices'  => ['Lunes' => 1, 'Martes' => 2, 'Miércoles' => 3, 'Jueves' => 4, 'Viernes' => 5, 'Sábado' => 6, 'Domingo' => 7],
+                'invalid_message' => 'Elegí un día de la semana.',
+            ])
+            ->add('semanalHora', TimeType::class, [
+                'label'        => 'A qué hora',
+                'label_attr'   => ['class' => 'unraf-form-label'],
+                'widget'       => 'single_text',
+                'input'        => 'string',
+                'input_format' => 'H:i',
+                'attr'         => ['class' => 'unraf-form-control'],
+                'invalid_message' => 'Elegí una hora válida.',
+                'constraints'  => [new NotBlank(message: 'Elegí a qué hora te llega el reporte semanal.')],
+            ]);
+        foreach (PreferenciasService::CATEGORIAS_CON_AVISOS as $cat) {
+            $builder->add('correo_' . $cat, CheckboxType::class, [
+                'label'    => Aviso::CATEGORIAS[$cat],
+                'mapped'   => false,
+                'required' => false,
+                'data'     => $p->verEnCorreo($cat),
+            ]);
+        }
+
         $builder->addEventListener(FormEvents::POST_SUBMIT, function (FormEvent $e): void {
             $form = $e->getForm();
+            if ($form->get('correoActivo')->getData() && count($form->get('diarioDias')->getData() ?? []) === 0) {
+                $form->get('diarioDias')->addError(new FormError('Elegí al menos un día para el reporte diario.'));
+            }
             if ($form->get('ambito')->getData() === 'elegir' && count($form->get('edificios')->getData() ?? []) === 0) {
                 $form->get('edificios')->addError(new FormError('Elegí al menos un edificio, o «Todos los edificios».'));
             }

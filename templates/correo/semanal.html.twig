@@ -1,0 +1,107 @@
+{% extends '@SPUI/correo/_base.html.twig' %}
+{#
+  El reporte semanal (etapa 9): cómo anduvo la red en los últimos 7 días, en
+  los edificios del usuario. Más reporte que lista de avisos (pedido de Mateo,
+  23/12/2026). Por reproductor, el mismo resumen que el cuadro de su Historial.
+#}
+{% block titulo %}Resumen semanal — SPUI{% endblock %}
+{% macro seccion(titulo) %}
+    <h2 style="margin:22px 0 8px;font-size:15px;color:#2f4b70;text-transform:uppercase;letter-spacing:.04em;">{{ titulo }}</h2>
+{% endmacro %}
+{% macro dato(valor, etiqueta, color) %}
+    <td style="padding:10px 6px;text-align:center;background:#f7f8fa;border-radius:6px;">
+        <div style="font-size:22px;font-weight:bold;color:{{ color|default('#1f2933') }};">{{ valor }}</div>
+        <div style="font-size:12px;color:#5f6b7a;">{{ etiqueta }}</div>
+    </td>
+{% endmacro %}
+{% block cuerpo %}
+    <h1 style="margin:0 0 4px;font-size:19px;color:#2f4b70;">Resumen de la semana</h1>
+    <p style="margin:0;font-size:14px;color:#3c4652;">Del {{ desde|date('d/m H:i') }} al {{ hasta|date('d/m H:i') }}, en los edificios que elegiste.</p>
+
+    {{ _self.seccion('Reproductores') }}
+    {% if reproductores is empty %}
+        <p style="margin:0;font-size:14px;">No hay reproductores en los edificios que elegiste.</p>
+    {% endif %}
+    {% for r in reproductores %}
+        {% set color = r.porcentaje is null ? '#5f6b7a' : (r.porcentaje >= 99 ? '#2f6d1c' : (r.porcentaje >= 90 ? '#8a5806' : '#c8102e')) %}
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 8px;border:1px solid #e6ebf0;border-radius:6px;">
+            <tr><td style="padding:10px 12px;">
+                <div style="font-size:15px;font-weight:bold;">{{ r.nombre }}
+                    <span style="font-size:12px;font-weight:normal;color:{{ r.conectado_ahora ? '#2f6d1c' : '#c8102e' }};">· {{ r.conectado_ahora ? 'conectado ahora' : 'sin conexión ahora' }}</span>
+                </div>
+                {% if r.con_datos %}
+                    <div style="font-size:14px;margin-top:4px;line-height:1.5;">
+                        <strong style="color:{{ color }};">{{ r.porcentaje }} % del tiempo conectado</strong> ({{ r.conectado_texto }}).
+                        {% if r.cortes == 0 %}Sin cortes.{% else %}{{ r.cortes }} {{ r.cortes == 1 ? 'corte' : 'cortes' }}, el más largo de {{ r.corte_mas_largo_texto }}.{% endif %}
+                    </div>
+                    {% set reinicios = r.reinicios_pedidos + r.reinicios_ordenados + r.reinicios_inesperados %}
+                    <div style="font-size:13px;color:#5f6b7a;margin-top:2px;line-height:1.45;">
+                        {% if reinicios == 0 %}Sin reinicios.{% else %}Reinicios: {{ r.reinicios_pedidos }} pedidos desde el panel, {{ r.reinicios_ordenados }} ordenados, {{ r.reinicios_inesperados }} inesperados.{% endif %}
+                        {% if r.problemas_abiertos %} Informa {{ r.problemas_abiertos == 1 ? 'un problema' : r.problemas_abiertos ~ ' problemas' }} ahora.{% endif %}
+                    </div>
+                {% else %}
+                    <div style="font-size:13px;color:#5f6b7a;margin-top:4px;">Sin datos de conexión en la semana.</div>
+                {% endif %}
+            </td></tr>
+        </table>
+    {% endfor %}
+
+    {{ _self.seccion('Avisos de la semana') }}
+    {% if avisos_total == 0 %}
+        <p style="margin:0;font-size:14px;color:#2f6d1c;"><strong>No hubo avisos</strong> de los tipos que elegiste.</p>
+    {% else %}
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="6" style="margin:0 0 6px;">
+            <tr>
+                {{ _self.dato(avisos_nivel.urgente, 'urgentes', '#c8102e') }}
+                {{ _self.dato(avisos_nivel.atencion, 'para revisar', '#8a5806') }}
+                {{ _self.dato(avisos_cerrados, 'resueltos', '#2f6d1c') }}
+            </tr>
+        </table>
+        {% if avisos_promedio %}
+            <p style="margin:0 0 8px;font-size:14px;">En promedio, cada uno tardó <strong>{{ avisos_promedio }}</strong> en resolverse.</p>
+        {% endif %}
+        {% if siguen %}
+            <p style="margin:6px 0;font-size:14px;">Siguen abiertos:</p>
+            {% for a in siguen %}{{ include('@SPUI/correo/_aviso.html.twig') }}{% endfor %}
+        {% endif %}
+    {% endif %}
+
+    {{ _self.seccion('Alertas') }}
+    {% if alertas is empty %}
+        <p style="margin:0;font-size:14px;">No se activó ninguna alerta.</p>
+    {% endif %}
+    {% for al in alertas %}
+        <div style="font-size:14px;line-height:1.5;margin:0 0 6px;">
+            <strong>«{{ al.titulo }}»</strong>: desde el {{ al.desde|date('d/m') }} a las {{ al.desde|date('H:i') }}{% if al.por %}, activada por {{ al.por }}{% endif %}.
+            {% if al.hasta %}
+                {{ al.como == 'vencio' ? 'Venció' : 'Se desactivó' }} el {{ al.hasta|date('d/m') }} a las {{ al.hasta|date('H:i') }}: duró {{ al.duracion }}.
+            {% else %}
+                <span style="color:#c8102e;">Sigue activa: lleva {{ al.duracion }}.</span>
+            {% endif %}
+        </div>
+    {% endfor %}
+
+    {{ _self.seccion('Escaneos de códigos QR') }}
+    {% if qr is empty %}
+        <p style="margin:0;font-size:14px;">Ningún código QR se escaneó en la semana.</p>
+    {% else %}
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;border-collapse:collapse;">
+            <tr>
+                <td style="padding:6px 4px;border-bottom:1px solid #e6ebf0;color:#5f6b7a;font-size:12px;">QR</td>
+                <td style="padding:6px 4px;border-bottom:1px solid #e6ebf0;color:#5f6b7a;font-size:12px;text-align:right;">En la semana</td>
+                <td style="padding:6px 4px;border-bottom:1px solid #e6ebf0;color:#5f6b7a;font-size:12px;text-align:right;">En total</td>
+            </tr>
+            {% for q in qr %}
+                <tr>
+                    <td style="padding:6px 4px;border-bottom:1px solid #f0f2f5;">{{ q.titulo }}</td>
+                    <td style="padding:6px 4px;border-bottom:1px solid #f0f2f5;text-align:right;font-weight:bold;">{{ q.escaneos }}</td>
+                    <td style="padding:6px 4px;border-bottom:1px solid #f0f2f5;text-align:right;color:#5f6b7a;">{{ q.total }}</td>
+                </tr>
+            {% endfor %}
+        </table>
+    {% endif %}
+
+    <p style="margin:20px 0 0;">
+        <a href="{{ url_avisos }}" style="display:inline-block;background:#FEAA20;color:#1f2933;font-weight:bold;font-size:14px;text-decoration:none;padding:10px 16px;border-radius:6px;">Ver la historia de avisos</a>
+    </p>
+{% endblock %}

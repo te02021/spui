@@ -176,7 +176,7 @@ El ensayo del 03–04/12 lo armó en la rama local `spui-integracion` (commit `9
    - Sin el 8883 las Pi siguen mostrando contenido por HTTPS, pero sin alertas instantáneas ni telemetría, y el panel las ve conectadas sólo por el heartbeat.
    - **El WebSocket del navegador:** por HTTPS, el navegador entra con `wss://` por el puerto del sitio (ruta `/Intranet/public/spui-mqtt`: el prefijo de la intranet más `MqttSecurityService::RUTA_WEBSOCKET`), así que Apache necesita `proxy_wstunnel` y una regla de esa ruta hacia `ws://127.0.0.1:9001` (`config/mosquitto/README.md`).
 5. **Servicio:** `config/servicios/instalar-servicio.sh`. Un solo servicio cubre telemetría, mantenimiento y rollup.
-6. **Entorno:** en la configuración de la VM, `SPUI_MQTT_SALT` (idéntico al de cada Pi), `MQTT_*` y `SPUI_CORS_ORIGINS` con el dominio real. Compilar los assets con `php bin/console asset-map:compile --id=spui`.
+6. **Entorno:** en la configuración de la VM, `SPUI_MQTT_SALT` (idéntico al de cada Pi), `MQTT_*`, `SPUI_CORS_ORIGINS` con el dominio real y `SPUI_URL_PUBLICA=https://intranet.unraf.edu.ar/Intranet/public` (los enlaces de los correos). El correo de avisos (`SPUI_CORREO_ACTIVO=1`) se enciende recién cuando Mateo lo decida: `11` §1.2. Compilar los assets con `php bin/console asset-map:compile --id=spui`.
 7. **Pi:** apuntar `SPUI_API_URL` y `MQTT_HOST` al servidor nuevo y repetir §5.
 8. **Pruebas:** repetir CP11 y CP12 en la VM (`10_pruebas.md` §1.1).
 

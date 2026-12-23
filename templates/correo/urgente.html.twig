@@ -1,0 +1,17 @@
+{% extends '@SPUI/correo/_base.html.twig' %}
+{# Lo urgente, en el momento (etapa 8): los avisos urgentes de un mismo ciclo, juntos. #}
+{% block titulo %}Aviso urgente — SPUI{% endblock %}
+{% block cuerpo %}
+    <h1 style="margin:0 0 6px;font-size:19px;color:#c8102e;">
+        {{ avisos|length == 1 ? 'Un aviso urgente' : avisos|length ~ ' avisos urgentes' }}
+    </h1>
+    <p style="margin:0 0 14px;font-size:14px;line-height:1.5;color:#3c4652;">
+        Requiere{{ avisos|length == 1 ? '' : 'n' }} atención ahora. También está{{ avisos|length == 1 ? '' : 'n' }} en la campana del panel.
+    </p>
+    {% for a in avisos %}
+        {{ include('@SPUI/correo/_aviso.html.twig') }}
+    {% endfor %}
+    <p style="margin:16px 0 0;">
+        <a href="{{ url_avisos }}" style="display:inline-block;background:#FEAA20;color:#1f2933;font-weight:bold;font-size:14px;text-decoration:none;padding:10px 16px;border-radius:6px;">Ver todos los avisos</a>
+    </p>
+{% endblock %}

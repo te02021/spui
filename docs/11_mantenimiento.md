@@ -107,6 +107,28 @@ sudo systemctl restart spui-telemetria
 
 **Vuelta atrás:** `git checkout <commit_anotado>` en `apps/spui` y repetir los pasos de la VM.
 
+### 1.2. Encender el correo de avisos
+
+El correo (etapa 8, `06` §6.4) sale sólo con el interruptor del servidor encendido, y sólo a quien activó «Recibir correos» en sus ajustes. **Se enciende cuando Mateo lo decide.**
+
+1. **Que el servidor pueda mandar correo:** todas las variables que nombra `config/packages/mailer.yaml` del monorepo tienen que existir, porque Symfony arma todos los transportes juntos y, si falta una, no sale ningún correo de ninguna app. SPUI usa el primero (`mail`, con `MAILER_DSN`), como viáticos. Para verlas, sin mostrar ningún valor:
+   ```bash
+   cd <carpeta_del_monorepo>
+   cat config/packages/mailer.yaml                    # sólo nombra variables: %env(...)%
+   for v in $(grep -o "%env([A-Z_]*)%" config/packages/mailer.yaml | tr -d '%' | sed 's/env(//; s/)//'); do echo "$v: $(grep -c "'$v'" .env.local.php)"; done
+   ```
+   Cada una tiene que dar `1`. En la VM de ensayo (23/12/2026) faltaba `CONTRATOS_MAILER_DSN` (el transporte `alternative`, de Contratos): ahí alcanza con `'CONTRATOS_MAILER_DSN' => 'null://null'` si no se prueba el correo de Contratos. En producción, el valor real lo pone quien administra la intranet.
+2. **Agregar** en `.env.local.php`, dentro del `return array(...)`:
+   ```php
+   'SPUI_URL_PUBLICA' => 'https://intranet.unraf.edu.ar/Intranet/public',   // VM de ensayo: https://<nombre_vm>.<tailnet>.ts.net/Intranet/public
+   'SPUI_CORREO_ACTIVO' => '1',
+   ```
+   `SPUI_CORREO_REMITENTE` sólo si no es `intranet@unraf.edu.ar`.
+3. `sudo -u www-data php bin/console cache:clear --id=spui` y `sudo systemctl restart spui-telemetria`.
+4. **Comprobar:** en Ajustes de notificaciones ya no dice que el envío no está activado; con «Recibir correos: Sí» y el reporte diario a una hora cercana, llega a esa hora. En `journalctl -u spui-telemetria`, las líneas «Correo: …».
+
+**Apagarlo:** `'SPUI_CORREO_ACTIVO' => '0'` (o sacar la línea), `cache:clear` y reiniciar `spui-telemetria`. Mientras está apagado no sale nada ni se acumula: al volver a encenderlo no llega lo que pasó en el medio.
+
 ## 2. El certificado del broker (8883)
 
 Se renueva solo cada ~60 días con el *deploy hook* de `08` §3, paso 3. **Revisar una vez por mes**, junto con §4:
@@ -211,7 +233,8 @@ Una fila por intervención, la más nueva arriba. Si algo falló, se anota igual
 
 | Fecha | Dónde | Qué se hizo | Quién | Resultado |
 |---|---|---|---|---|
-| 23/12/2026 | VM de ensayo, con la Pi del banco en casa | `Llevar a la VM.cmd` (§1.1): código de `a8b4095` a `537e72e`, migración `Version20261223113413`, `spui-telemetria` reiniciado. La Pi, sin cambios. Prueba de los vencimientos y alertas de la etapa 6b-2, `10` §6.13 | Mateo | ✅ Los avisos de vencimiento respetan la anticipación de cada usuario y avisan de nuevo al vencer; la alerta por terminar sale como informativo |
+| 23/12/2026 | VM de ensayo, con la Pi del banco en casa | `Llevar a la VM.cmd` (§1.1): código de `e8ed2dd` a `8596650` (migración `Version20261223131546`), `4746af6` y `5a514ee` (migración `Version20261223144610`). Correo encendido (§1.2): `CONTRATOS_MAILER_DSN` en `null://null` (faltaba y tumbaba `spui-telemetria` con `8596650`), `SPUI_URL_PUBLICA`, `SPUI_CORREO_ACTIVO=1`, y `MAILER_DSN` por la cuenta de Gmail de Mateo con `SPUI_CORREO_REMITENTE`. Prueba del correo, `10` §6.14 | Mateo | ✅ Llegaron el diario, el urgente y el semanal, que coincidió con el Historial |
+| 23/12/2026 | VM de ensayo, con la Pi del banco en casa | `Llevar a la VM.cmd` (§1.1): código de `a8b4095` a `e8ed2dd`, migración `Version20261223113413`, `spui-telemetria` reiniciado. La Pi, sin cambios. Prueba de los vencimientos y alertas de la etapa 6b-2, `10` §6.13 | Mateo | ✅ Los avisos de vencimiento respetan la anticipación de cada usuario y avisan de nuevo al vencer; la alerta por terminar sale como informativo |
 | 22/12/2026 | VM de ensayo, con la Pi del banco en casa | `Llevar a la VM.cmd` (§1.1): código de `1f730e2` a `a8b4095`, sin migraciones, `spui-telemetria` reiniciado. Prueba de los avisos de la etapa 6b-1, `10` §6.12 | Mateo | ✅ Los avisos de pantallas, playlists, reglas y reinicios se abren y se cierran al guardar; **Entendido** cierra el del reinicio junto con el chip |
 | 22/12/2026 | VM de ensayo, con la Pi del banco en casa | Primer uso de `tools\despliegue\Llevar a la VM.cmd` (§1.1): código de `9767c28` a `1f730e2` (sin migraciones, `spui-telemetria` reiniciado) y, desde el mismo script, la Pi con `deploy.ps1` | Mateo | ✅ Resumen en verde, con un aviso por `doctrine.yaml` que era una diferencia esperable (ahora ya no se compara); `sync` y `eventos` dieron 401. La Pi quedó con `1f730e2`; `deploy.ps1` mostró la línea de arranque anterior y ahora espera la del proceso nuevo |
 | 22/12/2026 | VM de ensayo, con la Pi del banco en casa | Código de `256b5e3` a `9767c28` (§1.1, `merge --ff-only`, migración `Version20261222151443`, `asset-map:compile`, `spui-telemetria` reiniciado). La Pi, sin cambios. Prueba de la página Avisos, `10` §6.11 | Mateo | ✅ La historia se actualiza sola, silenciar y quitar el silencio llegan a todos con su rastro, los filtros coinciden y el edificio borrado se quita de la base en el momento |

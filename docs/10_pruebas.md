@@ -514,10 +514,28 @@ Análisis de las corridas en la VM, con la comparación con desarrollo: `pruebas
 
 Las planillas completas de cada corrida se agregan debajo, con la fecha. La más reciente va primero.
 
+### 23/12/2026 — El correo de avisos (etapas 8 y 9), en la VM y con la Pi
+
+**Condiciones.**
+- La VM de ensayo, llevada con `tools\despliegue\Llevar a la VM.cmd` hasta `5a514ee` (migraciones `Version20261223131546` y `Version20261223144610`). El correo, con `SPUI_CORREO_ACTIVO=1`, `SPUI_URL_PUBLICA` de la VM y `MAILER_DSN` por la cuenta de Gmail de Mateo (contraseña de aplicación), en producción (`APP_ENV=prod`): los correos llegaron a su casilla de la intranet.
+- La Pi del banco, en casa, con su cliente sin cambios.
+- Se siguió §6.14.
+
+| Prueba | Resultado |
+|---|---|
+| Ajustes → Correo | ✅ «Recibir correos» y «Reporte semanal» despliegan y repliegan lo suyo, de a poco |
+| Reporte diario | ✅ Llegó a su hora, con los avisos, «Reproductores» y los enlaces al panel |
+| Lo urgente | ✅ Al detener la Pi, «[SPUI] Urgente: «spui-pi-01» está desconectado» llegó en el minuto siguiente a que la tarjeta pasó a Desconectado |
+| Reporte semanal | ✅ Con el corte, la alerta (quién la activó y cuánto duró) y el escaneo de un QR; el porcentaje y los cortes coincidieron con el Historial, «Últimos 7 días» |
+
+**Lo que se encontró en el camino.**
+- Con `4746af6`, `spui-telemetria` no arrancaba en la VM: el mailer de la intranet declara dos transportes y faltaba `CONTRATOS_MAILER_DSN`, y armar el mailer al crear el servicio tumbaba el proceso entero. Desde `4746af6` el mailer se pide al mandar; en la VM se definió `CONTRATOS_MAILER_DSN` en `null://null`, y `11` §1.2 pide revisar todas las variables de `mailer.yaml`.
+- `MAILER_DSN` de la VM estaba en `null://null`: los correos se «enviaban» y se descartaban. El diario de ese día quedó como enviado y no se repitió con Gmail hasta borrar su registro de `envio_correo` (el diario y el semanal salen una vez por día y por semana, a propósito). Lo mismo para repetir el semanal después de la alerta y el escaneo.
+
 ### 23/12/2026 — Vencimientos y alertas en la campana (etapa 6b-2), en la VM y con la Pi
 
 **Condiciones.**
-- La VM de ensayo, llevada con `tools\despliegue\Llevar a la VM.cmd` a `537e72e`, con la migración `Version20261223113413`. El cliente de la Pi, sin cambios.
+- La VM de ensayo, llevada con `tools\despliegue\Llevar a la VM.cmd` a `e8ed2dd`, con la migración `Version20261223113413`. El cliente de la Pi, sin cambios.
 - La Pi del banco, en casa. Mateo, con el panel abierto en la PC y el celular.
 - Se siguió §6.13.
 
@@ -1349,7 +1367,7 @@ Si en vez de pasar la Pi a la PC (§6.2, pasos 3 a 5) se lleva la rama a la VM, 
    for r in sync eventos; do curl -s -o /dev/null -w "$r %{http_code}\n" -X POST https://<nombre_vm>.<tailnet>.ts.net/Intranet/public/api/spui/reproductores/$r; done
    ```
    Los dos tienen que dar `401`. Un `302` en `eventos` es que falta el paso 3. En el panel (Ctrl+F5): Reproductores → **Más** tiene **Historial**, **Reiniciar reproductor** y **Reiniciar equipo**.
-5. **La Pi,** que sigue apuntando a la VM: §6.2, pasos 1 y 2 (`deploy.ps1` y comprobar `spui-reiniciar`). A los dos minutos, en el Historial de `spui-pi-01` en la VM aparece «Arrancó…». Después, §6.3 a §6.5 y §6.8 a §6.13 en el panel de la VM.
+5. **La Pi,** que sigue apuntando a la VM: §6.2, pasos 1 y 2 (`deploy.ps1` y comprobar `spui-reiniciar`). A los dos minutos, en el Historial de `spui-pi-01` en la VM aparece «Arrancó…». Después, §6.3 a §6.5 y §6.8 a §6.14 en el panel de la VM.
 6. **Volver la VM al piloto:**
    ```bash
    cd /var/www/html/Intranet/apps/spui
@@ -1461,7 +1479,21 @@ Lo que **no** se prueba acá: un TV con el volumen del TV en 0 o muteado sigue m
 
 **Qué no prueba:** «alerta activa hace más de 12 horas», que un «venció» se cierre solo a los 7 días, que lo que no está en uso no avise, ni «Según mis ajustes» con la anticipación en la página Avisos; los cubre `tools/verificacion/avisos_vencimientos.php`.
 
-### 6.14. Si algo no anda
+### 6.14. El correo de avisos (etapa 8)
+
+**Qué demuestra:** que con el correo activado te llega lo urgente en el momento y el reporte diario a tu hora, con enlaces que abren el panel, y que nada se repite.
+
+1. **La VM:** `tools\despliegue\Llevar a la VM.cmd` (`11` §1.1). Hay una migración, `Version20261223131546`. El cliente de la Pi no cambió.
+2. **Encender el correo en la VM:** `11` §1.2, pasos 1 a 3, con la dirección de la VM en `SPUI_URL_PUBLICA`. La VM corre en producción (`APP_ENV=prod`): el correo va a tu casilla de la intranet de verdad.
+3. **Activarlo para vos:** en **Ajustes de notificaciones**, la sección **Correo** ya no dice que no está activado. **Recibir correos: Sí**, **Lo urgente, en el momento: Sí**, el reporte diario **a una hora dentro de 5 minutos** y **hoy** entre los días marcados, todos los tipos marcados, **Guardar**.
+4. **A tu hora:** en el minuto siguiente a la hora elegida llega «[SPUI] Reporte del ‹dd/mm›: …». Mirarlo en la PC y en el celular (Gmail): encabezado SPUI, cada aviso completo, «Reproductores», y **Ver en el panel** abre el panel (desde un equipo con Tailscale). En la VM, `journalctl -u spui-telemetria -n 20 --no-pager` muestra «Correo: 0 urgente(s), 1 reporte(s) diario(s), 0 con error.». No vuelve a llegar ese día.
+5. **Lo urgente:** con la pantalla en horario de encendido, `ssh -t mateo@spui-pi-01 "sudo systemctl stop spui"`. Cuando la tarjeta pasa a Desconectado, en el minuto siguiente llega «[SPUI] Urgente: «spui-pi-01» está desconectado». `ssh -t mateo@spui-pi-01 "sudo systemctl start spui"`: no llega ningún correo de que volvió (no existe, a propósito), y el desconectado no se repite.
+6. **El reporte semanal:** en **Ajustes de notificaciones → Correo → Reporte semanal: Sí**, **Qué día:** hoy y **A qué hora:** dentro de 5 minutos, **Guardar**. A esa hora llega «[SPUI] Resumen semanal: del ‹dd/mm› al ‹dd/mm›», con **Reproductores** (el porcentaje y los cortes de `spui-pi-01` tienen que coincidir con el cuadro de su Historial, «Últimos 7 días»), **Avisos de la semana** (con el corte del paso 5), **Alertas** y **Escaneos de códigos QR**. Para ver una alerta y un escaneo, antes de la hora: activar y desactivar una alerta para la pantalla de `spui-pi-01`, y escanear un QR con el celular. `journalctl` muestra «… 1 semanal(es) …». No vuelve a llegar esa semana.
+7. **Apagarlo para vos:** **Recibir correos: No**, **Guardar**: no llega nada más. Si no se va a seguir probando, apagar también el interruptor (`11` §1.2, «Apagarlo»).
+
+**Qué no prueba:** los reintentos, el aviso «No se pudieron enviar los correos de avisos», que lo de atención espere al diario, los tipos apagados para el correo y que el reporte respete el día; los cubre `tools/verificacion/correo.php`, que no manda nada de verdad.
+
+### 6.15. Si algo no anda
 
 | Qué pasa | Qué mirar |
 |---|---|

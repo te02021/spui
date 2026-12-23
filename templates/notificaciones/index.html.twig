@@ -122,6 +122,115 @@
     </div>
 </section>
 
+{# Correo (etapa 8, diseño de Mateo del 23/12/2026). Una sola tarjeta: «Recibir correos»
+   arriba, y todo lo demás se despliega debajo al prenderlo, con una transición (CSS
+   :has(), sin JS: .spui-notif-correo en style.css). Replegado no se puede alcanzar con el
+   teclado, pero sus valores viajan igual: apagar y volver a prender no borra nada. #}
+{% macro interruptor(c, ayuda) %}
+    <div class="spui-notif-categoria">
+        <div class="spui-notif-categoria-texto">
+            <span class="unraf-form-label d-block" id="{{ c.vars.id }}_lbl">{{ c.vars.label }}</span>
+            <small class="spui-notif-ayuda">{{ ayuda }}</small>
+        </div>
+        <div class="spui-notif-categoria-control">
+            <input type="checkbox" class="spui-opcion-input" role="switch" aria-labelledby="{{ c.vars.id }}_lbl"
+                   name="{{ c.vars.full_name }}" id="{{ c.vars.id }}" value="1" {{ c.vars.checked ? 'checked' }}>
+            <label class="spui-estado" for="{{ c.vars.id }}">
+                <span class="spui-estado-si">Sí</span>
+                <span class="spui-estado-no">No</span>
+            </label>
+            {% do c.setRendered() %}
+        </div>
+    </div>
+{% endmacro %}
+
+<section class="spui-ver-seccion" aria-labelledby="spui-notif-correo">
+    <h5 class="spui-ver-titulo" id="spui-notif-correo">Correo</h5>
+    {% if not correo_servidor %}
+        <p class="spui-ver-nota">El envío de correos todavía no está activado en este servidor: lo que elijas se guarda y se aplica cuando se active.</p>
+    {% endif %}
+    <div class="spui-ver-bloque spui-alerta-alcance spui-notif-correo spui-despliega">
+        <div class="spui-despliega-llave">
+            {{ _self.interruptor(form.correoActivo, 'A ' ~ email ~ ', tu correo de la intranet. Prendelo para elegir qué te llega y cuándo.') }}
+        </div>
+        <div class="spui-despliega-resto" id="spui-notif-correo-resto">
+            <div class="spui-despliega-adentro">
+                {{ _self.interruptor(form.correoUrgentes, 'Desconexiones y problemas que requieren atención ya: te llegan apenas pasan.') }}
+
+                <div class="spui-notif-correo-sub">
+                    <span class="unraf-form-label d-block">Reporte diario</span>
+                    <p class="spui-notif-ayuda">Lo que requiere atención, lo que vence, lo que pasó en las últimas 24 horas y el estado de los reproductores. Si no hay nada, te llega igual, diciendo que está todo en orden.</p>
+                    <div class="spui-form-fila spui-form-fila-sync">
+                        <div data-spui-campo>
+                            {{ form_label(form.diarioHora) }}
+                            {{ form_widget(form.diarioHora) }}
+                            {% for e in form.diarioHora.vars.errors %}<p class="spui-campo-error">{{ e.message }}</p>{% endfor %}
+                        </div>
+                        <div data-spui-campo>
+                            <span class="unraf-form-label d-block" id="spui-notif-dias">{{ form.diarioDias.vars.label }}</span>
+                            <div class="spui-chips" role="group" aria-labelledby="spui-notif-dias">
+                                {% for d in form.diarioDias %}
+                                    <input type="checkbox" class="spui-opcion-input" name="{{ d.vars.full_name }}" id="{{ d.vars.id }}"
+                                           value="{{ d.vars.value }}" {{ d.vars.checked ? 'checked' }}>
+                                    <label class="spui-chip spui-chip-completo" for="{{ d.vars.id }}">{{ d.vars.label }}</label>
+                                    {% do d.setRendered() %}
+                                {% endfor %}
+                            </div>
+                            {% do form.diarioDias.setRendered() %}
+                            {% for e in form.diarioDias.vars.errors %}<p class="spui-campo-error">{{ e.message }}</p>{% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="spui-notif-correo-sub">
+                    <span class="unraf-form-label d-block" id="spui-notif-correo-tipos">Qué tipos te llegan por correo</span>
+                    <div class="spui-chips" role="group" aria-labelledby="spui-notif-correo-tipos">
+                        {% for cat in categorias %}
+                            {% set c = form['correo_' ~ cat] %}
+                            <input type="checkbox" class="spui-opcion-input" name="{{ c.vars.full_name }}" id="{{ c.vars.id }}"
+                                   value="1" {{ c.vars.checked ? 'checked' }}>
+                            <label class="spui-chip spui-chip-completo" for="{{ c.vars.id }}">{{ c.vars.label }}</label>
+                            {% do c.setRendered() %}
+                        {% endfor %}
+                    </div>
+                    <p class="spui-ver-nota">Valen para lo urgente y para los reportes. Los edificios de arriba también.</p>
+                </div>
+
+                {# Reporte semanal (etapa 9): su propio Sí/No despliega el día y la hora. #}
+                <div class="spui-notif-correo-sub spui-notif-semanal spui-despliega">
+                    <div class="spui-despliega-llave">
+                        {{ _self.interruptor(form.semanalActivo, 'Cómo anduvo la red en la semana: tiempo conectado y cortes de cada reproductor, reinicios, avisos, alertas y escaneos de QR.') }}
+                    </div>
+                    <div class="spui-despliega-resto" id="spui-notif-semanal-resto">
+                        <div class="spui-despliega-adentro">
+                            <div class="spui-form-fila spui-form-fila-sync">
+                                <div data-spui-campo>
+                                    {{ form_label(form.semanalHora) }}
+                                    {{ form_widget(form.semanalHora) }}
+                                    {% for e in form.semanalHora.vars.errors %}<p class="spui-campo-error">{{ e.message }}</p>{% endfor %}
+                                </div>
+                                <div data-spui-campo>
+                                    <span class="unraf-form-label d-block" id="spui-notif-semanal-dia">{{ form.semanalDia.vars.label }}</span>
+                                    <div class="spui-chips" role="radiogroup" aria-labelledby="spui-notif-semanal-dia">
+                                        {% for d in form.semanalDia %}
+                                            <input type="radio" class="spui-opcion-input" name="{{ d.vars.full_name }}" id="{{ d.vars.id }}"
+                                                   value="{{ d.vars.value }}" {{ d.vars.checked ? 'checked' }}>
+                                            <label class="spui-chip spui-chip-completo" for="{{ d.vars.id }}">{{ d.vars.label }}</label>
+                                            {% do d.setRendered() %}
+                                        {% endfor %}
+                                    </div>
+                                    {% do form.semanalDia.setRendered() %}
+                                    {% for e in form.semanalDia.vars.errors %}<p class="spui-campo-error">{{ e.message }}</p>{% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
 <div class="spui-form-pie d-flex">
     <a href="{{ path('spui_cms_notificaciones') }}" class="unraf-btn spui-btn-back">Cancelar</a>
     <button type="submit" class="unraf-btn spui-btn-editar">Guardar</button>

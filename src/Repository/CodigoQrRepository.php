@@ -44,6 +44,38 @@ class CodigoQrRepository extends ServiceEntityRepository
     }
 
     /**
+     * Anota el escaneo con su hora (etapa 9), para contar los de una semana en
+     * el reporte semanal: usos_count es sólo el total acumulado.
+     */
+    public function registrarEscaneo(int $codigoId): void
+    {
+        $this->getEntityManager()->getConnection()->executeStatement(
+            'INSERT INTO escaneo_qr (codigo_qr_id, en) VALUES (?, ?)',
+            [$codigoId, (new \DateTimeImmutable())->format('Y-m-d H:i:s')],
+        );
+    }
+
+    /**
+     * Los escaneos de cada QR desde esa fecha, con el título de su contenido,
+     * del más escaneado al menos (para el reporte semanal).
+     *
+     * @return list<array{titulo: string, escaneos: int, total: int}>
+     */
+    public function escaneosDesde(\DateTimeImmutable $desde): array
+    {
+        return array_map(static fn(array $f) => ['titulo' => (string) $f['titulo'], 'escaneos' => (int) $f['escaneos'], 'total' => (int) $f['total']],
+            $this->getEntityManager()->getConnection()->fetchAllAssociative(
+                'SELECT c.titulo, COUNT(e.id) AS escaneos, q.usos_count AS total
+                   FROM escaneo_qr e
+                   JOIN codigo_qr q ON q.id = e.codigo_qr_id
+                   JOIN contenido c ON c.codigo_qr_id = q.id
+                  WHERE e.en >= ?
+                  GROUP BY q.id, c.titulo, q.usos_count
+                  ORDER BY escaneos DESC, c.titulo ASC',
+                [$desde->format('Y-m-d H:i:s')]));
+    }
+
+    /**
      * Se "anota" para regenerar un código: pisa url_generada por la URL nueva,
      * pero SÓLO si nadie más lo cambió desde que se leyó $urlVieja.
      *

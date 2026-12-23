@@ -82,6 +82,22 @@ parameters:
     # Se puede pisar por entorno con SPUI_INTERVALO_AVISOS_SEG.
     spui_intervalo_avisos_default: 60
 
+    # Correo de avisos (diciembre 2026, etapa 8). Interruptor general, por encima
+    # de lo que elija cada usuario: apagado no sale ningún correo ni se acumulan
+    # (al encenderlo no sale lo viejo). Se enciende con SPUI_CORREO_ACTIVO=1 en el
+    # entorno del servidor (.env.local.php), cache:clear y reiniciar
+    # spui-telemetria. Ver docs/11_mantenimiento.md.
+    spui_correo_activo_default: false
+    # Quién firma los correos (SPUI_CORREO_REMITENTE): la cuenta de la intranet, como viáticos.
+    spui_correo_remitente_default: 'intranet@unraf.edu.ar'
+    # En desarrollo (APP_ENV=dev), todo el correo va a esta casilla
+    # (SPUI_CORREO_DESARROLLO), aunque se encienda el interruptor; vacía, en
+    # desarrollo no sale nada. En producción no se usa.
+    spui_correo_desarrollo_default: ''
+    # La dirección del panel para los enlaces de los correos (SPUI_URL_PUBLICA,
+    # config/packages/routing.yaml). Ésta es la de WAMP en la PC de desarrollo.
+    spui_url_publica_default: 'http://intranet'
+
     # Cuántos días se guarda el Historial de cada reproductor (eventos que
     # manda la Pi y los que anota el CMS). Los borra el mantenimiento, dentro
     # de spui:mqtt:subscribe. 90 por decisión de Mateo (16/12/2026); 0 = no se

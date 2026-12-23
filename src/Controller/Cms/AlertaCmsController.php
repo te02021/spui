@@ -13,6 +13,7 @@ use SPUI\Form\AlertaType;
 use SPUI\Repository\AlertaEmergenciaRepository;
 use SPUI\Service\AlcanceReproductorService;
 use SPUI\Service\AlertaPublisherService;
+use SPUI\Service\HistorialAlertasService;
 use SPUI\Service\MediaStorageService;
 use SPUI\Service\UsuarioResolverService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -49,6 +50,7 @@ class AlertaCmsController extends AbstractController
         private readonly ManagerRegistry $doctrine,
         private readonly MediaStorageService $media,
         private readonly UsuarioResolverService $usuarios,
+        private readonly HistorialAlertasService $historialAlertas,
     ) {}
 
     private function em()
@@ -71,6 +73,8 @@ class AlertaCmsController extends AbstractController
             return $motivo;
         }
         $alerta->activar();
+        // La historia, para el reporte semanal (etapa 9): quién y desde cuándo.
+        $this->historialAlertas->activada($alerta, $this->getUser()?->getUserIdentifier());
         $this->em()->flush();
         $this->publisher->publicarActivacion($alerta);
         return null;
@@ -425,6 +429,7 @@ class AlertaCmsController extends AbstractController
         }
 
         $alerta->desactivar();
+        $this->historialAlertas->terminada($alerta, \SPUI\Entity\ActivacionAlerta::DESACTIVADA);
         $this->em()->flush();
         $this->publisher->publicarDesactivacion($alerta);
         $msg = 'Alerta «' . $alerta->getTitulo() . '» desactivada.';

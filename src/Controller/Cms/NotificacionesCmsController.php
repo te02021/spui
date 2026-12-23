@@ -7,6 +7,7 @@ namespace SPUI\Controller\Cms;
 use SPUI\Entity\Edificio;
 use SPUI\Form\PreferenciaNotificacionType;
 use SPUI\Service\AvisosService;
+use SPUI\Service\CorreoAvisosService;
 use SPUI\Service\PreferenciasService;
 use Doctrine\Persistence\ManagerRegistry;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -26,6 +27,7 @@ final class NotificacionesCmsController extends AbstractController
         private readonly PreferenciasService $preferencias,
         private readonly AvisosService $avisos,
         private readonly ManagerRegistry $doctrine,
+        private readonly CorreoAvisosService $correo,
     ) {
     }
 
@@ -50,7 +52,9 @@ final class NotificacionesCmsController extends AbstractController
         if ($form->isSubmitted() && $form->isValid()) {
             foreach (PreferenciasService::CATEGORIAS_CON_AVISOS as $cat) {
                 $pref->setVerEnCampana($cat, (bool) $form->get('cat_' . $cat)->getData());
+                $pref->setVerEnCorreo($cat, (bool) $form->get('correo_' . $cat)->getData());
             }
+            $pref->setDiarioDias(array_map('intval', $form->get('diarioDias')->getData() ?? []));
             $pref->setAmbitoEdificios($form->get('ambito')->getData() === 'elegir'
                 ? array_map(static fn(Edificio $e) => (int) $e->getId(), [...($form->get('edificios')->getData() ?? [])])
                 : []);
@@ -63,6 +67,9 @@ final class NotificacionesCmsController extends AbstractController
         return $this->render('@SPUI/notificaciones/index.html.twig', [
             'form' => $form,
             'categorias' => PreferenciasService::CATEGORIAS_CON_AVISOS,
+            // Correo (etapa 8): si el servidor lo tiene encendido, y a qué casilla.
+            'correo_servidor' => $this->correo->activo(),
+            'email' => method_exists($usuario, 'getEmail') ? $usuario->getEmail() : $usuario->getUserIdentifier(),
         ], new Response(null, $form->isSubmitted() ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK));
     }
 }
