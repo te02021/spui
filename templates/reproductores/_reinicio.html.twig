@@ -1,0 +1,25 @@
+{# Aviso del último reinicio pedido desde el CMS (18/12/2026). Lo usan el
+   modal del reinicio (_reinicio_detalle.html.twig, desde el 20/12/2026 la
+   tarjeta sólo muestra un chip) y el modal Ver.
+
+   Reemplaza al chip de un renglón: un estado así no puede quedar recortado
+   con "…" (pedido de Mateo). El texto va completo, en los renglones que haga
+   falta. Mientras espera a la Pi, la línea de pasos dice en cuál está; al
+   terminar, el resultado con su color (ComandoReproductor::claseChip).
+
+   Uso: {{ include('@SPUI/reproductores/_reinicio.html.twig', {reinicio: c, fallos: n}) }} #}
+{% set enCurso = reinicio.enCurso %}
+<div class="spui-reinicio {{ enCurso ? 'is-curso' : reinicio.claseChip }}" role="status">
+    <img class="spui-reinicio-icono" src="{{ asset('unraf-ui/icons/' ~ (reinicio.esEquipo ? 'power.svg' : 'arrow-counter-clockwise.svg')) }}" alt="">
+    <div class="spui-reinicio-cuerpo">
+        <p class="spui-reinicio-titulo">{{ reinicio.avisoTitulo }}</p>
+        {% if enCurso %}
+            <ol class="spui-reinicio-pasos" aria-label="Pasos del reinicio">
+                {% for paso in reinicio.pasos %}
+                    <li class="is-{{ paso[1] }}"{% if paso[1] == 'actual' %} aria-current="step"{% endif %}>{{ paso[0] }}</li>
+                {% endfor %}
+            </ol>
+        {% endif %}
+        <p class="spui-reinicio-texto">{{ reinicio.avisoTexto(fallos|default(0)) }}</p>
+    </div>
+</div>

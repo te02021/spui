@@ -1,0 +1,116 @@
+{% extends '@SPUI/base.html.twig' %}
+{% block title %}Historial — {{ reproductor.hostname }} — SPUI{% endblock %}
+{% block descripcion %}Lo que le pasó al reproductor {{ reproductor.hostname }}: arranques, cortes de red, conexión con el servidor, encendido de la pantalla y alertas.{% endblock %}
+
+{#
+  Historial de un reproductor (diciembre 2026, §3B.A del plan de diciembre).
+
+  - Arriba, un resumen de las últimas 24 h y 7 días (HistorialReproductorService::resumen()).
+  - Abajo, la línea de tiempo agrupada por día, con filtros de período, tipo
+    y nivel, y búsqueda en el texto (los mismos chips y buscador que los
+    listados). Exportar CSV baja lo que se está viendo, sin paginar.
+  - Se actualiza sola: el CMS avisa por MQTT cuando llegan eventos nuevos de
+    este reproductor (spui/cms/historial/{id}) o cuando se conecta o se
+    desconecta (spui/cms/conexion/{id}), y la página vuelve a pedir sus dos
+    zonas (conexion-vivo.js). Sin ningún intervalo.
+#}
+
+{% macro dato(etiqueta, valor, detalle) %}
+    <div><dt>{{ etiqueta }}</dt><dd>{{ valor }}{% if detalle %}<small>{{ detalle }}</small>{% endif %}</dd></div>
+{% endmacro %}
+
+{% block body %}
+<div class="d-flex justify-content-between align-items-center mb-4 gap-2 flex-wrap spui-header-actions">
+    <div>
+        <h1 class="mb-0" style="color:var(--unraf-azul);font-family:var(--unraf-font-principal)">{{ reproductor.hostname }}</h1>
+        <p class="text-muted mb-0 small">
+            Historial del reproductor
+            {% for p in reproductor.pantallas %}· {{ p.nombre }}{% endfor %}
+        </p>
+    </div>
+    <div class="d-flex gap-2 align-items-center flex-wrap">
+        <a class="unraf-btn unraf-btn-light d-inline-flex align-items-center gap-1"
+           href="{{ path('spui_cms_reproductores_historial_exportar', {id: reproductor.id}|merge(app.request.query.all|filter((v, k) => k != 'pagina'))) }}"
+           title="Descargar lo que se está viendo, con estos filtros, para abrir en Excel">
+            <img src="{{ asset('unraf-ui/icons/file-csv.svg') }}" class="spui-action-icon" alt=""> Exportar CSV
+        </a>
+        <a href="{{ path('spui_cms_reproductores_index') }}" class="unraf-btn spui-btn-back">← Reproductores</a>
+    </div>
+</div>
+
+{# ── Resumen ── #}
+<div id="spui-historial-resumen" data-spui-refresh="push">
+    <div class="spui-hist-resumen">
+        {% for nombre, r in resumenes %}
+            <section class="unraf-card spui-hist-resumen-card" aria-labelledby="hist-res-{{ loop.index }}">
+                <h2 class="spui-hist-resumen-titulo" id="hist-res-{{ loop.index }}">Últimas {{ nombre }}</h2>
+                <dl class="spui-hist-datos">
+                    {% if r.con_datos %}
+                        {{ _self.dato('Conectado', r.conectado_texto, r.porcentaje is not null ? r.porcentaje|number_format(1, ',', '.') ~ ' % del tiempo' : null) }}
+                        {{ _self.dato('Cortes', r.cortes, r.cortes ? 'El más largo, ' ~ r.corte_mas_largo_texto : 'Ninguno') }}
+                    {% else %}
+                        {{ _self.dato('Conectado', 'Sin datos', 'Todavía no cambió de estado desde que existe el Historial') }}
+                        {{ _self.dato('Cortes', '—', null) }}
+                    {% endif %}
+                    {% set inesperados = r.reinicios_inesperados %}
+                    {{ _self.dato('Reinicios', r.reinicios_pedidos + r.reinicios_ordenados + inesperados,
+                        inesperados ~ (inesperados == 1 ? ' inesperado' : ' inesperados') ~ ' · ' ~ r.reinicios_pedidos ~ (r.reinicios_pedidos == 1 ? ' pedido' : ' pedidos') ~ ' · ' ~ r.reinicios_ordenados ~ (r.reinicios_ordenados == 1 ? ' ordenado' : ' ordenados')) }}
+                    {{ _self.dato('Problemas abiertos', r.problemas_abiertos, r.problemas_abiertos ? 'Los informa ahora la Pi: ver su diagnóstico' : 'Ninguno') }}
+                </dl>
+            </section>
+        {% endfor %}
+    </div>
+</div>
+<p class="spui-hist-nota">
+    Se guardan los últimos {{ dias_guardados }} días. Lo que pasa sin red se guarda en la Pi y llega cuando vuelve.
+    {# Mismo símbolo que en cada evento. #}
+    <span class="spui-hist-aprox" aria-hidden="true">≈</span> = hora aproximada: la Pi lo anotó antes de poder confirmar su reloj.
+</p>
+
+{# ── Línea de tiempo ── #}
+{{ include('@SPUI/_partials/barra_lista.html.twig', {filtros: filtros, que: 'eventos', placeholder: 'Buscar en lo que pasó'}) }}
+<div id="spui-table-body" data-spui-busqueda-zona>
+<div id="spui-historial-lista" data-spui-refresh="push">
+    {% if dias is empty %}
+        {{ include('@SPUI/_partials/vacio.html.twig', {que: 'eventos', icono: 'clock-counter-clockwise.svg',
+            mensaje: 'Cuando el reproductor arranque, pierda la red o cambie algo de su pantalla, va a aparecer acá.'}) }}
+    {% else %}
+        {% for d in dias %}
+            <section class="spui-hist-dia" aria-label="{{ d.etiqueta }}">
+                <h2 class="spui-hist-dia-titulo">{{ d.etiqueta }}</h2>
+                <ol class="unraf-card spui-hist-lista">
+                    {% for e in d.eventos %}
+                        <li class="spui-hist-evento is-{{ e.nivel }}">
+                            <time class="spui-hist-hora" datetime="{{ e.ocurridoEn|date('c') }}"
+                                  {% if e.horaAproximada %}title="Hora aproximada: la Pi lo anotó antes de poder confirmar su reloj"{% endif %}>
+                                {%- if e.horaAproximada %}<span class="spui-hist-aprox" aria-label="aproximadamente">≈</span>{% endif -%}
+                                {{ e.ocurridoEn|date('H:i:s') }}
+                            </time>
+                            <span class="spui-hist-icono" aria-hidden="true">
+                                <img src="{{ asset('unraf-ui/icons/' ~ (iconos[e.tipo] ?? 'info') ~ '.svg') }}" alt="">
+                            </span>
+                            <div class="spui-hist-texto">
+                                <p class="spui-hist-mensaje">{{ e.mensaje }}</p>
+                                <p class="spui-hist-meta">
+                                    {{ e.etiquetaTipo }}
+                                    {%- if e.nivel != 'info' %} · <span class="spui-hist-nivel">{{ e.etiquetaNivel }}</span>{% endif %}
+                                    · {{ e.origen == 'cms' ? 'lo anotó el CMS' : 'lo anotó la Pi' }}
+                                </p>
+                            </div>
+                        </li>
+                    {% endfor %}
+                </ol>
+            </section>
+        {% endfor %}
+        {{ include('@SPUI/_partials/paginacion.html.twig', {pag: paginacion, que: 'eventos'}) }}
+    {% endif %}
+</div>
+</div>
+{% endblock %}
+
+{% block javascripts %}
+    {{ include('@SPUI/_partials/conexion_vivo.html.twig', {
+        topics: constant('SPUI\\Service\\ConexionPublisherService::TOPIC_BASE') ~ reproductor.id
+            ~ ' ' ~ constant('SPUI\\Service\\HistorialPublisherService::TOPIC_BASE') ~ reproductor.id,
+    }) }}
+{% endblock %}

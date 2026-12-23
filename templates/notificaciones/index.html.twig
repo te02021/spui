@@ -1,0 +1,130 @@
+{% extends '@SPUI/base.html.twig' %}
+{% block title %}Ajustes de notificaciones — SPUI{% endblock %}
+{% block descripcion %}Qué avisos te aparecen en la campana del panel y de qué edificios.{% endblock %}
+
+{#
+  Ajustes de notificaciones de cada usuario (diciembre 2026, etapa 5 de las
+  notificaciones; el nombre, del 22/12/2026, para no confundirla con la página
+  Avisos). Por decisión de Mateo (22/12/2026), sólo lo que funciona hoy:
+  qué categorías se ven en la campana y de qué edificios. Lo de los vencimientos
+  y el correo se suma en su etapa, cuando existe: la página nunca ofrece algo
+  que todavía no hace nada.
+#}
+
+{% import '@SPUI/_macros/form.html.twig' as f %}
+
+{% set ayudas = {
+    conexion: 'Un reproductor desconectado en su horario de encendido, o que nunca dio señal.',
+    rendimiento: 'Temperatura alta o CPU alta de un reproductor.',
+    problemas_pi: 'Lo que informa un reproductor (por ejemplo, que la pantalla no responde al apagado programado), o que se reinició solo más de dos veces en un día.',
+    seguridad: 'Pedidos con una clave que no es válida.',
+    sistema: 'Las tareas automáticas del servidor detenidas.',
+    sin_contenido: 'Una pantalla que en su horario no tiene nada para mostrar, sin playlist de respaldo, o una playlist en uso sin contenidos vigentes.',
+    programacion: 'Una regla activa que termina pronto, que ya terminó o que no llega a ninguna pantalla activa.',
+    acciones: 'Un reinicio pedido desde el panel que no volvió, terminó con problemas nuevos o no se pudo confirmar.',
+    contenidos: 'Un QR o un cronograma en uso que vence pronto, o que ya venció.',
+    alertas: 'Una alerta activa hace más de 12 horas sin vencimiento, o que termina en menos de una hora.',
+} %}
+
+{% block body %}
+<div class="d-flex justify-content-between align-items-center mb-4 gap-2 flex-wrap spui-header-actions">
+    <div>
+        <h1 class="mb-0" style="color:var(--unraf-azul);font-family:var(--unraf-font-principal)">Ajustes de notificaciones</h1>
+        <p class="text-muted mb-0 small">Qué avisos te aparecen en la campana y de qué edificios. Son sólo tuyos: no cambian lo que ven los demás.</p>
+    </div>
+</div>
+
+{{ form_start(form, {attr: {class: 'spui-form spui-notif', novalidate: 'novalidate'}}) }}
+
+<section class="spui-ver-seccion" aria-labelledby="spui-notif-campana">
+    <h5 class="spui-ver-titulo" id="spui-notif-campana">Qué te aparece en la campana</h5>
+    <div class="spui-ver-bloque">
+        <div class="spui-notif-categorias">
+            {% for cat in categorias %}
+                {% set c = form['cat_' ~ cat] %}
+                <div class="spui-notif-categoria">
+                    <div class="spui-notif-categoria-texto">
+                        <span class="unraf-form-label d-block" id="{{ c.vars.id }}_lbl">{{ c.vars.label }}</span>
+                        <small class="spui-notif-ayuda">{{ ayudas[cat] }}</small>
+                    </div>
+                    <div class="spui-notif-categoria-control">
+                        <input type="checkbox" class="spui-opcion-input" role="switch" aria-labelledby="{{ c.vars.id }}_lbl"
+                               name="{{ c.vars.full_name }}" id="{{ c.vars.id }}" value="1" {{ c.vars.checked ? 'checked' }}>
+                        <label class="spui-estado" for="{{ c.vars.id }}">
+                            <span class="spui-estado-si">Sí</span>
+                            <span class="spui-estado-no">No</span>
+                        </label>
+                        {% do c.setRendered() %}
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<section class="spui-ver-seccion" aria-labelledby="spui-notif-vence">
+    <h5 class="spui-ver-titulo" id="spui-notif-vence">Lo que vence</h5>
+    {# Etapa 6b-2: la anticipación de los avisos de reglas, QR y cronogramas. #}
+    <div class="spui-ver-bloque spui-form-fila spui-form-fila-sync">
+        <div data-spui-campo>
+            {{ form_label(form.anticipacionDias) }}
+            <div class="spui-input-with-addon">
+                {{ form_widget(form.anticipacionDias) }}
+                <span class="spui-input-addon spui-input-unidad">días antes</span>
+            </div>
+            {% for e in form.anticipacionDias.vars.errors %}<p class="spui-campo-error">{{ e.message }}</p>{% endfor %}
+        </div>
+        <p class="spui-form-explica">
+            Cuántos días antes de que termine una regla de Programación, o venza un QR o un cronograma que se está
+            mostrando, te aparece el aviso (de 1 a 30). Cuando vence, te avisa de nuevo.
+        </p>
+    </div>
+</section>
+
+<section class="spui-ver-seccion" aria-labelledby="spui-notif-ambito">
+    <h5 class="spui-ver-titulo" id="spui-notif-ambito">De qué edificios</h5>
+    {# Las mismas fichas que «¿A qué pantallas llega?» de Alertas (alcance-campo.js). #}
+    <div class="spui-ver-bloque spui-alerta-alcance" data-spui-alcance>
+        <div data-spui-campo>
+            <div class="spui-chips" role="radiogroup" aria-labelledby="spui-notif-ambito">
+                {% for op in form.ambito %}
+                    <input type="radio" class="spui-opcion-input" name="{{ op.vars.full_name }}" id="{{ op.vars.id }}"
+                           value="{{ op.vars.value }}" {{ op.vars.checked ? 'checked' }}>
+                    <label class="spui-chip spui-chip-completo" for="{{ op.vars.id }}">
+                        <img src="{{ asset(op.vars.value == 'todos' ? 'unraf-ui/icons/broadcast.svg' : 'unraf-ui/icons/buildings.svg') }}" alt="">
+                        {{ op.vars.label }}
+                    </label>
+                {% endfor %}
+                {% do form.ambito.setRendered() %}
+            </div>
+            {% for e in form.ambito.vars.errors %}<p class="spui-campo-error">{{ e.message }}</p>{% endfor %}
+        </div>
+        <p class="spui-ver-texto" data-spui-si-alcance="todos" hidden>Te aparecen los avisos de <strong>todos los edificios</strong>.</p>
+        <div data-spui-si-alcance="elegir" data-spui-campo hidden>
+            {% if form.edificios|length > 0 %}
+                <div class="spui-chips" role="group" aria-label="Edificios de los que querés ver avisos">
+                    {% for ed in form.edificios %}
+                        <input type="checkbox" class="spui-opcion-input" name="{{ ed.vars.full_name }}" id="{{ ed.vars.id }}"
+                               value="{{ ed.vars.value }}" {{ ed.vars.checked ? 'checked' }}>
+                        <label class="spui-chip spui-chip-completo" for="{{ ed.vars.id }}">
+                            <img src="{{ asset('unraf-ui/icons/buildings.svg') }}" alt=""> {{ ed.vars.label }}
+                        </label>
+                        {% do ed.setRendered() %}
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="spui-ver-texto">No hay edificios cargados todavía.</p>
+            {% endif %}
+            {% do form.edificios.setRendered() %}
+            {% for e in form.edificios.vars.errors %}<p class="spui-campo-error">{{ e.message }}</p>{% endfor %}
+        </div>
+        <p class="spui-ver-nota">Los avisos que no son de ningún edificio —las tareas automáticas detenidas, una clave inválida o un reproductor sin pantallas— te aparecen siempre.</p>
+    </div>
+</section>
+
+<div class="spui-form-pie d-flex">
+    <a href="{{ path('spui_cms_notificaciones') }}" class="unraf-btn spui-btn-back">Cancelar</a>
+    <button type="submit" class="unraf-btn spui-btn-editar">Guardar</button>
+</div>
+{{ form_end(form) }}
+{% endblock %}

@@ -68,7 +68,9 @@
                     <input type="date" id="{{ uid }}_vig_hasta" name="vigencia_hasta" value="{{ pv.vigencia_hasta }}"
                            class="unraf-form-control{{ err.vigencia_hasta is defined ? ' is-invalid' }}"
                            data-spui-validar-posterior="#{{ uid }}_vig_desde" data-spui-permitir-igual
-                           data-spui-validar-mensaje="{{ constant('SPUI\\Service\\PresentacionContenidoService::MSG_VIGENCIA') }}">
+                           data-spui-validar-mensaje="{{ constant('SPUI\\Service\\PresentacionContenidoService::MSG_VIGENCIA') }}"
+                           data-spui-avisar-vence="Se va a mostrar hasta el {fecha}. Después pasa a **Vencido** y deja de mostrarse en las pantallas."
+                           data-spui-avisar-pasada="El {fecha} ya pasó: al guardarlo queda **Vencido** y no se muestra en las pantallas.">
                     {% if err.vigencia_hasta is defined %}<p class="spui-campo-error">{{ err.vigencia_hasta }}</p>{% endif %}
                 </div>
                 <div data-spui-campo>

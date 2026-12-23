@@ -33,6 +33,8 @@ Esta es la terminología real del sistema. **No usar sinónimos** en documentaci
 | Ubicación | — | `src/Entity/Ubicacion.php` |
 | Edificio | — | `src/Entity/Edificio.php` |
 | **Alerta** / **Alertas** (CMS y pantalla del reproductor) | ~~Alerta de emergencia~~ (en UI) | Entidad y tabla siguen siendo `AlertaEmergencia`/`alerta_emergencia` — **no** se renombraron; solo cambió el texto que ve el usuario, porque "de emergencia" no encajaba con avisos cotidianos (cambio de aula) |
+| **Avisos** (la campana del encabezado y la página `/spui/avisos`; ícono: la campana, `bell.svg`) | — | `src/Entity/Aviso.php`, tabla `aviso` |
+| **Ajustes de notificaciones** (qué avisos ve cada usuario; ícono: `sliders-horizontal.svg`, nunca la campana) | ~~Notificaciones~~, ~~Preferencias~~, ~~Qué me aparece~~ (en UI, hasta el 22/12/2026) | Entidad, tabla y ruta siguen siendo `PreferenciaNotificacion`/`preferencia_notificacion` y `/spui/notificaciones` — **no** se renombraron; sólo cambió el texto que ve el usuario, para que no se confunda con la página Avisos (pedido de Mateo, 22/12/2026) |
 
 > En **rutas, nombres de entidad, etiquetas de UI y pasos operativos** siempre va **Reproductor**.
 
@@ -42,8 +44,12 @@ Esta es la terminología real del sistema. **No usar sinónimos** en documentaci
 |---|---|---|
 | Panel CMS — listado de reproductores | `/spui/reproductores` | `ReproductorCmsController` |
 | Panel CMS — telemetría de uno | `/spui/reproductores/{id}/telemetria` | `ReproductorCmsController` |
+| Panel CMS — Historial de uno | `/spui/reproductores/{id}/historial` (CSV: `…/historial/exportar`) | `ReproductorCmsController` |
+| Panel CMS — Avisos (historia de la campana) | `/spui/avisos` (silenciar: `…/{id}/silenciar`) | `AvisosCmsController` |
+| Panel CMS — Ajustes de notificaciones (de cada usuario) | `/spui/notificaciones` | `NotificacionesCmsController` |
 | API — sync (lo llama la Pi) | `POST /api/spui/reproductores/sync` | `SyncController` |
 | API — heartbeat (lo llama la Pi) | `POST /api/spui/reproductores/heartbeat` | `SyncController` |
+| API — eventos del Historial (lo llama la Pi, con el heartbeat) | `POST /api/spui/reproductores/eventos` | `SyncController` |
 | API — media (requiere `X-Api-Key`) | `GET /api/spui/media/{archivo}` | `MediaController` |
 | API — redirect de un QR (lo abre el celular) | `GET /api/spui/qr/{id}/r` | `CodigoQrController` |
 | API — imagen PNG de un QR | `GET /api/spui/qr/{id}/imagen` | `CodigoQrController` |
@@ -60,13 +66,14 @@ Esta es la terminología real del sistema. **No usar sinónimos** en documentaci
 |---|---|---|
 | `spui/alertas/emergencia` | CMS → Pi (con `retain`) | `AlertaPublisherService::MQTT_TOPIC_ALERTA` y `mqtt_listener.py` |
 | `spui/alertas/reproductor/{reproductor_id}` | CMS → Pi (con `retain`) | Alertas dirigidas a pantallas puntuales |
-| `spui/comandos/reproductor/{reproductor_id}` | CMS → Pi (sin `retain`, QoS 0) | `ComandoPublisherService::pedirSyncAhora()` → `{"accion":"sync_ahora"}`, único comando que existe. Ver `06` §6.1 |
+| `spui/comandos/reproductor/{reproductor_id}` | CMS → Pi (sin `retain`) | `ComandoPublisherService`: `{"accion":"sync_ahora"}` (QoS 0, `06` §6.1), `{"accion":"telemetria_vivo"}` y, desde el 18/12/2026, `{"accion":"reiniciar","tipo":"programa"\|"equipo","comando_id":N}` (QoS 1, `06` §6.3) |
 | `spui/telemetria/{reproductor_id}` | Pi → CMS | `telemetria.py` y `MqttSubscribeCommand::TOPIC_TELEMETRIA` |
 | `spui/estado/reproductor/{reproductor_id}` | Pi → CMS | `mqtt_listener.py`: `online` al conectar, `offline` como LWT. Lo consume `MqttSubscribeCommand::procesarEstado()` (ver §3.2) |
 | `spui/qr/escaneo/{codigo_qr_id}` | CMS → navegador (WebSocket, 9001) | `QrEscaneoPublisherService` → `qr-escaneos-vivo.js`. Ver §3.3 |
 | `spui/cms/conexion/{reproductor_id}` | CMS → navegador (WebSocket, 9001, sin `retain`) | `ConexionPublisherService` → `conexion-vivo.js`: un reproductor cambió de estado de conexión, el navegador vuelve a pedir la tabla (Pantallas, Contenidos, Playlists, Programación y, desde el 30/10/2026, el Dashboard). Ver §3.4 y `06` §6.2 |
+| `spui/cms/historial/{reproductor_id}` | CMS → navegador (WebSocket, 9001, sin `retain`, sin datos) | `HistorialPublisherService` → `conexion-vivo.js`: llegaron eventos nuevos al Historial de ese reproductor; sólo lo escucha su página de Historial (desde el 16/12/2026). Ver `06` §5 |
 
-> **No hay topics de power/brightness:** el encendido, el apagado y el brillo los resuelve el cliente Pi con el horario energético que baja por `/sync`, así que siguen funcionando aunque el broker esté caído. El único comando que el CMS le manda a una Pi es `sync_ahora`, que no lleva datos: sólo adelanta el próximo sync.
+> **No hay topics de power/brightness:** el encendido, el apagado y el brillo los resuelve el cliente Pi con el horario energético que baja por `/sync`, así que siguen funcionando aunque el broker esté caído. Los comandos del CMS a una Pi son `sync_ahora` (no lleva datos: sólo adelanta el próximo sync), `telemetria_vivo` y `reiniciar` (desde el 18/12/2026).
 
 ---
 
@@ -120,7 +127,29 @@ Verificados contra código. Si algo "deja de andar", empezar por acá.
 
 23. **No hay tipo de contenido YouTube** (desde el 28/10/2026): VLC no abre el link y YouTube frena las descargas desde la Pi ("confirmá que no sos un bot"). Un video de YouTube se baja desde la PC y se sube como video. Ver `06` §5. Si una Pi tiene instalados Deno, ffmpeg o `yt-dlp` de la prueba de ese día, no molestan: el cliente ya no los usa.
 
-24. **La Pi no conoce los horarios de Programación; el CMS le avisa cuándo cambian** (desde el 15/12/2026). Qué regla vale lo decide el CMS en cada sync (`HorarioProgramacionService`), y el sync manda `proximo_cambio_seg`: cuánto falta para que empiece o termine la próxima regla de esa pantalla, o para la medianoche. La Pi vuelve a sincronizar en ese momento aunque falte para su intervalo. Un cliente anterior a esa fecha ignora el dato y cambia recién en su sync periódico (hasta 5 minutos tarde). El **horario energético**, en cambio, la Pi lo tiene de la semana entera y lo aplica sola. En el CMS, la etiqueta de cada regla dice **En horario** o **Fuera de horario**, no sólo si está activa.
+24. **La Pi no conoce los horarios de Programación; el CMS le avisa cuándo cambian** (desde el 15/12/2026). Qué regla vale lo decide el CMS en cada sync (`HorarioProgramacionService`), y el sync manda `proximo_cambio_seg`: cuánto falta para que empiece o termine la próxima regla de esa pantalla, o para la medianoche. La Pi vuelve a sincronizar en ese momento aunque falte para su intervalo. Un cliente anterior a esa fecha ignora el dato y cambia recién en su sync periódico (hasta 5 minutos tarde). El **horario energético**, en cambio, la Pi lo tiene de la semana entera y lo aplica sola: el ciclo despierta también a la hora del próximo encendido o apagado (`GestorEnergia::segundos_hasta_proximo_cambio()`, `main.py::_hasta_energia()`, desde el 16/12/2026; antes esperaba al próximo sync y llegaba hasta 5 min tarde). En el CMS, la etiqueta de cada regla dice **En horario** o **Fuera de horario**, no sólo si está activa.
+
+25. **Lo vencido se saltea solo** (desde el 16/12/2026): un QR pasado su vencimiento o un cronograma fuera de su vigencia no viaja en el sync, aunque siga en la playlist y el contenido esté **Disponible** (en el panel, etiqueta **Vencido** o **Desde el dd/mm**). Si "un contenido no aparece en la pantalla", mirar eso antes de buscar un bug. La Pi también lo saltea sin red, por el `visible_hasta` de cada ítem, pero sólo con la hora confirmada (`spui/reloj.py`); un cliente anterior a esa fecha lo sigue mostrando mientras esté sin red. Un QR que vence adelanta el próximo sync (`proximo_cambio_seg`). Ver `06` §3.
+
+26. **El Historial de cada Pi viaja con el heartbeat y se guarda en la Pi si no hay red** (desde el 16/12/2026). Si en el Historial de un reproductor «falta» algo que pasó durante un corte, todavía no llegó: la Pi lo manda en lotes con el heartbeat, hasta 600 por minuto. Si no llega nunca, mirar que `config/packages/security.yaml` **del monorepo** tenga `eventos` en la regla pública de la API (un `POST` sin clave a `/api/spui/reproductores/eventos` tiene que dar `401`, no `302`): ese archivo no viene con `git pull` de `apps/spui` (`11` §1). En la Pi: `sqlite3 <SPUI_CACHE_DIR>/spui.db "SELECT COUNT(*) FROM evento"` son los pendientes. Ver `06` §5.
+
+27. **Reiniciar el equipo desde el CMS necesita `spui-reiniciar.path` en la Pi** (desde el 18/12/2026). El reproductor no tiene `sudo`: deja un pedido en `/run/spui` y esa unidad de root reinicia. La instala `install.sh`, así que una Pi actualizada con `deploy.ps1` la tiene. Si un reinicio del equipo da «No se pudo hacer», mirar `systemctl status spui-reiniciar.path` en la Pi (tiene que decir `active (waiting)`) y que `spui.service` tenga `RuntimeDirectory=spui`. «La Pi no confirmó el pedido» (al minuto) puede ser una Pi con el cliente anterior, sin conexión con el servidor, o el servidor sin recibir sus eventos (`11` §9). Reiniciar el programa no necesita nada de esto. **En el panel** (desde el 20/12/2026) el reinicio es un chip en la tarjeta que abre el detalle; si un chip de color «no se va», es un resultado con problemas que espera **Entendido**: es a propósito. Ver `06` §6.3.
+
+28. **El volumen es de cada pantalla y relativo al del TV** (desde el 18/12/2026): Pantallas → Editar → Sonido, contenido y alertas de 0 a 100 %. El CMS sólo baja el sonido por debajo del nivel del TV; si «no suena», mirar primero el volumen y el mute del TV (`09` §8.6.1) y después el de la pantalla en el CMS («Sin sonido» en Ver). `SPUI_ALERTA_SONIDO_VOLUMEN` del `spui.env` ya no manda: sólo vale si el CMS no envía el volumen. En la Pi, `journalctl -u spui | grep 'Volumen de la pantalla'` dice qué volumen tomó. Ver `06` §5.
+
+29. **Una Pi endurecida guarda las direcciones del servidor para el arranque** (desde el 19/12/2026): el cortafuegos sólo deja salir hacia ellas. Si el panel muestra **Desconectado** una Pi que responde por SSH, la Pi no llega al servidor: mirar `journalctl -u spui | grep 'Heartbeat falló'` y `sudo nft list set inet spui_fw servidor4` en la Pi (tiene que estar la dirección del servidor), y `tailscale status` si se usa Tailscale. Una Pi endurecida antes de esa fecha necesita volver a correr el paso `cortafuegos` una vez (`09` §18.5).
+
+30. **La campana reemplazó al botón «Avisos» del Dashboard** (desde el 21/12/2026). Los avisos los abre y cierra `spui:mqtt:subscribe` cada `SPUI_INTERVALO_AVISOS_SEG` (60 s) —a mano, `spui:avisos:revisar --id=spui`—, y la campana se entera por `spui/cms/avisos`. Si la campana «no se mueve», mirar que `spui-telemetria` esté corriendo (si se detuvo, la propia campana lo avisa al recargar). Desconectado va junto con el panel (150 s, revisado en el momento en que cambia la conexión) pero sólo en horario de encendido; sin registrar, a la hora del alta; temperatura que se cierra bajo 75 °C; un problema informado no se cierra en los 3 minutos después de un arranque. Marcar como leído actualiza las otras pestañas del mismo usuario. No suena. Ver `06` §6.4.
+
+31. **Cada usuario elige qué le aparece en la campana** (desde el 22/12/2026): menú de su nombre → **Ajustes de notificaciones** (`/spui/notificaciones`, tabla `preferencia_notificacion`): tipos de aviso y edificios. Si alguien dice que «la campana no le avisa» algo que otro sí ve, mirar primero sus ajustes de notificaciones: el pie de su campana dice cuántos avisos tiene ocultos. Los avisos sin edificio se ven siempre, y un edificio elegido que se borra deja de contar (si era el único, vale «todos»). La página ofrece sólo los tipos que hoy tienen avisos. Ver `06` §6.4.
+
+32. **La historia de los avisos está en la página Avisos** (menú lateral, desde el 22/12/2026; `/spui/avisos`): abiertos, silenciados y cerrados, con cuánto duraron. Un aviso **silenciado** no aparece en la campana de nadie mientras su condición siga: si alguien pregunta por qué «la campana no avisa» algo que está pasando, mirar **Estado → Silenciados**, donde figura quién lo silenció y por qué. Silenciar y quitar el silencio quedan en `aviso_silencio`. Ver `06` §6.4.
+
+33. **Llevar la rama a la VM de ensayo es un doble clic** (desde el 22/12/2026): `tools\despliegue\Llevar a la VM.cmd` hace los pasos de `11` §1.1 y termina con un Resumen; los pasos a mano quedan de respaldo. Lo que no viaja con la app (las líneas de SPUI del monorepo) lo compara con la PC y lo avisa, pero no lo corrige.
+
+34. **La campana también avisa de pantallas sin nada para mostrar, playlists vacías en uso, reglas que no llegan a ninguna pantalla, reproductores que no actualizan su contenido y reinicios que terminaron mal o inesperados** (etapa 6b-1, desde el 22/12/2026). Lo que se guarda en el panel se revisa en el momento (`RevisionAvisosAlGuardar`, en `kernel.terminate`), no al minuto. «Pantalla sin contenido» usa `ContenidoPantallaService`, el mismo criterio que el sync: si alguien dice que el aviso miente, el TV muestra lo mismo. Ver `06` §6.4.
+
+35. **Los vencimientos se avisan con la anticipación de cada usuario** (etapa 6b-2, desde el 23/12/2026): una regla, un QR o un cronograma **en uso** que vence se abre con la anticipación más larga de alguien (`Aviso::venceEn`) y cada uno lo ve dentro de la suya (Ajustes de notificaciones → Lo que vence, 7 días por defecto). Si alguien dice que «a otro le apareció y a mí no», mirar primero su anticipación. Al vencer llega otro aviso, «venció», que dura 7 días. Ver `06` §6.4.
 
 ---
 

@@ -89,6 +89,16 @@ class Reloj:
             return datetime.fromtimestamp(t)
         return datetime.fromtimestamp(t, zona).replace(tzinfo=None)
 
+    def marca(self) -> float:
+        """
+        El instante corregido, en segundos desde 1970 (como time.time()): para
+        comparar con una hora del CMS que trae su zona, sin depender de cuál
+        tenga configurada la Pi (el visible_hasta de un ítem, diciembre 2026).
+        """
+        with self._lock:
+            diferencia = self._diferencia
+        return self._sistema() + (diferencia or 0.0)
+
     def confiable(self) -> bool:
         """Si la hora se puede creer: el CMS la confirmó, o el sistema la sincronizó por NTP."""
         with self._lock:

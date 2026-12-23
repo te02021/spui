@@ -38,7 +38,9 @@
         </div>
         <dl class="spui-ver-datos spui-ver-bloque">
             <div><dt>Tipo</dt><dd>{{ contenido.tipo.etiqueta }}</dd></div>
-            <div><dt>Estado</dt><dd><span class="spui-badge-{{ contenido.estado.value }}">{{ contenido.estado.etiqueta }}</span></dd></div>
+            {# Disponible pero fuera de las pantallas: vencido o todavía sin regir (Contenido::motivoNoSeMuestra). #}
+            {% set oculto = contenido.estaArchivado ? null : contenido.etiquetaNoSeMuestra %}
+            <div><dt>Estado</dt><dd><span class="spui-badge-{{ contenido.estado.value }}">{{ contenido.estado.etiqueta }}</span>{% if oculto %} <span class="spui-badge-archivado" title="{{ contenido.estaVencido ? 'Venció: ya no se muestra en las pantallas' : 'Todavía no rige: se muestra desde esa fecha' }}">{{ oculto }}</span>{% endif %}</dd></div>
             <div><dt>Duración</dt><dd>{{ contenido.etiquetaDuracion }}</dd></div>
             <div><dt>Plantilla</dt><dd>{{ contenido.plantilla.etiqueta }}</dd></div>
             {# El horario del tema automático lo dice la línea debajo de la vista previa. #}
@@ -93,7 +95,7 @@
             {% endif %}
             <dl class="spui-ver-datos">
                 <div><dt>Vencimiento</dt><dd>{{ qr.expiraEn ? qr.expiraEn|date('d/m/Y H:i') : 'Sin vencimiento' }}</dd></div>
-                <div><dt>Vigencia</dt><dd>{{ qr.estaVigente ? 'Vigente' : 'Vencido: ya no redirige' }}</dd></div>
+                <div><dt>Vigencia</dt><dd>{{ qr.estaVigente ? 'Vigente' : 'Vencido: ya no redirige ni se muestra en las pantallas' }}</dd></div>
                 {# El número arranca con lo que dice la base y después lo mueve el broker:
                    qr-escaneos-vivo.js se suscribe por WebSocket al topic de este código.
                    Los data-* viajan con este fragmento porque se inyecta por AJAX. Sin
@@ -102,9 +104,6 @@
                     <dt>Escaneos</dt>
                     <dd data-spui-qr-escaneos
                         {% if mqtt_web|default(null) %}
-                            data-spui-mqtt-url="{{ mqtt_web.url }}"
-                            data-spui-mqtt-usuario="{{ mqtt_web.usuario }}"
-                            data-spui-mqtt-password="{{ mqtt_web.password }}"
                             data-spui-mqtt-topic="{{ mqtt_web.topic }}"
                         {% endif %}>{{ qr.usosCount }}</dd>
                 </div>

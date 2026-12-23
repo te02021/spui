@@ -13,6 +13,8 @@ use SPUI\Entity\Telemetria;
 use SPUI\Enum\EstadoConexion;
 use SPUI\Repository\ReproductorRepository;
 use SPUI\Service\ConexionPublisherService;
+use SPUI\Service\HistorialReproductorService;
+use SPUI\Service\AvisosService;
 use SPUI\Service\MantenimientoService;
 use SPUI\Service\MqttConnectionFactory;
 use SPUI\Service\TelemetriaRollupService;
@@ -31,6 +33,8 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  *   - Alertas vencidas: cada spui_intervalo_alertas_default (10s por defecto)
  *   - Mantenimiento general (reproductores caídos, purga): cada
  *     spui_intervalo_mantenimiento_default (60s por defecto)
+ *   - Avisos del panel (la campana): cada spui_intervalo_avisos_default
+ *     (60s por defecto), AvisosService::revisar()
  *   - Rollup horario de telemetría: cada spui_intervalo_rollup_default
  *     (3600s por defecto)
  * Las alertas van más seguido que el resto porque son lo único con urgencia
@@ -84,6 +88,8 @@ class MqttSubscribeCommand extends Command
     /** Segundos de loop transcurridos en los que toca el próximo rollup. */
     private float $proximoRollup = 0.0;
 
+    private float $proximaRevisionAvisos = 0.0;
+
     public function __construct(
         private readonly ManagerRegistry $doctrine,
         private readonly LoggerInterface $logger,
@@ -92,6 +98,7 @@ class MqttSubscribeCommand extends Command
         private readonly TelemetriaRollupService $rollup,
         private readonly MqttConnectionFactory $mqttConnection,
         private readonly ConexionPublisherService $conexionPublisher,
+        private readonly HistorialReproductorService $historial,
         #[Autowire('%env(float:default:spui_temp_alerta_default:SPUI_TEMP_ALERTA_CELSIUS)%')]
         private readonly float $tempAlertaCelsius,
         #[Autowire('%env(int:default:spui_umbral_conexion_default:SPUI_UMBRAL_CONEXION_SEG)%')]
@@ -106,6 +113,9 @@ class MqttSubscribeCommand extends Command
         private readonly int $intervaloMantenimientoSeg,
         #[Autowire('%env(int:default:spui_intervalo_rollup_default:SPUI_INTERVALO_ROLLUP_SEG)%')]
         private readonly int $intervaloRollupSeg,
+        private readonly AvisosService $avisos,
+        #[Autowire('%env(int:default:spui_intervalo_avisos_default:SPUI_INTERVALO_AVISOS_SEG)%')]
+        private readonly int $intervaloAvisosSeg,
         #[Autowire('%env(string:MQTT_USER)%')]
         private readonly string $mqttUser,
         #[Autowire('%env(string:MQTT_PASS)%')]
@@ -228,8 +238,8 @@ class MqttSubscribeCommand extends Command
 
         $mqtt->subscribe(
             self::TOPIC_ESTADO,
-            function (string $topic, string $message) use ($io): void {
-                $this->procesarEstado($topic, $message, $io);
+            function (string $topic, string $message, bool $retenido = false) use ($io): void {
+                $this->procesarEstado($topic, $message, $io, $retenido);
             },
             1,
         );
@@ -244,6 +254,7 @@ class MqttSubscribeCommand extends Command
         $this->proximaRevisionAlertas = $this->intervaloAlertasSeg;
         $this->proximoMantenimiento   = $this->intervaloMantenimientoSeg;
         $this->proximoRollup          = $this->intervaloRollupSeg;
+        $this->proximaRevisionAvisos  = $this->intervaloAvisosSeg;
 
         $mqtt->registerLoopEventHandler(
             function (MqttClient $mqtt, float $elapsedTime) use ($io): void {
@@ -251,6 +262,7 @@ class MqttSubscribeCommand extends Command
                     $elapsedTime < $this->proximaRevisionAlertas
                     && $elapsedTime < $this->proximoMantenimiento
                     && $elapsedTime < $this->proximoRollup
+                    && $elapsedTime < $this->proximaRevisionAvisos
                 ) {
                     return;
                 }
@@ -279,6 +291,7 @@ class MqttSubscribeCommand extends Command
         $tocaAlertas       = $elapsedTime === null || $elapsedTime >= $this->proximaRevisionAlertas;
         $tocaRollup        = $elapsedTime === null || $elapsedTime >= $this->proximoRollup;
         $tocaMantenimiento = $elapsedTime === null || $elapsedTime >= $this->proximoMantenimiento;
+        $tocaAvisos        = $elapsedTime === null || $elapsedTime >= $this->proximaRevisionAvisos;
 
         if ($tocaAlertas) {
             try {
@@ -339,6 +352,22 @@ class MqttSubscribeCommand extends Command
             }
             if ($elapsedTime !== null) {
                 $this->proximoMantenimiento = $elapsedTime + $this->intervaloMantenimientoSeg;
+            }
+        }
+
+        // Después del mantenimiento: los avisos miran el estado que dejó.
+        if ($tocaAvisos) {
+            try {
+                $r = $this->avisos->revisar();
+                if ($r['abiertos'] + $r['cerrados'] > 0) {
+                    $io->writeln(sprintf('[%s] Avisos: %d abierto(s), %d cerrado(s).', $this->ts(), $r['abiertos'], $r['cerrados']));
+                }
+                $this->doctrine->getManager('SPUI')->clear();
+            } catch (\Throwable $e) {
+                $io->warning(sprintf('[%s] Revisión de avisos falló: %s', $this->ts(), $e->getMessage()));
+            }
+            if ($elapsedTime !== null) {
+                $this->proximaRevisionAvisos = $elapsedTime + $this->intervaloAvisosSeg;
             }
         }
     }
@@ -412,7 +441,7 @@ class MqttSubscribeCommand extends Command
      * el BROKER en su nombre si la conexión se cortó de golpe (el caso real
      * que motiva esto — ver mqtt_listener.py::will_set en el cliente).
      */
-    private function procesarEstado(string $topic, string $message, SymfonyStyle $io): void
+    private function procesarEstado(string $topic, string $message, SymfonyStyle $io, bool $retenido = false): void
     {
         $data = json_decode($message, true);
         if (!is_array($data) || !isset($data['estado'])) {
@@ -429,6 +458,16 @@ class MqttSubscribeCommand extends Command
             return;
         }
 
+        // Un «online» RETENIDO no es una señal de vida: el broker lo guarda y
+        // se lo entrega a este proceso cada vez que se reconecta, aunque la Pi
+        // ya no esté (21/12/2026: una Pi que había pasado a otro broker
+        // figuraba «conectada» cada vez que el daemon se reconectaba, y la
+        // campana abría y cerraba su aviso). La Pi publica uno nuevo, en vivo,
+        // cada vez que se conecta; un «offline» retenido sí vale (el LWT).
+        if ($retenido && $data['estado'] === 'online') {
+            return;
+        }
+
         $volvio = false;
         if ($data['estado'] === 'offline') {
             $reproductor->marcarLwtOffline();
@@ -439,6 +478,9 @@ class MqttSubscribeCommand extends Command
             // hasta 60s de demora. Se trata como una prueba de vida más, igual
             // que un heartbeat HTTP (mismo método, ver su docblock).
             $volvio = $reproductor->estadoCalculado($this->umbralConexionSeg) !== EstadoConexion::Conectado;
+            if ($volvio) {
+                $this->historial->conexion($reproductor, true, $reproductor->getUltimoHeartbeat());
+            }
             $reproductor->registrarHeartbeat();
             $io->writeln(sprintf('[%s] Reproductor <info>%d</info> — LWT: conectado.', $this->ts(), $reproductorId));
         } else {
@@ -454,6 +496,7 @@ class MqttSubscribeCommand extends Command
         // la tabla y tiene que encontrar el heartbeat ya guardado.
         if ($volvio) {
             $this->conexionPublisher->avisar([$reproductorId], ConexionPublisherService::CONECTADO);
+            $this->historial->avisar([$reproductorId]);
         }
     }
 

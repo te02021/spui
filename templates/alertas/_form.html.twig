@@ -21,7 +21,11 @@
                 {{ f.campo(form.prioridad) }}
                 <small class="spui-form-ayuda">Más alto, más prioridad.</small>
             </div>
-            <div class="spui-fecha-field">{{ f.campo(form.expiraEn) }}</div>
+            {# Al guardar con fecha, se avisa qué va a pasar (modal.js); con "Guardar y activar", en la misma confirmación. #}
+            <div class="spui-fecha-field">{{ f.campo(form.expiraEn, form.expiraEn.vars.attr|merge({
+                'data-spui-avisar-vence': 'Se desactiva sola el {fecha}.',
+                'data-spui-avisar-pasada': 'El {fecha} ya pasó: la alerta queda **vencida** y no se muestra.',
+            })) }}</div>
         </div>
         <div class="spui-form-separado">{{ f.campo(form.mensaje) }}</div>
     </div>

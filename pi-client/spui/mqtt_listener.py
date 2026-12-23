@@ -116,6 +116,7 @@ class MqttListener(threading.Thread):
         on_desactivar: Callable[[], None],
         on_sync_ahora: Callable[[dict], None] | None = None,
         on_telemetria_vivo: Callable[[dict], None] | None = None,
+        on_reiniciar: Callable[[dict], None] | None = None,
     ):
         super().__init__(daemon=True, name='mqtt-listener')
         self._host = host
@@ -124,6 +125,8 @@ class MqttListener(threading.Thread):
         self._on_desactivar = on_desactivar
         self._on_sync_ahora = on_sync_ahora
         self._on_telemetria_vivo = on_telemetria_vivo
+        # Reinicio pedido desde el CMS (spui/comandos.py, diciembre 2026).
+        self._on_reiniciar = on_reiniciar
         self._client = None
         # Se conoce recién después del primer sync, igual que en telemetría.
         self._reproductor_id: int | None = None
@@ -306,6 +309,11 @@ class MqttListener(threading.Thread):
                 # CMS: no se loguea cada uno (lo hace telemetria.py al empezar).
                 if self._on_telemetria_vivo is not None:
                     self._on_telemetria_vivo(payload)
+
+            elif accion == 'reiniciar':
+                if self._on_reiniciar is not None:
+                    logger.warning('MQTT: reinicio pedido desde el CMS (%s, comando %s).', payload.get('tipo'), payload.get('comando_id'))
+                    self._lanzar('reinicio pedido', self._on_reiniciar, payload)
 
             else:
                 logger.warning('MQTT: payload desconocido: %s', payload)

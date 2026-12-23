@@ -13,6 +13,15 @@
         </dl>
     </section>
 
+    {# Sonido (diciembre 2026), como en el formulario: relativo al volumen del TV, 0 es silencio. #}
+    <section class="spui-ver-seccion" aria-labelledby="spui-ver-sonido">
+        <h5 class="spui-ver-titulo" id="spui-ver-sonido">Sonido</h5>
+        <dl class="spui-ver-datos spui-ver-bloque">
+            <div><dt>Volumen del contenido</dt><dd>{{ pantalla.volumenContenido == 0 ? 'Sin sonido' : pantalla.volumenContenido ~ ' %' }}</dd></div>
+            <div><dt>Volumen de las alertas</dt><dd>{{ pantalla.volumenAlertas == 0 ? 'Sin sonido' : pantalla.volumenAlertas ~ ' %' }}</dd></div>
+        </dl>
+    </section>
+
     <section class="spui-ver-seccion" aria-labelledby="spui-ver-reglas">
         <h5 class="spui-ver-titulo" id="spui-ver-reglas">Reglas de programación · {{ pantalla.programaciones|length }}</h5>
         {{ ver.reglas(pantalla.programaciones, 'Sin reglas propias: usa las de su ubicación, su edificio o las globales.') }}

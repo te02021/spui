@@ -32,7 +32,7 @@ Los pasos 1 a 4 se hacen una vez por pantalla instalada. Del 5 en adelante es el
 Es la pantalla de inicio (rehecha el 29 y el 30/10/2026). **El estado de cada reproductor cambia en el momento:** cuando un equipo vuelve o el sistema lo da por caído, el CMS avisa al navegador por MQTT y el panel se actualiza solo, sin recargar. El resto se refresca cada 20 s; el botón **Actualizar** lo fuerza. De arriba hacia abajo:
 
 - **Alerta en curso** (rojo, sólo si hay alguna activa): título, mensaje, a cuántas pantallas va, desde cuándo y cuándo vence, con el botón **Desactivar**.
-- **Avisos** (botón al lado de **Actualizar**): junta todo lo que requiere atención —cada reproductor desconectado o sobrecalentado, cada uno dado de alta que nunca dio señal (casi siempre su `spui.env` o el servicio), problemas que informan los equipos, accesos con clave inválida y tareas automáticas detenidas—. Verde con ✓ si no hay nada, ámbar con la cantidad si hay avisos, rojo (latiendo) si alguno es grave. Al tocarlo se abre un desplegable con la lista y el detalle de cada uno (con muchos, se desplaza por dentro); se cierra con la ×, tocando afuera o con Esc. Mientras está abierto, la lista se actualiza sola.
+- **Los avisos ya no están acá** (desde el 21/12/2026): el botón **Avisos** que estaba al lado de **Actualizar** se reemplazó por la **campana** del encabezado, en todas las páginas (ver «La campana», abajo). El Dashboard sigue mostrando el estado en vivo: un reproductor figura **Desconectado** a los 150 s, como siempre.
 - **Cuatro tarjetas del mismo tamaño**, cada una con una cifra, una barra que la pone en contexto y una línea de detalle; tocarlas lleva a su sección:
   - **Pantallas:** cuántas están en línea (activas y con el reproductor conectado) de las activas. Barra verde = en línea, roja = activas sin señal, gris = inactivas.
   - **Contenidos:** cuántos hay disponibles, con la barra y el detalle por tipo (texto, imagen, video, QR, cronograma).
@@ -48,14 +48,58 @@ Es la pantalla de inicio (rehecha el 29 y el 30/10/2026). **El estado de cada re
 - **Con más de 6 equipos y todos marcados,** la leyenda pasa a una fila con flechas, se agrega la línea punteada **Promedio de la red** y de entrada se ven sólo los 5 de valor más alto entre los que están reportando; tocando un nombre en la leyenda se lo muestra u oculta (la elección se mantiene mientras la página se actualiza). Se arrastra, se acerca con la rueda y tiene los mismos botones (acercar, alejar, volver a las 24 h, descargar como imagen). Se actualiza solo: cada punto es el promedio de una hora (marcado al inicio de esa hora) y el último es la lectura más reciente de cada equipo, que llega cada minuto, así que la línea siempre llega hasta ahora. Si se movió o se acercó el gráfico, la vista se queda donde estaba.
 - **Detalle por reproductor:** agrupado por gravedad —Desconectados, Sin registrar, Conectados, cada grupo con su subtítulo y cantidad, y por nombre dentro de cada uno—, una tarjeta por equipo con estado, pantallas que maneja, última señal, versión, y barras de temperatura, RAM y disco en uso, con el enlace a su telemetría. El borde izquierdo es verde si está conectado, rojo si no; en uno desconectado las métricas se ven en gris porque son las de su última señal.
 
-Los avisos de **Requiere atención** aparecen sólo cuando hay algo que atender:
+### La campana (avisos, desde el 21/12/2026)
 
-| Aviso | Cuándo aparece | Qué hacer |
-|---|---|---|
-| **Temperatura** (rojo) | Algún reproductor superó los 80 °C | Revisar la ventilación del equipo; lista cuáles y a cuánto están |
-| **Reproductores con problemas** (ámbar) | Un reproductor está conectado pero informa algo que le impide mostrar bien (por ejemplo, la pantalla no responde al apagado programado) | Leer el detalle que lista debajo de cada equipo |
-| **Intentos con API key inválida** (ámbar) | En la última hora, algún equipo pidió datos con una clave que no es la vigente | Si nombra un reproductor que "sigue usando la clave anterior", copiar la clave nueva a su `spui.env` y reiniciar el servicio en la Pi |
-| **Tareas automáticas detenidas** (rojo) | El proceso del servidor que cada minuto marca reproductores caídos y vence alertas, y cada hora resume la telemetría, dejó de correr hace más de dos horas | Reiniciar el servicio `spui-telemetria` del servidor. Esas tareas corren solas: no hay nada que ejecutar a mano. Hasta el 29/10/2026 este aviso salía también, durante un rato de cada hora, con el servicio funcionando: era un error de cálculo, corregido |
+En el encabezado de todas las páginas, a la izquierda de tu nombre, hay una **campana**. Junta lo que requiere atención y **se actualiza sola, sin recargar la página y sin hacer ningún sonido**:
+
+- **El número** son los avisos que **vos** no leíste: **rojo** (latiendo) si hay alguno urgente, **ámbar** si son de atención. Sin número, no hay nada sin leer. Con más de 99 dice «99+».
+- **Al tocarla** se abre la lista, agrupada en **Urgente** y **Atención**, con lo que no leíste primero (con un punto de color). Cada aviso dice qué pasa, el detalle completo y hace cuánto empezó. **Tocar un aviso** lo marca leído y lleva a donde se resuelve (por ejemplo, Reproductores con ese equipo buscado).
+- **«Marcar todo como leído»**, al pie de la lista.
+- **Leído es de cada usuario:** si vos marcás un aviso, a otra persona del equipo le sigue apareciendo sin leer. En tus otras pestañas y navegadores se actualiza solo.
+- **Un aviso se abre y se cierra solo:** cuando el problema se resuelve, desaparece de la lista. Queda guardado (la página con toda la historia llega en una etapa siguiente).
+
+| Aviso | Cuándo aparece | Cuándo se va | Qué hacer |
+|---|---|---|---|
+| **Reproductor desconectado** (urgente) | En el mismo momento en que su tarjeta pasa a **Desconectado** (150 s sin señal), y sólo si su pantalla tendría que estar encendida según su horario de energía (sin horario, a cualquier hora) | Vuelve la señal, también en el momento | Revisar que esté encendido y con red |
+| **Nunca dio señal** (atención) | Dado de alta hace **más de una hora** y nunca se conectó | Su primera señal | Revisar que la Pi esté encendida y con red, y que tenga su clave y la dirección del servidor |
+| **Temperatura alta** (urgente) | La última lectura llegó a **80 °C** | Baja de **75 °C** (con margen, para que no aparezca y desaparezca) | Revisar la ventilación y el disipador |
+| **CPU alta** (atención) | El promedio de los últimos 10 minutos pasa el **90 %** | Baja | Revisar qué está mostrando (un video muy pesado) |
+| **Informa un problema** (atención) | El reproductor está conectado pero informa algo que le impide mostrar bien (por ejemplo, la pantalla no responde al apagado programado) | Deja de informarlo. En los 3 minutos después de reiniciarse no se cierra: la Pi tarda un minuto en volver a detectar la pantalla | Leer el detalle |
+| **Clave inválida** (urgente) | En la última hora, algún equipo pidió datos con una clave que no es la vigente | Una hora sin intentos | Si nombra un reproductor que «usa la clave anterior», cargarle la nueva y reiniciarlo |
+| **Tareas automáticas detenidas** (urgente) | El proceso del servidor (`spui-telemetria`) que marca reproductores caídos, vence alertas, resume la telemetría y revisa estos avisos no corre hace más de dos horas | Vuelve a correr | Reiniciar el servicio `spui-telemetria` del servidor |
+| **No tiene nada para mostrar** (urgente) | Una pantalla activa, con reproductor y en su horario de encendido, muestra la pantalla de espera: no hay ninguna regla en horario con contenidos vigentes, ni una playlist de respaldo con contenidos. El aviso dice cuál de las dos cosas falta | Vuelve a tener qué mostrar, o termina su horario de encendido | Asignarle una playlist de respaldo con contenidos |
+| **Sin playlist de respaldo** (atención) | Una pantalla activa no tiene playlist de respaldo, a cualquier hora | Se le asigna una | Asignarle una: es lo que muestra cuando ninguna regla está en horario |
+| **Playlist sin contenidos para mostrar** (atención) | Una playlist que usa una pantalla (como respaldo) o una regla está vacía, o todos sus contenidos están archivados o vencidos. El aviso dice quién la usa | Vuelve a tener un contenido vigente, o deja de usarse | Sumarle contenidos, o cambiar la playlist donde se usa |
+| **Regla que no llega a ninguna pantalla** (atención) | Una regla de Programación activa y sin terminar es para una pantalla inactiva, o una ubicación o un edificio sin pantallas activas | Cambia su alcance, se activa una pantalla, se desactiva o termina | Revisar su alcance |
+| **Da señal pero no actualiza su contenido** (atención) | El reproductor está conectado, pero hace más del doble de su intervalo de actualización que no recibe su contenido: muestra lo que tenía guardado | Vuelve a actualizarse | Mirar su Historial: suele ser la red entre la Pi y el servidor |
+| **El reinicio terminó mal** (urgente si no volvió o volvió con problemas nuevos; atención si no se confirmó o no se pudo hacer) | Un reinicio pedido desde el panel termina con el chip en rojo o ámbar | Alguien toca **Entendido** en el detalle del reinicio: se van el chip y el aviso, para todos | Abrir el chip del reproductor y ver qué pasó |
+| **Se reinició solo** (atención) | El reproductor arrancó más de 2 veces en 24 horas por un fallo del programa o porque se apagó sin cerrar (no cuentan los reinicios pedidos desde el panel ni las actualizaciones). El aviso lista cada uno, con su hora | En las últimas 24 horas quedan 2 o menos | Si todos fueron apagados sin cerrar, revisar la fuente y el enchufe; si no, el Historial |
+
+| **Una regla termina** (atención) | Una regla de Programación activa termina dentro de tu anticipación (de entrada, 7 días) | Se le cambia la fecha de fin, se desactiva o se elimina | Si tiene que seguir, cambiarle la fecha de fin |
+| **Un QR o un cronograma vence** (atención) | Un QR con fecha de vencimiento, o un cronograma con fin de vigencia, que se está mostrando (está en una playlist que usa una pantalla o una regla), vence dentro de tu anticipación | Se le cambia la fecha | Si tiene que seguir, cambiarle la fecha en Contenidos |
+| **Terminó / venció** (atención) | Lo anterior, cuando llega la fecha: el aviso de «termina» o «vence» se va y aparece este, nuevo y sin leer | A los 7 días, o antes si se cambia la fecha, se desactiva o se borra | Si tenía que seguir, cambiarle la fecha |
+| **Alerta activa hace mucho** (atención) | Una alerta lleva más de 12 horas activa y no tiene vencimiento | Se desactiva | Si ya no hace falta, desactivarla |
+| **Alerta por terminar** (informativo) | Una alerta activa vence en menos de una hora | Vence, se desactiva o se le cambia el vencimiento | Si tiene que seguir, cambiarle el vencimiento |
+
+Todos los avisos de pantallas, playlists, reglas, contenidos, alertas y reinicios se abren y se cierran **en el momento en que se guarda el cambio** que los provoca o los resuelve, sin esperar. Lo que no está en uso (una regla desactivada, un QR que no está en ninguna playlist que se muestre) vence sin avisar.
+
+**Elegir qué te aparece** (desde el 22/12/2026): en el menú de tu nombre, **Ajustes de notificaciones** (también el botón del mismo nombre en la página Avisos y el enlace al pie de la campana). Son sólo tuyos: no cambian lo que ven los demás.
+
+- **Qué te aparece en la campana:** Sí o No para cada tipo — Conexión de reproductores, Pantallas sin contenido, Temperatura y rendimiento, Problemas que informa la Pi, Seguridad, Sistema, Programación, Contenidos y QR, Alertas y Acciones remotas.
+- **Lo que vence:** cuántos días antes de que termine una regla, o venza un QR o un cronograma que se está mostrando, te aparece el aviso (de 1 a 30; de entrada, 7). Lo que ya venció te aparece igual. De entrada están todos en Sí.
+- **De qué edificios:** **Todos los edificios**, o **Sólo estos edificios** y tocar los que te interesan (al menos uno: si no, al guardar la página se abre en ese lugar, con el aviso debajo de la lista, y no se guarda nada).
+- Los avisos que no son de ningún edificio (las tareas automáticas detenidas, una clave inválida, un reproductor sin pantallas) **te aparecen siempre**.
+- Un edificio se puede borrar aunque alguien lo tenga elegido: deja de contar en sus ajustes, y si era el único que había elegido, pasa a ver **todos los edificios**.
+- **Guardar** aplica los cambios en el momento, también en tus otras pestañas. Si hay avisos que no ves por lo que elegiste, el pie de la campana lo dice («2 avisos ocultos por tus ajustes») y lleva a esta página. «Marcar todo como leído» marca sólo los que ves: si después volvés a prender un tipo, sus avisos aparecen sin leer.
+
+**La historia: página Avisos** (desde el 22/12/2026): en el menú lateral, **Avisos** (también **Ver todos**, al pie de la campana). Muestra lo que sigue abierto y, con el filtro **Estado**, lo silenciado y lo que ya se resolvió, con cuándo se abrió y cuánto duró. Se puede filtrar por nivel, categoría y edificio, buscar por texto y elegir **Según mis ajustes** (lo que te muestra tu campana). Se actualiza sola.
+
+- **Ver** lleva a donde se resuelve, como tocar el aviso en la campana.
+- **Silenciar** saca un aviso abierto de la campana **de todos**, mientras siga pasando. Hay que escribir el motivo (por ejemplo, «la pantalla está en reparación hasta el lunes»): queda en la tarjeta, con quién lo silenció y cuándo. Si el problema se resuelve y vuelve a pasar, aparece de nuevo.
+- **Quitar silencio** lo vuelve a la campana de todos; también queda anotado.
+
+**La campana va junto con el panel** (desde el 22/12/2026): un reproductor aparece en la campana en el mismo momento en que su tarjeta pasa a Desconectado, y se va cuando vuelve. La única diferencia a propósito es el horario de energía: fuera de horario, la tarjeta dice Desconectado pero la campana no avisa.
+
 La temperatura se pinta en ámbar a partir del 85 % del umbral y en rojo al superarlo; la RAM y el disco, en ámbar desde el 75 % y en rojo desde el 90 %.
 
 ---
@@ -92,6 +136,7 @@ El monitor físico.
 
 - **Estado:** *Activa* o *Inactiva* (switch en el formulario).
 - **Playlist de respaldo:** qué se reproduce cuando ninguna programación aplica en ese momento. Sin esto, la pantalla queda en espera.
+- **Sonido** (desde el 18/12/2026): dos barras, de 0 a 100 %. **Volumen del contenido** es el de los videos; **Volumen de las alertas**, el del sonido y el video de una alerta. Son relativas al volumen del TV: 100 % deja el del TV y 0 % es silencio. Al instalar, el volumen del TV se deja en un nivel cómodo y no se toca; desde acá se baja por debajo de ese nivel. El cambio se oye en segundos, también en el video que está sonando. En **Ver**, la sección **Sonido** muestra los dos valores («Sin sonido» si es 0). Una pantalla nueva arranca con las dos al 100 %.
 - **Botón Energía:** abre la grilla de horarios de esa pantalla en una ventana emergente (ver 4.2).
 - **Eliminar:** solo si no tiene reproductor asignado.
 - Si el reproductor de la pantalla está **desconectado**, editarla, cambiarle el estado, eliminarla y tocar su energía quedan bloqueados hasta que vuelva (ver 6).
@@ -113,11 +158,44 @@ Si se pierde, se usa **Regenerar clave** — eso invalida la anterior de inmedia
 
 - **Al instante**, cada vez que se guarda algo que afecta a sus pantallas (el CMS le avisa). Es lo normal.
 - **Con el botón Sincronizar** del listado, para pedirlo a mano. Queda bloqueado con el reproductor desconectado y, si se aprieta dos veces seguidas, pide esperar unos segundos (el CMS acepta hasta 2 syncs por minuto por reproductor).
-- **Cada cierto intervalo, por su cuenta**: el campo **Sincronizar cada** del formulario, en minutos enteros (1 o más, sin tope; 5 por defecto). Es el respaldo si el aviso instantáneo se pierde. **No atrasa los horarios:** desde el 15/12/2026 cada sincronización le dice a la Pi cuándo empieza o termina la próxima regla de Programación, y la Pi vuelve a preguntar justo a esa hora, aunque falten minutos para su intervalo. El horario de energía la Pi lo tiene de la semana entera y lo aplica sola. Al cambiar el intervalo, la Pi lo toma en el momento.
+- **Cada cierto intervalo, por su cuenta**: el campo **Sincronizar cada** del formulario, en minutos enteros (1 o más, sin tope; 5 por defecto). Es el respaldo si el aviso instantáneo se pierde. **No atrasa los horarios:** desde el 15/12/2026 cada sincronización le dice a la Pi cuándo empieza o termina la próxima regla de Programación, y la Pi vuelve a preguntar justo a esa hora, aunque falten minutos para su intervalo. El horario de energía la Pi lo tiene de la semana entera y lo aplica sola, a la hora exacta (desde el 16/12/2026; antes esperaba a su próximo sincronizado y el apagado podía llegar hasta 5 minutos tarde). Al cambiar el intervalo, la Pi lo toma en el momento.
 
 En el listado, la columna **Última actividad** muestra el último heartbeat y el último sync (la hora exacta, al pasar el mouse); se marca en rojo si el sync lleva más del doble de su intervalo sin llegar. En **Ver** están el intervalo, el último sync y el próximo estimado.
 
 **Botón Telemetría:** abre el histórico de ese reproductor (ver 5).
+
+**Reiniciar reproductor** y **Reiniciar equipo** (en **Más**, desde el 18/12/2026): para no tener que ir hasta la Pi, que suele estar escondida.
+
+- **Reiniciar reproductor** reinicia el programa: la pantalla queda en negro unos 15 segundos. Resuelve casi todo lo que es de software.
+- **Reiniciar equipo** reinicia la Raspberry Pi entera: alrededor de un minuto en negro. Para problemas de red, de la pantalla o del sistema.
+- **Sólo con el reproductor conectado,** como el resto de las acciones (ver 6), y **de a uno:** mientras uno espera a la Pi los dos botones quedan trabados («Ya hay un reinicio en curso»), y entre un pedido y el siguiente tienen que pasar 2 minutos. Aunque dos personas aprieten en el mismo instante, entra un solo pedido.
+- **Antes, una confirmación** que dice cuánto tiempo queda la pantalla en negro.
+- **Mientras el reinicio está en curso, la tarjeta muestra el chip «Reinicio en curso»** (azul, con un punto que late), en el momento y sin recargar. **Tocalo** para abrir el detalle, que avanza solo mientras lo mirás. Arriba dice qué se reinició, cuándo y quién lo pidió. Mientras espera a la Pi, una línea de pasos marca en cuál está (**Pedido → La Pi lo recibió → Volvió → Revisado**) y abajo se explica qué se espera:
+  - «Esperando que la Pi confirme el pedido…»: el pedido salió, pero la Pi todavía no avisó que lo tiene. Lo avisa en segundos.
+  - «La Pi lo recibió y se está reiniciando…», con cuánto queda la pantalla en negro.
+  - «Volvió en 48 s. En un minuto se comparan los problemas de antes y de ahora».
+  - Al terminar, el resultado entero, en verde («Volvió en 48 s, sin problemas informados…»), ámbar («…pero sigue: el TV no responde por CEC») o rojo («La Pi no confirmó el pedido…», «No volvió en 5 minutos», «No se pudo hacer: …»).
+  - **Varios fallidos seguidos se cuentan:** «Es el 2.º intento fallido seguido», para que no parezca el primero.
+  - El texto nunca se corta: si es largo, ocupa más renglones. El mismo aviso está en **Ver**, en el bloque **Último reinicio pedido**.
+- **Cuando termina:** si salió bien, el chip desaparece. Si terminó con un problema, queda un chip de color —**Reinicio con problemas** (ámbar), **Reinicio sin confirmar** o **Reinicio: no volvió** (rojo), **Reinicio: no se pudo**— hasta que alguien abra el detalle y toque **Entendido**. Así un reinicio que salió mal no pasa inadvertido. Quién lo marcó queda en el Historial.
+- **Cómo se decide el resultado:** al pedirlo, el CMS guarda los problemas que informaba la Pi. Al minuto de volver, los compara con los de ese momento. **Sólo cuenta un problema nuevo:** uno que ya estaba antes (por ejemplo, un TV que no responde por CEC) no lo causó el reinicio. Entonces el resultado es verde («Volvió en 48 s, sin problemas nuevos. Sigue 1 que ya estaba antes del pedido») o ámbar si apareció alguno («Volvió en 49 s, con un problema nuevo: …»). El detalle los muestra en tres listas: **Problemas nuevos**, **Seguían de antes del pedido** y **Se resolvieron**. Se espera ese minuto porque al arrancar la Pi tarda unos segundos en detectar la pantalla. **«Sin problemas informados» no garantiza que haya imagen:** la Pi sólo informa lo que detecta. Después de un reinicio, conviene mirar la pantalla.
+- **«La Pi no confirmó el pedido»:** pasó un minuto y la Pi no avisó que lo recibió, así que **puede que no se haya reiniciado**. Lo más común es que haya perdido la conexión con el servidor; también puede ser tener un cliente anterior al 18/12/2026 (`11` §3), o el servidor no estar recibiendo sus eventos (`11` §9). Si la confirmación llega después, el reinicio se reabre solo y sigue. **«No se pudo hacer»:** la Pi lo recibió pero no puede reiniciar el equipo; el motivo está en el Historial (normalmente, le falta instalar `spui-reiniciar`, `09` §10).
+- Todo queda en el **Historial**: el pedido, que la Pi lo recibió, el arranque y el resultado.
+
+**Botón Historial** (en **Más**, desde el 16/12/2026): lo que le pasó al reproductor, en una página propia (`/spui/reproductores/{id}/historial`). Sirve para saber qué pasó sin ir hasta la Pi ni leer su journal.
+
+- **Arriba, un resumen de las últimas 24 h y de los últimos 7 días:**
+  - **Conectado:** cuánto tiempo, y qué parte del período. Sale de los avisos de conexión del CMS, así que cuenta desde que existe el Historial; antes de eso dice «Sin datos».
+  - **Cortes:** cuántos, y cuánto duró el más largo.
+  - **Reinicios:** inesperados (el programa se cerró por un fallo, o la Pi se apagó sin cerrar: un corte de luz), pedidos (desde el CMS, cuando exista esa acción) y ordenados (una actualización, un reinicio del equipo).
+  - **Problemas abiertos:** los que la Pi informa ahora en su diagnóstico.
+- **Abajo, la línea de tiempo**, agrupada por día y con lo más nuevo arriba. Cada evento dice la hora, qué pasó, de qué tipo es y quién lo anotó: **la Pi** (arrancó, perdió la red o volvió, dejó de sincronizar con el servidor o volvió, encendió o apagó la pantalla, detectó la pantalla, descartó un archivo dañado, se cerró mostrando un contenido, pasó los 80 °C, recibió una alerta y cuánto tardó, apareció o se resolvió un problema) o **el CMS** (se conectó, se desconectó, se regeneró la clave). Lo que requiere atención tiene una franja ámbar.
+- **Hora con ≈:** la Pi lo anotó antes de poder confirmar su reloj (por ejemplo, arrancó sin red y se reinició antes de recuperarla). Es aproximada.
+- **Filtros:** **Período** (últimas 24 h, 7 días —el de entrada—, 30 días o todo), **Tipo** y **Nivel**, y un buscador en el texto. Cada opción dice cuántos eventos hay.
+- **Exportar CSV:** baja lo que se está viendo, con los mismos filtros, para abrir en Excel. Columnas: **Fecha**, **Hora** (con «≈» delante cuando es aproximada, como en la página), **Tipo**, **Nivel**, **Qué pasó** y **Lo anotó** (el CMS o el reproductor).
+- **Lo que pasa sin red llega después:** la Pi lo guarda (hasta 5000 eventos) y lo manda cuando vuelve, con la hora en que pasó. Por eso, después de un corte, aparecen de golpe varios eventos con horas anteriores.
+- **Se actualiza sola,** sin recargar, cuando llegan eventos nuevos o el equipo se conecta o se desconecta.
+- **Se guardan 90 días** (`SPUI_HISTORIAL_DIAS`); después se borran solos.
 
 **Editar**, **Sincronizar** y **Regenerar clave** quedan bloqueados mientras el reproductor esté desconectado (ver 6). **Eliminar no**, a propósito: dar de baja un equipo es justamente lo que se hace cuando se rompió y no va a volver. Al eliminarlo se revoca también su usuario del broker MQTT.
 
@@ -198,6 +276,15 @@ Disponible ──[Archivar]──► Archivado
 - **Desarchivar:** vuelve a estar disponible y **vuelve solo** a mostrarse en las playlists donde estaba, en el mismo lugar.
 - **Eliminar:** solo si no está en ninguna playlist.
 
+**Lo vencido deja de mostrarse solo** (desde el 16/12/2026). Un contenido disponible puede estar igual fuera de las pantallas por su fecha, sin que nadie lo archive:
+
+- **Vencido:** un QR pasado su **Vence el**, o un cronograma pasado su **Hasta**. La tarjeta lleva la etiqueta ámbar **Vencido**, y el modal **Ver** la suma al lado de **Disponible**.
+- **Desde el dd/mm:** un cronograma cuyo **Vigente desde** todavía no llegó. Empieza a mostrarse solo ese día.
+- **Sale de pantalla a la hora exacta,** con unos segundos de diferencia: el CMS le avisa al reproductor cuándo vence lo que está mostrando, y el reproductor lo saltea **aunque esté sin conexión** en ese momento. El resto de la playlist sigue; si no queda nada, la pantalla pasa a su playlist de respaldo, y si no tiene, a la pantalla de espera.
+- **No se borra ni se quita de ninguna playlist:** si se le corre la fecha, vuelve solo a donde estaba.
+
+**Al guardar con una fecha de vencimiento**, antes de guardar se abre una confirmación encima del formulario que dice qué va a pasar ese día, por ejemplo: «Se va a mostrar hasta el **viernes 25/12 a las 18:30**. Después pasa a **Vencido**: deja de mostrarse en las pantallas y quien lo escanee ve que venció.» **Cancelar** vuelve al formulario sin guardar; **Guardar** guarda. Sin fecha, se guarda como siempre, sin preguntar. Lo mismo pasa con el **Hasta** de un cronograma y de una regla de Programación, y con el **Vence el** de una alerta. Con una fecha que ya pasó (un **Hasta** de ayer), la confirmación lo dice: «El martes 01/12 ya pasó: al guardarlo queda **Vencido**…».
+
 Hasta el 29/10/2026 había además **Borrador** y **Publicar/Despublicar**: un contenido recién creado no se podía usar hasta publicarlo. Se sacó para simplificar; los que estaban en borrador pasaron a disponibles.
 
 ### 3.2 Cronogramas
@@ -207,7 +294,7 @@ Un contenido tipo cronograma es una tabla de horarios (materias, aulas, docentes
 **Datos de un cronograma** (al crearlo o editarlo). Cada edificio tiene su cronograma y su playlist: el contenido muestra las clases que tiene cargadas, a mano o desde el Excel, en toda pantalla donde se lo programe.
 
 - **Edificio (opcional):** es el título del cronograma en el TV y el lugar al pie; sin edificio, el título es el del contenido. Con él, el importador de Excel propone qué cronograma reemplaza cada hoja.
-- **Vigencia (opcional):** desde / hasta, por ejemplo el cuatrimestre. Sin vigencia, rige siempre.
+- **Vigencia (opcional):** desde / hasta, por ejemplo el cuatrimestre. Sin vigencia, rige siempre. Fuera de su vigencia **no se muestra** (desde el 16/12/2026; antes quedaba en pantalla con el texto «El cronograma no está vigente hoy»): la pantalla sigue con lo demás de su playlist. Las fechas valen el día entero, así que un **Hasta** del viernes se ve todo el viernes (ver «Lo vencido deja de mostrarse solo», §3.1).
 - **Segundos por página:**
   - Cada página muestra las actividades que entran y pasa a la siguiente deslizándose. Por defecto 10 segundos, de 5 a 60.
   - **No se corta ni se achica nada:** una materia larga ocupa más de un renglón y la fila crece hacia abajo; el docente va debajo del nombre completo. Por eso una página puede tener más o menos actividades que otra.
@@ -298,10 +385,11 @@ como cualquier otro: Contenidos → Nuevo → tipo **QR**.
 - **Si alguien escanea un código eliminado o vencido** —queda impreso en un cartel, o guardado en el
   historial del teléfono— ve una pantalla que se lo explica, distinta según el caso, en vez de un
   error del navegador. Nunca se lo manda a otro destino sin avisar.
+- **Vencimiento:** al llegar **Vence el**, el código deja de redirigir **y deja de mostrarse en las pantallas** (desde el 16/12/2026; antes seguía en la playlist). Al guardar con vencimiento, una confirmación dice hasta cuándo se muestra (ver §3.1). Tiene que ser una fecha y hora posterior a ahora.
 - **Cortar el redirect:** ponerle vencimiento, o eliminar el contenido. Al eliminar un contenido QR
   se elimina también su código.
 
-Si un QR está vencido, quien lo escanee ve un aviso de no disponible y el contador deja de subir.
+Si un QR está vencido, no sale en las pantallas, quien lo escanee ve un aviso de no disponible y el contador deja de subir. Su tarjeta lleva la etiqueta **Vencido**.
 
 > **Si el número no se mueve solo**, el escaneo igual se contó: al cerrar y volver a abrir el modal
 > aparece bien. Lo que falta en ese caso es el aviso instantáneo, que viaja por el broker MQTT —
@@ -326,9 +414,9 @@ Listas ordenadas que se reproducen en loop.
   - abajo, todos los contenidos disponibles (los no archivados), para **agregar**. Un mismo contenido **se puede agregar más de una vez** (por ejemplo, para que un aviso salga más seguido dentro del loop); el catálogo indica "En la lista ×N".
 - **Guardar y Cancelar de la ventana de ítems aparecen sólo cuando cambiaste algo.** **Guardar** confirma la lista y cierra la ventana (al reabrirla, sigue ahí); **Cancelar** vuelve a lo que estaba y cierra.
 - **Lo que se guarda de verdad es la playlist:** los ítems confirmados se persisten recién con el **Guardar** del formulario de la playlist, junto con el nombre y la descripción. Si cancelás la playlist, no queda nada de lo que hiciste en los ítems. Al guardar, las pantallas que usan esa playlist reciben el cambio en segundos.
-- **La duración la define el contenido**, no la playlist: un mismo contenido dura lo mismo en todas las playlists donde esté (y en cada una de sus repeticiones). La ventana de ítems muestra al lado de cada uno **cuánto va a durar de verdad** en esa playlist ("10 s", "23 s", "En bucle", "Permanente"), y se actualiza al agregar o quitar ítems.
-- **Un contenido archivado sigue en la lista**, marcado "Archivado" y con la duración "No se muestra": no sale en pantalla, no cuenta para las duraciones de los demás y vuelve solo a su lugar al desarchivarlo. Si se lo quita de la lista, ya no vuelve.
-- **Si todos los contenidos de una playlist están archivados**, no hay nada que mostrar: una pantalla que la tenía por programación pasa a su playlist de respaldo, y si no tiene, a la pantalla de espera.
+- **La duración la define el contenido**, no la playlist: un mismo contenido dura lo mismo en todas las playlists donde esté (y en cada una de sus repeticiones). La ventana de ítems muestra al lado de cada uno **cuánto va a durar de verdad** en esa playlist ("10 s", "23 s", "En bucle", "Permanente"), y se actualiza al agregar o quitar ítems. **Un cronograma dice «Según sus páginas»** si comparte la playlist: pasa todas sus páginas, cada una con sus segundos, y recién después sigue (corregido el 16/12/2026: decía «10 s»). Si es el único ítem, «En bucle».
+- **Un contenido archivado o vencido sigue en la lista**, marcado "Archivado" o "Vencido" y con la duración "No se muestra" (un cronograma que todavía no empieza: "Desde el dd/mm" y "Todavía no se muestra"): no sale en pantalla, no cuenta para las duraciones de los demás y vuelve solo a su lugar al desarchivarlo o al correrle la fecha. Si se lo quita de la lista, ya no vuelve. El catálogo de abajo también marca los vencidos. En el chip de ítems del listado de Playlists se lee igual: «QR · Vencido · No se muestra».
+- **Si todos los contenidos de una playlist están archivados o vencidos**, no hay nada que mostrar: una pantalla que la tenía por programación pasa a su playlist de respaldo, y si no tiene, a la pantalla de espera.
 - **No hay Activar/Desactivar** (se sacó el 29/10/2026: no frenaba la reproducción). Una playlist se muestra si está asignada a una pantalla como respaldo o a una regla de Programación vigente; para dejar de mostrarla, se la saca de ahí.
 - Desde **Ver**, el botón **Ver ítems** muestra la lista en modo sólo lectura. El texto sigue a la acción: **Editar ítems** donde se edita y **Ver ítems** donde sólo se mira.
 - **Eliminar** borra la playlist con sus ítems; los contenidos se conservan (desde el 03/11/2026 no hace falta quitar los ítems antes). No se puede eliminar mientras la use una regla de Programación o sea la playlist de respaldo de una pantalla: el aviso dice cuáles, y primero hay que cambiar eso.
@@ -351,7 +439,7 @@ Al crear una regla:
   - *Una ubicación:* todas las de ese sector
   - *Una pantalla:* solo esa
 - **Horario:** **Todo el día** o **Un horario** (desde el 15/12/2026). Con **Todo el día** las horas no se piden y la regla vale las 24 horas de cada día marcado; el listado y el detalle lo muestran así. Con **Un horario**, hora de inicio y fin.
-- **Fechas:** desde (obligatoria; en una regla nueva viene con la fecha de hoy) y hasta (opcional; vacío = sin vencimiento).
+- **Fechas:** desde (obligatoria; en una regla nueva viene con la fecha de hoy) y hasta (opcional; vacío = sin vencimiento). Con **Hasta** cargado, al guardar se confirma: «Rige hasta el **domingo 20/12 inclusive**. Después pasa a **Vencida** y deja de aplicarse.» (desde el 16/12/2026, ver §3.1).
 - **Días:** los siete, con checkboxes. Hay que marcar **al menos uno**: si se desmarcan todos, el formulario lo avisa debajo y no guarda (antes se guardaba en silencio como "todos los días"). Para todos los días, marcar los siete.
 - **Prioridad:** un número. Si dos reglas aplican al mismo tiempo en la misma pantalla, **gana la de mayor prioridad**, sea cual sea su alcance: una regla de todas las pantallas con prioridad 10 le gana a una de esa pantalla con prioridad 5. Con la misma prioridad gana la más específica (pantalla, después ubicación, después edificio, después todas) y, entre iguales, la más nueva.
 
@@ -411,6 +499,7 @@ El listado muestra arriba cuántas hay activas, listas para activar y expiradas,
 - **Al crear, tres botones** (desde el 15/12/2026):
   - **Guardar y activar** (violeta, con el rayo): primero revisa el formulario, y si falta algo lo dice debajo de cada campo sin preguntar nada. Con todo completo, abre una confirmación encima del formulario, con el fondo desenfocado, que nombra a qué pantallas va a llegar. Al confirmar, la deja en las pantallas en el momento. El aviso dice a cuántas llega; si alguna tiene el reproductor desconectado o el vencimiento ya pasó, la alerta queda guardada pero inactiva, y el aviso (amarillo) dice por qué.
   - **Solo guardar** (lo que hace Enter): la deja lista para activar desde el listado. El aviso aclara que todavía no se muestra en ninguna pantalla.
+  - **Con vencimiento** (desde el 16/12/2026), los dos botones confirman antes: «Se desactiva sola el **miércoles 16/12 a las 23:45**.» Con **Guardar y activar**, ese texto va en la misma confirmación que nombra las pantallas: nunca se piden dos confirmaciones seguidas.
   - **Cancelar**.
   
   Al editar, como en el resto del panel: **Guardar** y **Cancelar**.
@@ -478,7 +567,7 @@ Los datos se agrupan por hora: con una lectura por minuto, 7 días serían unos 
 - **En celular:** los botones son un poco más chicos y Guardar y Cancelar se reparten el ancho.
 - **Al elegir el tipo de un contenido nuevo,** sus campos aparecen desplegándose de a poco.
 
-**Encabezado:** a la derecha, el círculo con tus iniciales abre tu cuenta (nombre, email y **Volver a la Intranet**). El CMS no tiene cierre de sesión propio: la sesión es la de la Intranet.
+**Encabezado:** a la derecha, el círculo con tus iniciales abre tu cuenta (nombre, email, **Ajustes de notificaciones** —qué te aparece en la campana— y **Volver a la Intranet**). El CMS no tiene cierre de sesión propio: la sesión es la de la Intranet.
 
 **Menú lateral plegable** (escritorio): el botón « a la derecha de "Principal" lo oculta y el contenido toma todo el ancho; queda un botón flotante arriba a la izquierda para volver a abrirlo. La elección se recuerda al cambiar de sección. En celular sigue el menú de hamburguesa.
 

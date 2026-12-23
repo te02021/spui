@@ -59,5 +59,37 @@ class EsperaTrasFalloTest(unittest.TestCase):
             self.assertLessEqual(espera, 40)
 
 
+
+class _EnergiaFalsa:
+    def __init__(self, segundos=None, falla=False):
+        self.segundos, self.falla = segundos, falla
+
+    def segundos_hasta_proximo_cambio(self, ahora):
+        if self.falla:
+            raise ValueError('regla rota')
+        return self.segundos
+
+
+class HastaEnergiaTest(unittest.TestCase):
+    """El ciclo despierta a la hora del próximo encendido o apagado (16/12/2026)."""
+
+    def test_un_cambio_de_energia_antes_del_sync_adelanta_el_despertar(self):
+        import time
+        proximo_sync = time.monotonic() + 300
+        momento = main._hasta_energia(proximo_sync, _EnergiaFalsa(60))
+        self.assertAlmostEqual(momento - time.monotonic(), 60, delta=2)
+
+    def test_un_cambio_despues_del_sync_no_cambia_nada(self):
+        import time
+        proximo_sync = time.monotonic() + 300
+        self.assertEqual(main._hasta_energia(proximo_sync, _EnergiaFalsa(3600)), proximo_sync)
+
+    def test_sin_horario_o_con_un_error_espera_el_sync(self):
+        import time
+        proximo_sync = time.monotonic() + 300
+        self.assertEqual(main._hasta_energia(proximo_sync, _EnergiaFalsa(None)), proximo_sync)
+        self.assertEqual(main._hasta_energia(proximo_sync, _EnergiaFalsa(falla=True)), proximo_sync)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -62,9 +62,15 @@ const PANTALLAS = [
     ['playlists', '/spui/playlists'],
     ['programacion', '/spui/programacion'],
     ['alertas', '/spui/alertas'],
+    // Preferencias de avisos de la campana (etapa 5, diciembre 2026).
+    ['notificaciones', '/spui/notificaciones'],
+    // La historia de los avisos (etapa 6a); con un aviso abierto, también el modal Silenciar.
+    ['avisos', '/spui/avisos'],
     // La telemetría es por reproductor: la ruta sale del primer botón
     // "Telemetría" del listado (ver resolverRuta).
     ['telemetria', '@.spui-btn-telemetria'],
+    // El Historial también (diciembre 2026): del primer botón "Historial".
+    ['historial', '@.spui-btn-historial'],
 ];
 
 /** Una ruta que empieza con @ es el href del primer elemento con ese selector en Reproductores. */
@@ -171,7 +177,7 @@ async function revisarDom(page, alcance, esCelular) {
     if (r.desborde && esCelular) aviso(`scroll horizontal: la página mide ${r.desborde.ancho}px en una ventana de ${r.desborde.ventana}px (${r.desborde.culpables.join(', ')})`);
 }
 
-async function capturar(page, vista, nombre, alcance) {
+async function capturar(page, vista, nombre, alcance, agrandar = true) {
     const archivo = path.join(SALIDA, vista, `${String(capturas.length + 1).padStart(3, '0')}-${nombre}.png`);
     if (!alcance) {
         await page.screenshot({ path: archivo, fullPage: true, animations: 'disabled' });
@@ -181,7 +187,7 @@ async function capturar(page, vista, nombre, alcance) {
     // Un modal con scroll interno sólo mostraría la parte visible: se agranda
     // la ventana a la altura real de su contenido, se captura y se restaura.
     const original = page.viewportSize();
-    const extra = await page.evaluate((sel) => {
+    const extra = !agrandar ? 0 : await page.evaluate((sel) => {
         const raiz = document.querySelector(sel);
         let max = 0;
         for (const e of [raiz, ...raiz.querySelectorAll('*')]) max = Math.max(max, e.scrollHeight - e.clientHeight);
@@ -211,6 +217,42 @@ async function cerrarModales(page) {
         if (await overlayAbierto(page).count()) await page.locator('#spuiAbmClose').click({ timeout: 2000 }).catch(() => {});
         await page.waitForTimeout(350);
     }
+}
+
+/**
+ * La campana del encabezado, abierta (diciembre 2026): con los avisos de
+ * prueba de reinicio_prueba.php adentro. Se revisa como un modal y se cierra.
+ */
+async function revisarCampana(page, vista, esCelular) {
+    contexto = `${vista} campana`;
+    console.log('  campana');
+    const boton = page.locator('[data-spui-campana] > [data-spui-desp]');
+    if (!await boton.count()) { falla('no está la campana en el encabezado'); return; }
+    const abrir = async () => {
+        await boton.click();
+        await page.locator('#spui-campana-panel .spui-campana-lista, #spui-campana-panel .spui-campana-vacio').first().waitFor({ timeout: 5000 });
+    };
+    await abrir();
+    await revisarDom(page, '#spui-campana-panel', esCelular);
+    // Con muchos avisos la lista tiene su propia barra (alto máximo 32rem) y
+    // sólo se vería una parte. Agrandar la ventana con la campana abierta la
+    // cierra (desplegable.js cierra todo al cambiar el tamaño, 22/12/2026):
+    // se mide, se cierra, se agranda, se abre otra vez y se captura entera.
+    const original = page.viewportSize();
+    const necesario = await page.evaluate(() => {
+        const p = document.querySelector('#spui-campana-panel');
+        return Math.ceil(p.getBoundingClientRect().top + p.scrollHeight + 40);
+    });
+    if (necesario > original.height) {
+        await page.keyboard.press('Escape');
+        await page.setViewportSize({ width: original.width, height: necesario });
+        await page.waitForTimeout(250);
+        await abrir();
+    }
+    await page.evaluate(() => { document.querySelector('#spui-campana-panel').style.maxHeight = 'none'; });
+    await capturar(page, vista, 'campana', '#spui-campana-panel', false);
+    await page.keyboard.press('Escape');
+    if (necesario > original.height) await page.setViewportSize(original);
 }
 
 /** Un botón representativo por tipo de modal (crear, ver, editar, ítems…). */
@@ -278,6 +320,11 @@ for (const evento of ['unhandledRejection', 'uncaughtException']) {
 }
 rmSync(SALIDA, { recursive: true, force: true });
 const id = sesion();
+// El modal del reinicio sólo se abre desde el chip de una tarjeta, que
+// aparece con un reinicio en curso o con problemas sin ver: se crea uno de
+// prueba, primero del listado, y se borra al terminar (reinicio_prueba.php).
+execFileSync('php', [path.join(AQUI, 'reinicio_prueba.php'), 'crear'], { encoding: 'utf8' });
+
 const navegador = await chromium.launch();
 
 for (const v of VISTAS) {
@@ -340,6 +387,7 @@ for (const v of VISTAS) {
             await page.waitForTimeout(800);
             await revisarDom(page, null, !!v.isMobile);
             await capturar(page, v.nombre, nombre);
+            if (nombre === 'dashboard') await revisarCampana(page, v.nombre, !!v.isMobile);
         } catch (e) {
             falla(`no se pudo recorrer la pantalla: ${e.message.split('\n')[0]}`);
             continue;
@@ -366,6 +414,7 @@ for (const v of VISTAS) {
     await ctx.close();
 }
 await navegador.close();
+execFileSync('php', [path.join(AQUI, 'reinicio_prueba.php'), 'borrar'], { encoding: 'utf8' });
 
 writeFileSync(path.join(SALIDA, 'resumen.json'), JSON.stringify({ fallas, avisos, capturas }, null, 2));
 console.log(`\nCapturas: ${capturas.length} imágenes en ${path.relative(process.cwd(), SALIDA)}, ${fallas.length} fallas, ${avisos.length} avisos.`);

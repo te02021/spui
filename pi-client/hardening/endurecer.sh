@@ -44,6 +44,7 @@ FW_ARCHIVO=/etc/spui/cortafuegos.nft
 FW_COPIA=/usr/local/sbin/spui-endurecer
 FW_UNIDAD=/etc/systemd/system/spui-cortafuegos.service
 FW_REFRESCO=/etc/systemd/system/spui-cortafuegos-servidor
+FW_GUARDADO=$ESTADO/cortafuegos-servidor.nft
 REGISTRO_ACT=/var/log/spui-actualizaciones.log
 DETALLE_ACT=/var/log/spui-actualizaciones-detalle.log
 SERVICIOS_SOBRAN="bluetooth.service hciuart.service avahi-daemon.socket avahi-daemon.service ModemManager.service triggerhappy.socket triggerhappy.service"
@@ -348,8 +349,9 @@ reglas() {
 table inet $FW_TABLA
 delete table inet $FW_TABLA
 table inet $FW_TABLA {
-    # Las direcciones del servidor (API y broker). Las llena "cortafuegos-refrescar"
-    # a partir de spui.env, al arrancar y cada 5 minutos.
+    # Las direcciones del servidor (API y broker). Al arrancar se cargan las del
+    # último refresco ($FW_GUARDADO); después las pone al día
+    # "cortafuegos-refrescar" a partir de spui.env, cada 5 minutos.
     set servidor4 { type ipv4_addr; }
     set servidor6 { type ipv6_addr; }
 
@@ -382,27 +384,63 @@ table inet $FW_TABLA {
 EOF
 }
 
-cortafuegos_refrescar() {
-    requiere_root cortafuegos-refrescar
+# Resuelve el servidor y carga sus direcciones en el cortafuegos.
+# Devuelve 0 si las cargó (o si no hay cortafuegos) y 1 si no pudo resolverlo:
+# ahí quedan las que había, que después de arrancar son las guardadas.
+refrescar_una_vez() {
     nft list table inet "$FW_TABLA" > /dev/null 2>&1 || return 0
-    local h ips4="" ips6="" ip
+    local h ips4="" ips6="" ip cambios guardar
     for h in $(hosts_servidor); do
         for ip in $(getent ahostsv4 "$h" | awk '{print $1}' | sort -u); do ips4="$ips4${ips4:+, }$ip"; done
         for ip in $(getent ahostsv6 "$h" | awk '$1 ~ /:/ && $1 !~ /^::ffff:/ {print $1}' | sort -u); do ips6="$ips6${ips6:+, }$ip"; done
     done
     # Sin resolver nada (sin red, DNS caído) se conservan las de antes: vaciar
     # el conjunto dejaría al reproductor sin servidor justo cuando vuelve la red.
-    if [ -z "$ips4$ips6" ]; then
-        echo "No se pudo resolver el servidor ($(hosts_servidor | paste -sd' ')): se conservan las direcciones anteriores." >&2
-        return 0
+    [ -n "$ips4$ips6" ] || return 1
+    # Con "if" y no con "[ … ] && echo": con pipefail, la línea de IPv6 sin
+    # direcciones (lo normal) terminaba en 1 y cortaba el script después de
+    # cargar las IPv4, sin el "Servidor: …" y con el servicio en "failed"
+    # (19/12/2026, desde 3395dae).
+    guardar=""
+    if [ -n "$ips4" ]; then guardar="add element inet $FW_TABLA servidor4 { $ips4 }"; fi
+    if [ -n "$ips6" ]; then guardar="$guardar${guardar:+$'\n'}add element inet $FW_TABLA servidor6 { $ips6 }"; fi
+    cambios="flush set inet $FW_TABLA servidor4"$'\n'"flush set inet $FW_TABLA servidor6"$'\n'"$guardar"
+    printf '%s\n' "$cambios" | nft -f -
+    # Para el próximo arranque: el cortafuegos se crea con el conjunto vacío y
+    # el nombre del servidor puede tardar en resolverse (con Tailscale, más de
+    # 20 s). Sin esto, la Pi quedaba hasta 5 minutos sin llegar al servidor
+    # después de cada encendido (19/12/2026). Se escribe sólo si cambió: la
+    # tarjeta SD no tiene por qué recibir una escritura cada 5 minutos.
+    if [ ! -f "$FW_GUARDADO" ] || [ "$(cat "$FW_GUARDADO")" != "$guardar" ]; then
+        mkdir -p "$ESTADO"
+        printf '%s\n' "$guardar" > "$FW_GUARDADO.nuevo"
+        chmod 644 "$FW_GUARDADO.nuevo"
+        mv -f "$FW_GUARDADO.nuevo" "$FW_GUARDADO"
     fi
-    {
-        echo "flush set inet $FW_TABLA servidor4"
-        echo "flush set inet $FW_TABLA servidor6"
-        [ -n "$ips4" ] && echo "add element inet $FW_TABLA servidor4 { $ips4 }"
-        [ -n "$ips6" ] && echo "add element inet $FW_TABLA servidor6 { $ips6 }"
-    } | nft -f -
     echo "Servidor: $(hosts_servidor | paste -sd' ') → ${ips4}${ips6:+, $ips6}"
+}
+
+# A mano (y desde el paso "cortafuegos"): una sola vez.
+cortafuegos_refrescar() {
+    requiere_root cortafuegos-refrescar
+    refrescar_una_vez || echo "No se pudo resolver el servidor ($(hosts_servidor | paste -sd' ')): se conservan las direcciones anteriores." >&2
+}
+
+# Lo que corre el temporizador. Si el nombre todavía no se resuelve (al
+# arrancar, Tailscale tarda en responder), reintenta cada 15 s durante 4
+# minutos en lugar de esperar 5 minutos al próximo turno. Mientras tanto
+# valen las direcciones guardadas en el último refresco.
+cortafuegos_refrescar_servicio() {
+    requiere_root cortafuegos-refrescar-servicio
+    local intento
+    for intento in $(seq 1 16); do
+        refrescar_una_vez && return 0
+        if [ "$intento" = 1 ]; then
+            echo "No se pudo resolver el servidor ($(hosts_servidor | paste -sd' ')): se reintenta cada 15 s; mientras, siguen las direcciones $( [ -s "$FW_GUARDADO" ] && echo 'guardadas' || echo 'anteriores')." >&2
+        fi
+        sleep 15
+    done
+    echo "Sigue sin resolverse el servidor: se vuelve a probar en 5 minutos." >&2
 }
 
 instalar_unidades_fw() {
@@ -418,6 +456,8 @@ Wants=network-pre.target
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/usr/sbin/nft -f $FW_ARCHIVO
+# Las direcciones del servidor del último refresco; sin el archivo, se sigue igual.
+ExecStart=-/usr/sbin/nft -f $FW_GUARDADO
 ExecStop=/usr/sbin/nft delete table inet $FW_TABLA
 
 [Install]
@@ -430,7 +470,8 @@ After=spui-cortafuegos.service network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/bin/bash $FW_COPIA cortafuegos-refrescar
+ExecStart=/bin/bash $FW_COPIA cortafuegos-refrescar-servicio
+TimeoutStartSec=6min
 EOF
     cat > "$FW_REFRESCO.timer" <<EOF
 [Unit]
@@ -452,7 +493,7 @@ quitar_fw() {
     cat <<EOF
 nft delete table inet $FW_TABLA 2>/dev/null || true
 systemctl disable --now spui-cortafuegos-servidor.timer spui-cortafuegos.service 2>/dev/null || true
-rm -f $FW_UNIDAD $FW_REFRESCO.service $FW_REFRESCO.timer $FW_ARCHIVO
+rm -f $FW_UNIDAD $FW_REFRESCO.service $FW_REFRESCO.timer $FW_ARCHIVO $FW_GUARDADO
 systemctl daemon-reload
 EOF
 }
@@ -752,6 +793,7 @@ case "${1:-}" in
     cortafuegos)           cortafuegos ;;
     cortafuegos-deshacer)  cortafuegos_deshacer ;;
     cortafuegos-refrescar) cortafuegos_refrescar ;;
+    cortafuegos-refrescar-servicio) cortafuegos_refrescar_servicio ;;
     ventana-cerrar)        requiere_root; ventana_cerrar ;;
     ssh-llave)             ssh_llave ;;
     ssh-llave-deshacer)    ssh_llave_deshacer ;;

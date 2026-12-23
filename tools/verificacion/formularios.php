@@ -52,7 +52,7 @@ $tipos = [
     // formulario manual que valida CronogramaCmsController::validarItem().
     'Edificio'       => [F\EdificioType::class, fn() => new E\Edificio(), ['nombre' => 'E']],
     'Pantalla'       => [F\PantallaType::class, fn() => new E\Pantalla(),
-        ['nombre' => 'P', 'ubicacion' => $id(E\Ubicacion::class)]],
+        ['nombre' => 'P', 'ubicacion' => $id(E\Ubicacion::class), 'volumenContenido' => '70', 'volumenAlertas' => '100']],
     'Energia'        => [F\ProgramacionEnergeticaType::class, fn() => new E\ProgramacionEnergetica(),
         ['horaEncendido' => '08:00', 'horaApagado' => '20:00', 'nivelBrillo' => '80']],
     'Programacion'   => [F\ProgramacionType::class, fn() => new E\Programacion(),
@@ -61,6 +61,9 @@ $tipos = [
     'Reproductor'    => [F\ReproductorType::class, fn() => new E\Reproductor(), ['hostname' => 'spui-prueba', 'intervaloSyncMin' => '5']],
     'Ubicacion'      => [F\UbicacionType::class, fn() => new E\Ubicacion(),
         ['edificio' => $id(E\Edificio::class), 'sector' => 'S']],
+    // Preferencias de avisos (etapa 5): «Sólo estos edificios» sin ninguno, o sin elegir, da error.
+    'Notificaciones' => [F\PreferenciaNotificacionType::class, fn() => new E\PreferenciaNotificacion(0),
+        ['ambito' => 'elegir', 'edificios' => [$id(E\Edificio::class)]]],
 ];
 
 $revientan = [];

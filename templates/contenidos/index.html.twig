@@ -51,10 +51,19 @@
        programación → pantalla → reproductor es cara de recorrer. #}
     {% set motivo = spui_alcance.motivoParaEntidad(c, ids_offline|default({})) %}
     {% set disponible = c.estado.value == 'disponible' %}
-    <article class="unraf-card spui-item {{ disponible ? 'is-ok' : 'is-apagado' }}">
+    {# Disponible pero fuera de las pantallas: un QR vencido, un cronograma pasado
+       su "Hasta" o antes de su "Vigente desde" (Contenido::motivoNoSeMuestra). #}
+    {% set motivoOculto = disponible ? c.motivoNoSeMuestra : null %}
+    {% set vencido = motivoOculto == 'vencido' %}
+    <article class="unraf-card spui-item {{ vencido ? 'is-aviso' : (disponible and not motivoOculto ? 'is-ok' : 'is-apagado') }}">
         <div class="spui-item-cuerpo">
             <div class="spui-item-cab">
-                <span class="spui-etiqueta {{ disponible ? 'is-ok' : '' }}">{{ c.estado.etiqueta }}</span>
+                {% if motivoOculto %}
+                    <span class="spui-etiqueta {{ vencido ? 'is-aviso' : '' }}"
+                          title="{{ vencido ? 'Venció: ya no se muestra en las pantallas' : 'Todavía no rige: se muestra desde esa fecha' }}">{{ c.etiquetaNoSeMuestra }}</span>
+                {% else %}
+                    <span class="spui-etiqueta {{ disponible ? 'is-ok' : '' }}">{{ c.estado.etiqueta }}</span>
+                {% endif %}
                 <h2 class="spui-item-titulo">{{ c.titulo }}</h2>
             </div>
             {% if c.contenidoTexto %}<p class="spui-item-detalle" title="{{ c.contenidoTexto }}">{{ c.contenidoTexto }}</p>{% endif %}
@@ -148,12 +157,9 @@
 
 {# Contador de escaneos de un QR en vivo (el modal Ver de un contenido QR) y
    avisos de conexión de reproductores para destrabar los botones del listado.
-
-   Por CDN igual que Bootstrap y SortableJS en base.html.twig. Es el bundle de
-   navegador de mqtt.js (UMD): define el global `mqtt` que usan los scripts de
-   abajo, y por eso va primero — y una sola vez, de ahí incluir_mqtt: false. #}
+   mqtt.js y la conexión los pone base.html.twig, una sola vez por pestaña
+   (core/mqtt-panel.js, diciembre 2026). #}
 {% block javascripts %}
-    <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
     <script src="{{ asset('spui/js/core/qr-escaneos-vivo.js') }}"></script>
-    {{ include('@SPUI/_partials/conexion_vivo.html.twig', {incluir_mqtt: false}) }}
+    {{ include('@SPUI/_partials/conexion_vivo.html.twig') }}
 {% endblock %}

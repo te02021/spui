@@ -402,6 +402,8 @@ textarea.is-invalid,
 .spui-item.is-ok { border-left-color: #4A9930; }
 .spui-item.is-grave { border-left-color: #FF223D; background: #fff7f8; border-color: #ffd3da; border-left-color: #FF223D; }
 .spui-item.is-aviso { border-left-color: #C77F0A; }
+/* Informativo (avisos, 23/12/2026): el mismo azul que la campana. */
+.spui-item.is-info { border-left-color: #3387ef; }
 .spui-item.is-apagado { border-left-color: #ced4da; }
 /* Inactiva: sólo la franja y la etiqueta en gris. Nada atenuado: un gris
    parejo se lee como "deshabilitado", y además un opacity < 1 dejaba los
@@ -463,6 +465,7 @@ textarea.is-invalid,
 }
 .spui-etiqueta.is-ok { background: #eaf5e5; color: #2f6d1c; }
 .spui-etiqueta.is-aviso { background: #fff4de; color: #8a5806; }
+.spui-etiqueta.is-info { background: #e8f1fd; color: #1d5fb3; }
 .spui-etiqueta.is-grave { background: #FF223D; color: #fff; }
 .spui-etiqueta-latido {
     width: .45rem; height: .45rem; border-radius: 50%; background: currentColor;
@@ -1036,6 +1039,8 @@ a.spui-paginacion-btn:hover { background: #eef4fa; border-color: #9fb6cc; color:
 .spui-btn-desarchivar,
 .spui-btn-clave,
 .spui-btn-telemetria,
+.spui-btn-historial,
+.spui-btn-reiniciar,
 .spui-btn-sincronizar,
 .spui-btn-energia,
 .spui-btn-items,
@@ -1050,6 +1055,8 @@ a.spui-paginacion-btn:hover { background: #eef4fa; border-color: #9fb6cc; color:
 .spui-btn-desarchivar:hover,
 .spui-btn-clave:hover,
 .spui-btn-telemetria:hover,
+.spui-btn-historial:hover,
+.spui-btn-reiniciar:hover,
 .spui-btn-sincronizar:hover,
 .spui-btn-energia:hover,
 .spui-btn-items:hover,
@@ -1066,6 +1073,8 @@ a.spui-paginacion-btn:hover { background: #eef4fa; border-color: #9fb6cc; color:
 .spui-btn-desarchivar  { --btn: #1CA1A7; }
 .spui-btn-clave        { --btn: #3F51B5; }
 .spui-btn-telemetria   { --btn: #0E7490; }
+.spui-btn-historial    { --btn: #334E68; }
+.spui-btn-reiniciar    { --btn: #9C2F2F; }
 .spui-btn-sincronizar  { --btn: #2E7D32; }
 .spui-btn-energia      { --btn: #D9601A; }
 .spui-btn-items        { --btn: #8E3A64; }
@@ -1104,6 +1113,8 @@ a.spui-paginacion-btn:hover { background: #eef4fa; border-color: #9fb6cc; color:
 .spui-btn-desarchivar .spui-action-icon,
 .spui-btn-clave .spui-action-icon,
 .spui-btn-telemetria .spui-action-icon,
+.spui-btn-historial .spui-action-icon,
+.spui-btn-reiniciar .spui-action-icon,
 .spui-btn-sincronizar .spui-action-icon,
 .spui-btn-energia .spui-action-icon,
 .spui-btn-items .spui-action-icon,
@@ -2235,75 +2246,8 @@ a.spui-paginacion-btn:hover { background: #eef4fa; border-color: #9fb6cc; color:
 .spui-dash-cabecera { display: flex; justify-content: space-between; align-items: flex-start; gap: .75rem 1rem; flex-wrap: wrap; }
 .spui-dash-acciones { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
 
-/* Botón de avisos: verde sin nada, ámbar con avisos, rojo si alguno es grave. */
-.spui-dash-avisos { position: relative; }
-.spui-dash-avisos-btn {
-    display: inline-flex; align-items: center; gap: .4rem;
-    font-family: var(--unraf-font-principal); font-weight: 600; font-size: .8rem;
-    padding: .3rem .45rem .3rem .6rem; border-radius: 4px; cursor: pointer;
-    background: #f1f8ee; color: #2f6d1c; border: 1px solid #cfe5c6;
-}
-.spui-dash-avisos-btn img { width: .95rem; height: .95rem; }
-.spui-dash-avisos-btn:focus-visible { outline: 3px solid rgba(51, 135, 239, .4); outline-offset: 2px; }
-.spui-dash-avisos-cuenta {
-    min-width: 1.3rem; height: 1.3rem; border-radius: 1rem; padding: 0 .35rem;
-    display: inline-flex; align-items: center; justify-content: center;
-    font-size: .72rem; font-weight: 700; background: #4A9930; color: #fff;
-}
-.spui-dash-avisos-btn.is-hay { background: #fff8eb; color: #8a5806; border-color: #f0d49c; }
-.spui-dash-avisos-btn.is-hay .spui-dash-avisos-cuenta { background: #C77F0A; }
-.spui-dash-avisos-btn.is-grave { background: #fff1f3; color: #b3142a; border-color: #ffc2cb; }
-.spui-dash-avisos-btn.is-grave .spui-dash-avisos-cuenta { background: #FF223D; animation: spui-dash-aviso-latido 1.8s ease-out infinite; }
-.spui-dash-avisos-btn:hover { filter: brightness(.97); }
-@keyframes spui-dash-aviso-latido {
-    0% { box-shadow: 0 0 0 0 rgba(255, 34, 61, .45); }
-    100% { box-shadow: 0 0 0 .45rem rgba(255, 34, 61, 0); }
-}
-@media (prefers-reduced-motion: reduce) { .spui-dash-avisos-btn.is-grave .spui-dash-avisos-cuenta { animation: none; } }
-
-/* Desplegable: flota debajo del botón, alineado a su derecha; con muchos
-   avisos se desplaza por dentro, nunca estira la página. */
-.spui-dash-avisos-panel {
-    display: none; position: absolute; top: calc(100% + .5rem); right: 0; z-index: 1040;
-    width: min(26rem, calc(100vw - 32px)); max-height: min(70vh, 32rem);
-    flex-direction: column; background: #fff; border: 1px solid #e0e4e8; border-radius: 10px;
-    box-shadow: 0 14px 34px rgba(20, 30, 45, .18); overflow: hidden;
-}
-.spui-dash-avisos-btn[aria-expanded="true"] + .spui-dash-avisos-panel { display: flex; animation: spui-dash-desplegar .15s ease-out; }
-@keyframes spui-dash-desplegar { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-.spui-dash-avisos-cab { display: flex; align-items: center; gap: .5rem; padding: .6rem .5rem .55rem .9rem; border-bottom: 1px solid #eef1f4; flex-shrink: 0; }
-.spui-dash-avisos-cab .spui-dash-h2 { font-size: .92rem; }
-.spui-dash-avisos-lista { list-style: none; margin: 0; padding: .4rem; overflow-y: auto; display: flex; flex-direction: column; gap: .35rem; }
-.spui-dash-avisos-ok { display: flex; gap: .6rem; align-items: center; margin: 0; padding: .8rem .9rem; color: #2f6d1c; font-size: .85rem; }
-.spui-dash-enorden-icono {
-    width: 1.5rem; height: 1.5rem; border-radius: 50%; flex-shrink: 0;
-    background: #4A9930; color: #fff; font-weight: 700; font-size: .85rem;
-    display: inline-flex; align-items: center; justify-content: center;
-}
-/* En celular la cabecera se apila: el desplegable se abre desde la izquierda,
-   que es donde queda el botón. */
-@media (max-width: 575.98px) {
-    .spui-dash-cabecera { position: relative; }
-    .spui-dash-avisos { position: static; }
-    .spui-dash-avisos-panel { left: 0; right: 0; width: auto; top: 100%; margin-top: .5rem; }
-}
-
-/* Cada aviso de la lista. */
-.spui-dash-aviso {
-    display: flex; gap: .65rem; align-items: flex-start;
-    padding: .55rem .7rem; border-radius: 7px; overflow-wrap: anywhere;
-    background: #fff8eb; border-left: 4px solid #C77F0A;
-}
-.spui-dash-aviso-icono {
-    width: 1.4rem; height: 1.4rem; border-radius: 50%; flex-shrink: 0; margin-top: .05rem;
-    background: #C77F0A; color: #fff; font-weight: 800; font-size: .85rem;
-    display: inline-flex; align-items: center; justify-content: center;
-}
-.spui-dash-aviso.is-grave { background: #fff1f3; border-left-color: #FF223D; }
-.spui-dash-aviso.is-grave .spui-dash-aviso-icono { background: #FF223D; }
-.spui-dash-aviso-titulo { color: #2b3a4a; font-size: .88rem; line-height: 1.3; }
-.spui-dash-aviso-detalle { color: #495057; font-size: .8rem; margin-top: .1rem; }
-.spui-dash-aviso-ayuda { color: #6c757d; font-size: .74rem; margin-top: .15rem; }
+/* El botón «Avisos» del Dashboard se sacó el 21/12/2026: lo reemplaza la
+   campana del encabezado (.spui-campana, más abajo). */
 
 /* Cuatro tarjetas idénticas: misma grilla, misma altura (la fila se estira
    a la más alta) y las mismas cuatro partes en el mismo orden. */
@@ -2492,8 +2436,7 @@ a.spui-paginacion-btn:hover { background: #eef4fa; border-color: #9fb6cc; color:
 .unraf-btn-sm,
 .spui-acciones .unraf-btn,
 .spui-acciones a.unraf-btn,
-.spui-dash-actualizar,
-.spui-dash-avisos-btn {
+.spui-dash-actualizar {
     min-height: 34px; padding: .3rem .75rem; font-size: .85rem; border-radius: 8px;
     display: inline-flex; align-items: center; justify-content: center; gap: .35rem;
 }
@@ -2761,8 +2704,107 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
 .spui-usuario-menu .spui-desp-lista > li + li { border-top: 0; }
 .spui-usuario-icono { width: .95rem; height: .95rem; opacity: .65; }
 
+/* ----- La campana (diciembre 2026, etapa 4 de las notificaciones) -----
+   Junto a la oblea, en todas las páginas. El número es lo que este usuario
+   no leyó: rojo si hay algo urgente, ámbar si es de atención. Sin sonido:
+   sólo cambia a la vista. El panel abre hacia la izquierda, como la oblea. */
+.spui-campana { position: relative; }
+.spui-campana-btn {
+    position: relative; display: inline-flex; align-items: center; justify-content: center;
+    width: 40px; height: 40px; border-radius: 50%; cursor: pointer;
+    background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .18);
+    transition: background-color .15s ease;
+}
+.spui-campana-btn::after { content: none; }
+.spui-campana-btn:hover, .spui-campana-btn[aria-expanded="true"] { background: rgba(255, 255, 255, .2); }
+.spui-campana-btn:focus-visible { outline: 2px solid var(--unraf-amarillo); outline-offset: 3px; }
+.spui-campana-btn img { width: 1.2rem; height: 1.2rem; filter: invert(1); }
+.spui-campana-cuenta {
+    position: absolute; top: -4px; right: -6px; min-width: 1.25rem; height: 1.25rem; padding: 0 .3rem;
+    border-radius: 1rem; display: inline-flex; align-items: center; justify-content: center;
+    font-size: .7rem; font-weight: 800; line-height: 1; color: #fff; background: #C77F0A;
+    border: 2px solid var(--unraf-azul, #1b4d89);
+}
+.spui-campana-cuenta[hidden] { display: none; }
+.spui-campana-btn.is-grave .spui-campana-cuenta { background: #FF223D; animation: spui-campana-latido 1.8s ease-out infinite; }
+@keyframes spui-campana-latido {
+    0% { box-shadow: 0 0 0 0 rgba(255, 34, 61, .6); }
+    100% { box-shadow: 0 0 0 .5rem rgba(255, 34, 61, 0); }
+}
+@media (prefers-reduced-motion: reduce) { .spui-campana-btn.is-grave .spui-campana-cuenta { animation: none; } }
+
+.spui-campana-panel {
+    left: auto; right: 0; width: 24rem; max-width: calc(100vw - 24px); max-height: min(32rem, calc(100vh - 90px));
+    padding: 0; overflow-y: auto; color: #2b3a4a;
+}
+.spui-campana-cab { margin: 0; padding: .65rem .9rem .55rem; border-bottom: 1px solid #eef1f4; font-size: .95rem; position: sticky; top: 0; background: #fff; z-index: 1; }
+.spui-campana-cuerpo { padding: .35rem; }
+.spui-campana-vacio { display: flex; gap: .6rem; align-items: flex-start; margin: 0; padding: .7rem .6rem; color: #2f6d1c; font-size: .85rem; line-height: 1.4; }
+.spui-campana-vacio img { width: 1.1rem; height: 1.1rem; flex-shrink: 0; margin-top: .1rem; }
+.spui-campana-grupo { margin: .45rem .55rem .3rem; font-size: .72rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: #6c757d; }
+.spui-campana-grupo.is-urgente { color: #b3142a; }
+.spui-campana-grupo.is-atencion { color: #8a5806; }
+.spui-campana-grupo.is-informativo { color: #1d5fb3; }
+.spui-campana-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .3rem; }
+.spui-campana-aviso a {
+    display: flex; gap: .6rem; align-items: flex-start; padding: .55rem .6rem; border-radius: 8px;
+    text-decoration: none; color: inherit; border-left: 3px solid #C77F0A; background: #fffaf0;
+}
+.spui-campana-aviso.is-urgente a { border-left-color: #FF223D; background: #fff7f8; }
+.spui-campana-aviso.is-informativo a { border-left-color: #3387ef; background: #f3f8fe; }
+.spui-campana-aviso a:hover { filter: brightness(.97); }
+.spui-campana-aviso a:focus-visible { outline: 3px solid rgba(51, 135, 239, .4); outline-offset: 1px; }
+.spui-campana-aviso.is-leido a { background: #fff; border-left-color: #dfe5eb; }
+.spui-campana-punto { width: .55rem; height: .55rem; border-radius: 50%; flex-shrink: 0; margin-top: .4rem; background: #C77F0A; }
+.spui-campana-aviso.is-urgente .spui-campana-punto { background: #FF223D; }
+.spui-campana-aviso.is-informativo .spui-campana-punto { background: #3387ef; }
+.spui-campana-aviso.is-leido .spui-campana-punto { background: transparent; border: 1px solid #c4ced8; }
+.spui-campana-texto { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.spui-campana-titulo { font-size: .88rem; line-height: 1.3; overflow-wrap: anywhere; }
+.spui-campana-aviso.is-leido .spui-campana-titulo { font-weight: 600; color: #495057; }
+.spui-campana-detalle { font-size: .8rem; line-height: 1.35; color: #495057; overflow-wrap: anywhere; }
+.spui-campana-hace { font-size: .74rem; color: #6c757d; }
+.spui-campana-pie { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .75rem; padding: .5rem .35rem .25rem; border-top: 1px solid #eef1f4; margin-top: .35rem; }
+.spui-campana-preferencias { font-size: .82rem; font-weight: 600; color: var(--unraf-azul, #1b4d89); }
+.spui-campana-pie-enlaces { display: flex; flex-wrap: wrap; gap: .2rem .9rem; }
+
+/* ----- Página Avisos (diciembre 2026, etapa 6a) ----- */
+/* El detalle y los silencios, completos: nunca recortados con «…». */
+.spui-aviso-detalle { white-space: pre-line; overflow: visible; text-overflow: clip; display: block; -webkit-line-clamp: unset; }
+.spui-aviso-silencio { display: flex; align-items: flex-start; gap: .45rem; margin: .5rem 0 0; padding: .45rem .65rem; font-size: .84rem; color: #3d4a57; background: #f3f5f7; border-radius: .45rem; overflow-wrap: anywhere; }
+.spui-aviso-silencio img { flex: 0 0 auto; width: 1rem; height: 1rem; margin-top: .12rem; opacity: .75; }
+.spui-silenciar-titulo { margin: 0 0 .3rem; font-weight: 700; color: #2b3a4a; overflow-wrap: anywhere; }
+.spui-campana-pie .unraf-btn { margin-left: auto; }
+
+/* ----- Página de preferencias de avisos (diciembre 2026, etapa 5) -----
+   Una fila por categoría: nombre y ayuda a la izquierda, Sí/No a la derecha;
+   en celular, el control baja debajo del texto. */
+.spui-notif-categorias { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem 1.5rem; }
+@media (max-width: 991.98px) { .spui-notif-categorias { grid-template-columns: minmax(0, 1fr); } }
+.spui-notif-categoria { display: flex; align-items: center; justify-content: space-between; gap: .5rem 1rem; flex-wrap: wrap; padding: .65rem .75rem; border: 1px solid #e6ebf0; border-radius: 10px; background: #fff; }
+.spui-notif-categoria-texto { flex: 1 1 14rem; min-width: 0; }
+.spui-notif-categoria-texto .unraf-form-label { margin-bottom: .1rem; }
+.spui-notif-ayuda { display: block; color: #6c757d; font-size: .8rem; line-height: 1.35; overflow-wrap: anywhere; }
+.spui-notif-categoria-control { flex: 0 0 auto; min-width: 9rem; }
+/* Fichas de esta página: el nombre completo, nunca recortado; si no entra, baja de renglón. */
+.spui-chip-completo { white-space: normal; overflow: visible; text-overflow: clip; text-align: left; }
+/* Es una página, no un modal: sin el relleno del modal que el pie compensa con márgenes negativos. */
+.spui-notif { --spui-modal-pad-x: 0rem; --spui-modal-pad-y: 0rem; max-width: 72rem; }
+.spui-notif .spui-form-pie { position: static; padding: 1rem 0 0; background: transparent; }
+@media (max-width: 575.98px) {
+    /* En celular el Sí/No baja debajo del texto y ocupa el ancho, como en los demás formularios. */
+    .spui-notif-categoria-control { flex-basis: 100%; }
+    /* Las dos fichas de «De qué edificios», del mismo alto aunque una baje de renglón. */
+    .spui-notif [role="radiogroup"].spui-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+    .spui-notif [role="radiogroup"] .spui-chip { justify-content: center; }
+}
+
+
 @media (max-width: 768px) {
     .spui-header { padding: 0 .75rem; }
+    /* En celular el panel de la campana ocupa el ancho, debajo del encabezado. */
+    .spui-campana { position: static; }
+    .spui-campana-panel { position: fixed; top: 64px; left: 8px; right: 8px; width: auto; max-width: none; max-height: calc(100vh - 80px); }
     .spui-usuario-nombre, .spui-usuario-flecha { display: none; }
     .spui-usuario-btn { padding: 0 .25rem; height: 40px; background: none; border: 0; }
 }
@@ -3456,3 +3498,171 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
    la regla genérica de arriba (.is-invalid) también lo lleva. */
 .spui-form .spui-alerta-alcance .spui-chips.is-invalid,
 .spui-form .spui-alerta-destinos.is-invalid { border-color: transparent !important; box-shadow: none !important; }
+
+/* ----- Historial de un reproductor (diciembre 2026) -----
+   Resumen arriba (dos tarjetas: 24 h y 7 días) y la línea de tiempo por día.
+   Los niveles usan los colores de las tarjetas de los listados: ámbar para
+   atención, rojo para urgente. */
+.spui-hist-resumen {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    gap: 1rem;
+    margin-bottom: .75rem;
+}
+.spui-hist-resumen-card { padding: 1rem 1.1rem; margin: 0; }
+.spui-hist-resumen-titulo {
+    font-size: .95rem;
+    font-weight: 600;
+    color: var(--unraf-azul);
+    margin: 0 0 .7rem;
+}
+.spui-hist-datos {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .75rem 1rem;
+    margin: 0;
+}
+.spui-hist-datos dt {
+    font-size: .75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .03em;
+    color: #6c757d;
+}
+.spui-hist-datos dd { margin: .1rem 0 0; font-size: 1.15rem; font-weight: 700; color: #2b3a4a; }
+.spui-hist-datos dd small { display: block; font-size: .8rem; font-weight: 400; color: #6c757d; }
+.spui-hist-nota { font-size: .85rem; color: #6c757d; margin: 0 0 1.25rem; }
+.spui-hist-dia { margin-bottom: 1.25rem; }
+.spui-hist-dia-titulo {
+    font-size: .8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: #6c757d;
+    margin: 0 0 .5rem;
+}
+.spui-hist-lista { list-style: none; margin: 0; padding: 0; overflow: hidden; }
+.spui-hist-evento {
+    display: flex;
+    align-items: flex-start;
+    gap: .75rem;
+    padding: .7rem 1rem;
+    border-top: 1px solid #eef1f5;
+    border-left: 4px solid transparent;
+}
+.spui-hist-evento:first-child { border-top: 0; }
+.spui-hist-evento.is-atencion { border-left-color: #C77F0A; }
+.spui-hist-evento.is-urgente { border-left-color: #FF223D; background: #fff7f8; }
+.spui-hist-hora {
+    flex: 0 0 4.9rem;
+    padding-top: .3rem;
+    font-size: .9rem;
+    font-weight: 600;
+    color: #2b3a4a;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.spui-hist-aprox { color: #C77F0A; font-weight: 700; margin-right: .1rem; cursor: help; }
+.spui-hist-icono {
+    flex: 0 0 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    background: #eef3fa;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.spui-hist-icono img { width: 1.05rem; height: 1.05rem; }
+.spui-hist-texto { flex: 1 1 auto; min-width: 0; }
+.spui-hist-mensaje { margin: .25rem 0 0; color: #2b3a4a; overflow-wrap: anywhere; }
+.spui-hist-meta { margin: .15rem 0 0; font-size: .8rem; color: #6c757d; }
+.spui-hist-evento.is-atencion .spui-hist-nivel { color: #8a5806; font-weight: 600; }
+.spui-hist-evento.is-urgente .spui-hist-nivel { color: #c8102e; font-weight: 600; }
+@media (max-width: 575.98px) {
+    .spui-hist-evento { gap: .55rem; padding: .65rem .75rem; }
+    .spui-hist-hora { flex-basis: 4.4rem; font-size: .85rem; }
+    .spui-hist-icono { flex-basis: 1.7rem; height: 1.7rem; }
+    .spui-hist-datos dd { font-size: 1.05rem; }
+}
+
+/* ----- Aviso del último reinicio pedido (18/12/2026) -----
+   En la tarjeta de Reproductores y en su modal Ver. Un bloque propio en vez
+   de un chip: el texto va completo, en los renglones que haga falta, nunca
+   recortado con "…". Mientras espera a la Pi, una línea de pasos; al
+   terminar, el color del resultado (los mismos de las etiquetas). */
+.spui-reinicio {
+    display: flex;
+    align-items: flex-start;
+    gap: .65rem;
+    margin-top: .6rem;
+    padding: .6rem .75rem;
+    border-radius: 8px;
+    border: 1px solid #dfe6ee;
+    border-left: 4px solid #3387ef;
+    background: #f3f8fe;
+    color: #2b3a4a;
+}
+.spui-reinicio.is-ok { border-color: #cfe5c6; border-left-color: #4A9930; background: #f3faf0; }
+.spui-reinicio.is-aviso { border-color: #f2dfb6; border-left-color: #C77F0A; background: #fffaf0; }
+.spui-reinicio.is-grave { border-color: #ffd3da; border-left-color: #FF223D; background: #fff7f8; }
+.spui-reinicio-icono { width: 1.1rem; height: 1.1rem; flex-shrink: 0; margin-top: .15rem; opacity: .75; }
+.spui-reinicio-cuerpo { flex: 1 1 auto; min-width: 0; }
+.spui-reinicio-titulo { margin: 0; font-size: .8rem; font-weight: 600; color: #5f6b76; overflow-wrap: anywhere; }
+.spui-reinicio-texto { margin: .2rem 0 0; font-size: .9rem; line-height: 1.4; overflow-wrap: anywhere; }
+.spui-reinicio.is-ok .spui-reinicio-texto { color: #2f6d1c; }
+.spui-reinicio.is-aviso .spui-reinicio-texto { color: #7a4e05; }
+.spui-reinicio.is-grave .spui-reinicio-texto { color: #b3142a; }
+.spui-reinicio-pasos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem .9rem;
+    margin: .4rem 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: .8rem;
+    color: #8a96a3;
+}
+.spui-reinicio-pasos li { display: inline-flex; align-items: center; gap: .35rem; }
+.spui-reinicio-pasos li::before {
+    content: '';
+    width: .6rem;
+    height: .6rem;
+    border-radius: 50%;
+    border: 2px solid #c4ced8;
+    background: #fff;
+    flex-shrink: 0;
+}
+.spui-reinicio-pasos li.is-hecho { color: #2f6d1c; }
+.spui-reinicio-pasos li.is-hecho::before { border-color: #4A9930; background: #4A9930; }
+.spui-reinicio-pasos li.is-actual { color: #1f5fae; font-weight: 600; }
+.spui-reinicio-pasos li.is-hecho::after { content: none; }
+/* El paso que se espera: anillo vacío que late (todavía no pasó), distinto
+   del punto lleno de lo ya hecho. */
+.spui-reinicio-pasos li.is-actual::before { border-color: #3387ef; background: #fff; animation: spui-reinicio-latido 1.4s ease-out infinite; }
+@keyframes spui-reinicio-latido {
+    0% { box-shadow: 0 0 0 0 rgba(51, 135, 239, .55); }
+    100% { box-shadow: 0 0 0 .4rem rgba(51, 135, 239, 0); }
+}
+@media (prefers-reduced-motion: reduce) { .spui-reinicio-pasos li.is-actual::before { animation: none; } }
+
+/* ----- Chip del reinicio en la tarjeta (20/12/2026) -----
+   Reemplaza al aviso fijo: en curso (azul, con latido) o con un problema que
+   nadie marcó como visto (el color del resultado). Abre un modal, no un
+   desplegable: sin la flecha. Nunca recortado: si no entra, pasa de renglón. */
+.spui-chip-reinicio { white-space: normal; overflow: visible; text-align: left; }
+.spui-chip-reinicio::after { content: none; }
+.spui-chip-reinicio.is-curso { background: #eef4fd; border-color: #c9dcf6; color: #1f5fae; }
+.spui-chip-reinicio.is-curso:hover { background: #e2edfb; border-color: #9fbfea; }
+.spui-chip-reinicio.is-aviso { border-color: #f2dfb6; }
+.spui-chip-reinicio.is-grave { border-color: #ffd3da; }
+.spui-chip-reinicio.is-aviso:hover { background: #ffedc9; }
+.spui-chip-reinicio.is-grave:hover { background: #ffe3e8; }
+.spui-chip-reinicio .spui-etiqueta-latido { animation-name: spui-reinicio-latido; }
+
+/* El modal del reinicio: las listas de problemas, completas. */
+.spui-reinicio-lista { margin: 0; padding-left: 1.1rem; display: grid; gap: .35rem; font-size: .9rem; line-height: 1.4; overflow-wrap: anywhere; }
+.spui-reinicio-lista.is-aviso li::marker { color: #C77F0A; }
+.spui-reinicio-lista.is-ok li::marker { color: #4A9930; }
+.spui-reinicio-visto { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; margin-top: .9rem; }
+.spui-reinicio-visto .spui-ver-nota { margin: 0; flex: 1 1 16rem; }
+.spui-reinicio-visto .unraf-btn { margin-left: auto; }   /* a la derecha, como los botones de los demás modales, también al bajar de renglón */

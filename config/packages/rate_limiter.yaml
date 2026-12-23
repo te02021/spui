@@ -28,6 +28,15 @@ framework:
             interval: '1 minute'
             cache_pool: cache.app
 
+        # Reproductor → eventos de su Historial: máx 6 por minuto. La Pi manda
+        # con cada heartbeat (cada 60 s) hasta 3 lotes de 200; los 6 dejan
+        # margen para vaciar rápido lo que juntó durante un corte de red.
+        spui_reproductor_eventos:
+            policy: sliding_window
+            limit: 6
+            interval: '1 minute'
+            cache_pool: cache.app
+
         # Admin API general: 120 req/min por IP
         spui_api:
             policy: sliding_window

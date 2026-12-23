@@ -13,9 +13,16 @@
                         MP4 sintéticos: 4K, HEVC, 60 fps, moov al final, cajas de 64 bits, basura
       4b'. imagen.php   cada imagen sale derecha (las 8 orientaciones EXIF) y de 1920×1080 o menos
       4b'''. qr_tiendas.php  un QR de app manda a cada teléfono a su tienda (o a la página de las dos)
+      4b''''''. qr_direccion.php  el PNG de un QR nunca lleva 127.0.0.1, localhost ni intranet: la IP de red
       4b''''. media_flujo.php  los videos se entregan de a partes, sin cargarlos en memoria
       4b''. mqtt_permisos.php  contra el broker real, con un cliente temporal con el rol de un
                         reproductor: publica y recibe sólo lo suyo, nunca lo de otro equipo ni alertas
+      4b'''''. avisos.php  los avisos de la campana: cada revisor abre y cierra lo suyo con datos de
+                        prueba «[AVISO]», y leído es de cada usuario (se borra todo al terminar)
+      4b''''''. avisos_contenido.php  los avisos de la etapa 6b-1 (pantallas sin contenido, playlists, reglas,
+                        reinicios, «no actualiza su contenido»), y que lo guardado en el panel se revise en el momento.
+      4b'''''''. avisos_vencimientos.php  los de la 6b-2: reglas, QR y cronogramas en uso que vencen,
+                        la anticipación de cada usuario y las alertas largas o por terminar.
       4b. cliente-pi    sintaxis del cliente Python con 3.10 y sus tests (pi-client/tests) con el
                         venv de D:\tools\spui-python (py -3.14 -m venv + requests paho-mqtt psutil Pillow)
       5. assets.php     ¿el navegador recibe el JS/CSS actual? Si no, no falla: avisa que hay que
@@ -84,8 +91,12 @@ try {
     Paso 'video'          { php (Join-Path $aqui 'video.php') }
     Paso 'imagen'         { php (Join-Path $aqui 'imagen.php') }
     Paso 'qr_tiendas'     { php (Join-Path $aqui 'qr_tiendas.php') }
+    Paso 'qr_direccion'   { php (Join-Path $aqui 'qr_direccion.php') }
     Paso 'media_flujo'    { php (Join-Path $aqui 'media_flujo.php') }
     Paso 'mqtt permisos'  { php (Join-Path $aqui 'mqtt_permisos.php') }
+    Paso 'avisos'         { php (Join-Path $aqui 'avisos.php') }
+    Paso 'avisos 6b-1'    { php (Join-Path $aqui 'avisos_contenido.php') }
+    Paso 'avisos 6b-2'    { php (Join-Path $aqui 'avisos_vencimientos.php') }
 
     # Cliente de la Pi: sintaxis con el Python más viejo disponible (3.10: si
     # compila ahí vale en el 3.11 de Raspberry Pi OS Bookworm) y tests con el

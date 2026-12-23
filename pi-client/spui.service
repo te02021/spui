@@ -75,6 +75,13 @@ ExecStart=/opt/spui/venv/bin/python3 /opt/spui/main.py
 Restart=always
 RestartSec=10
 
+# /run/spui, del mismo usuario que el reproductor (diciembre 2026): ahí deja el
+# pedido de reiniciar el equipo que atiende spui-reiniciar.path (sistema/). Lo
+# crea systemd al arrancar y lo borra al detener, así sigue solo al usuario
+# aunque endurecer.sh lo cambie a spui. Decisión de Mateo, 18/12/2026.
+RuntimeDirectory=spui
+RuntimeDirectoryMode=0755
+
 # Logs van al journal Y al archivo configurado en SPUI_LOG_FILE
 StandardOutput=journal
 StandardError=journal

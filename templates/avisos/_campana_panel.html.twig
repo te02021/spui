@@ -1,0 +1,66 @@
+{# El contenido del panel de la campana (diciembre 2026). Lo pide core/campana.js
+   al abrirlo (AvisosCmsController::panel), y otra vez si llega la señal con
+   el panel abierto. Agrupado por nivel; en cada grupo, sin leer primero.
+   Todo va completo, en los renglones que haga falta: nada se recorta. #}
+{% set sin_leer = filas|filter(f => not f[1])|length %}
+{% if filas is empty %}
+    <p class="spui-campana-vacio">
+        <img src="{{ asset('unraf-ui/icons/check-circle.svg') }}" alt="">
+        {% if ocultos|default(0) %}
+            Sin avisos de lo que elegiste ver.
+        {% else %}
+            Sin avisos: los reproductores dan señal, sin temperatura alta ni problemas informados.
+        {% endif %}
+    </p>
+{% else %}
+    {% for nivel, etiqueta in {urgente: 'Urgente', atencion: 'Atención', informativo: 'Informativo'} %}
+        {% set grupo = filas|filter(f => f[0].nivel == nivel) %}
+        {% if grupo|length %}
+            <h3 class="spui-campana-grupo is-{{ nivel }}">{{ etiqueta }} · {{ grupo|length }}</h3>
+            <ul class="spui-campana-lista">
+                {% for f in grupo %}
+                    {% set a = f[0] %}
+                    {% set seg = "now"|date("U") - a.abiertoEn|date("U") %}
+                    <li class="spui-campana-aviso is-{{ a.nivel }}{{ f[1] ? ' is-leido' : '' }}">
+                        <a href="{{ a.ruta ? path(a.ruta, a.rutaParametros) : path('spui_cms_dashboard') }}"
+                           data-spui-aviso-leer="{{ path('spui_cms_avisos_leido', {id: a.id}) }}">
+                            <span class="spui-campana-punto" aria-hidden="true"></span>
+                            <span class="spui-campana-texto">
+                                <strong class="spui-campana-titulo">{{ a.titulo }}{% if not f[1] %}<span class="visually-hidden"> (sin leer)</span>{% endif %}</strong>
+                                {% for linea in (a.detalle ?? '')|split("\n")|filter(l => l is not empty) %}
+                                    <span class="spui-campana-detalle">{{ linea }}</span>
+                                {% endfor %}
+                                <small class="spui-campana-hace" title="{{ a.abiertoEn|date('d/m/Y H:i:s') }}" data-spui-desde="{{ a.abiertoEn|date('c') }}">
+                                    {%- if seg < 90 -%}hace instantes
+                                    {%- elseif seg < 3600 -%}hace {{ (seg / 60)|round }} min
+                                    {%- elseif seg < 86400 -%}hace {{ (seg / 3600)|round }} h
+                                    {%- else -%}hace {{ (seg / 86400)|round }} días
+                                    {%- endif -%}
+                                </small>
+                            </span>
+                        </a>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+    {% endfor %}
+{% endif %}
+{# Al pie, siempre: la historia (etapa 6a), los ajustes de notificaciones y
+   cuántos avisos no se ven por ellos (etapa 5). #}
+<div class="spui-campana-pie">
+    <span class="spui-campana-pie-enlaces">
+        <a class="spui-campana-preferencias" href="{{ path('spui_cms_avisos_index') }}">Ver todos</a>
+        <a class="spui-campana-preferencias" href="{{ path('spui_cms_notificaciones') }}">
+            {%- if ocultos|default(0) -%}
+                {{ ocultos == 1 ? '1 aviso oculto' : ocultos ~ ' avisos ocultos' }} por tus ajustes
+            {%- else -%}
+                Ajustes de notificaciones
+            {%- endif -%}
+        </a>
+    </span>
+    {% if sin_leer %}
+        <button type="button" class="unraf-btn unraf-btn-light unraf-btn-sm" data-spui-avisos-leidos="{{ path('spui_cms_avisos_leidos') }}">
+            Marcar todo como leído
+        </button>
+    {% endif %}
+</div>

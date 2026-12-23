@@ -514,6 +514,136 @@ Análisis de las corridas en la VM, con la comparación con desarrollo: `pruebas
 
 Las planillas completas de cada corrida se agregan debajo, con la fecha. La más reciente va primero.
 
+### 23/12/2026 — Vencimientos y alertas en la campana (etapa 6b-2), en la VM y con la Pi
+
+**Condiciones.**
+- La VM de ensayo, llevada con `tools\despliegue\Llevar a la VM.cmd` a `537e72e`, con la migración `Version20261223113413`. El cliente de la Pi, sin cambios.
+- La Pi del banco, en casa. Mateo, con el panel abierto en la PC y el celular.
+- Se siguió §6.13.
+
+| Prueba | Resultado |
+|---|---|
+| Ajustes de notificaciones | ✅ Los 10 tipos y «Lo que vence», con 7 días |
+| QR que vence en 3 días | ✅ El aviso apareció al guardar, en las dos campanas, con dónde se usa |
+| Anticipación | ✅ Con 2 días, el aviso se fue de los dos navegadores sin contarse como oculto; con 7, volvió |
+| Al vencer | ✅ A la hora, «vence» se cerró y llegó «venció», nuevo y sin leer; el QR dejó de verse en el TV y volvió al quitarle el vencimiento |
+| Regla que termina | ✅ Apareció al guardar, en Programación, y se fue al eliminarla |
+| Alerta por terminar | ✅ Informativo, en azul, al activarla; se fue al desactivarla |
+
+### 22/12/2026 — Pantallas, playlists, reglas y reinicios en la campana (etapa 6b-1), en la VM y con la Pi
+
+**Condiciones.**
+- La VM de ensayo, llevada con `tools\despliegue\Llevar a la VM.cmd` a `a8b4095` (sin migraciones; `spui-telemetria` reiniciado por el script).
+- La Pi del banco, en casa. Mateo, con el panel abierto en la PC y el celular.
+- Se siguió §6.12.
+
+| Prueba | Resultado |
+|---|---|
+| Ajustes de notificaciones | ✅ Los 8 tipos, con Pantallas sin contenido, Programación y Acciones remotas |
+| Sin playlist de respaldo | ✅ El aviso apareció al guardar, sin recargar, y se fue al volver a ponerla |
+| Playlist en uso sin contenidos | ✅ Apareció al guardar la regla, con quién la usa, y se fue al eliminarla |
+| Regla que no llega a ninguna pantalla | ✅ Apareció en Programación y se fue al eliminar la regla |
+| Reinicio que no volvió | ✅ A los 5 minutos, el chip y el aviso urgente juntos; **Entendido** sacó los dos en el momento |
+| Se reinició sola | ✅ Con tres `kill -s KILL`, el aviso con las tres horas, y el Historial con los tres arranques por fallo |
+
+### 22/12/2026 — La página Avisos y silenciar (etapa 6a), en la VM y con la Pi
+
+**Condiciones.**
+- La VM de ensayo, con `9767c28` (la migración `Version20261222151443`), que también trae `9c0dfa3` (el edificio borrado se quita de la base en el momento), con `spui-telemetria` reiniciado.
+- La Pi del banco, en casa, con su cliente sin cambios. Mateo, con la página Avisos abierta en la PC y el celular.
+- Se siguió §6.11.
+
+| Prueba | Resultado |
+|---|---|
+| Aviso abierto | ✅ Al detener la Pi, «spui-pi-01 está desconectado» apareció en la página de los dos navegadores sin recargar, con sus chips; Ver llevó a Reproductores |
+| Silenciar sin motivo | ✅ El error apareció debajo del campo y no se silenció nada |
+| Silenciar | ✅ El aviso salió de «Abiertos» y de la campana en los dos navegadores, sin recargar |
+| Silenciados | ✅ El aviso, con quién lo silenció, cuándo y el motivo completo |
+| Quitar silencio | ✅ El aviso volvió a la campana de los dos; en «Todos», con los dos renglones |
+| Filtros | ✅ Edificio, «Sólo lo mío», buscador y los números de cada filtro coincidieron |
+| Se cierra solo | ✅ Al arrancar la Pi, el aviso pasó a «Cerrados» con cuándo se cerró y cuánto duró |
+| Edificio borrado (`9c0dfa3`) | ✅ Al borrar el único edificio elegido, la página mostró «Todos los edificios» y en la base `ambito_edificios` quedó vacío |
+
+### 22/12/2026 — Qué te aparece en la campana (etapa 5), en la VM y con la Pi
+
+**Condiciones.**
+- La VM de ensayo, con `34b19a5` (la migración `Version20261222134641`) y después `256b5e3`, que suma que un edificio borrado deja de contar (`aa0dc39`), que la página se abre en el primer error (`9678857`) y que el QR nunca lleva una dirección de loopback (`256b5e3`).
+- La Pi del banco, en casa, con su cliente sin cambios. Mateo, con el panel abierto en la PC y el celular.
+- Se siguió §6.10.
+
+| Prueba | Resultado |
+|---|---|
+| Aviso abierto | ✅ Al detener la Pi, el aviso apareció en la campana unos segundos después de que la tarjeta pasó a Desconectado |
+| Apagar un tipo | ✅ Con Conexión en No, el número se fue de la campana, sin recargar |
+| Sin edificio | ✅ Con `34b19a5`, el error apareció debajo de la lista y la campana siguió igual, pero la página volvía arriba de todo, como un guardado correcto. Con `256b5e3`, la página se abre en el error |
+| Otro edificio | ✅ Los avisos desaparecieron y el pie de la campana dijo cuántos quedaron ocultos; el texto lleva a Notificaciones |
+| El edificio de la Pi | ✅ El aviso volvió |
+| Edificio borrado (`256b5e3`) | ✅ Con sólo `Prueba etapa 5` elegido, el aviso quedó oculto; el edificio se borró sin ningún aviso, y al recargar el aviso volvió y Notificaciones mostró «Todos los edificios». En la base quedaba `[14]` (el edificio borrado, sin efecto): desde `9c0dfa3` se quita en el momento |
+
+### 22/12/2026 — La campana (etapa 4), en la VM y con la Pi
+
+**Condiciones.**
+- La VM de ensayo, con `775d005` (la migración `Version20261221175133`) y después `8622673`, con `spui-telemetria` reiniciado.
+- La Pi del banco, en casa, con su cliente sin cambios. Mateo, con el panel abierto en dos navegadores.
+- Se siguió §6.9.
+
+| Prueba | Resultado |
+|---|---|
+| Con `775d005`: desconectado | ⚠️ La campana se puso roja recién a los 5 minutos de la caída (08:28:49), con la tarjeta ya en Desconectado desde antes: era el criterio del 21/12. «Informa un problema» se cerró al reiniciar la Pi (08:31:49) y se volvió a abrir como nuevo al minuto (08:32:49). Marcar todo como leído no llegaba al otro navegador |
+| Con `8622673`: desconectado | ✅ La campana se puso roja en los dos navegadores **al mismo tiempo** que la tarjeta pasó a Desconectado, sin recargar |
+| Vuelve | ✅ El aviso se fue en el momento en que la tarjeta volvió a Conectado (aviso abierto de 10:20:54 a 10:21:19) |
+| Sin reabrir problemas | ✅ «Informa un problema» siguió abierto desde las 08:32:49, a través de dos reconexiones de la Pi (09:46 y 10:21) |
+| Leído en todas las pestañas | ✅ «Marcar todo como leído» en un navegador dejó sin número al otro, sin recargar |
+| Corte de luz (08:47 a 09:46) | ✅ La Pi quedó desconectada en horario de encendido: el aviso se abrió y se cerró solo al volver |
+
+**En el entorno de desarrollo (Playwright, 21 y 22/12):** el número subió sin recargar en dos navegadores, una pestaña oculta no hizo ningún pedido y se puso al día al volver, y **0 pedidos HTTP en 3 minutos** sin avisos nuevos.
+
+### 21/12/2026 — Reinicio remoto con chip y modal (`c62271e`), a distancia
+
+**Condiciones.**
+- La VM de ensayo y la Pi del banco tenían `c62271e` (VM: `merge --ff-only` y la migración `Version20261220161231`; Pi: `deploy.ps1`).
+- Mateo probó desde el trabajo, con la Pi en su casa: todo por Tailscale, sin ver el TV.
+- Se siguió §6.4. El TV no responde a CEC ni a DDC/CI: dos problemas que ya estaban antes de cada pedido.
+
+| Caso | Resultado |
+|---|---|
+| §6.4.1 Programa (12:07) | ✅ Recibido a las 12:07:02, arrancó a las 12:07:18. El modal avanzó solo. Verde, «sin problemas nuevos. Siguen 2 que ya estaban…», y el chip desapareció. Ningún «repetido» en el journal |
+| §6.4.2 Equipo (12:10) | ✅ `spui-reiniciar.service` a las 12:10:04. `spui` no puede usar `sudo`. Volvió solo |
+| §6.4.3 Sin confirmar (12:13, repetido a las 12:16 y a las 12:19) | ✅ Rojo con el texto nuevo, sin referencias a la documentación. Con `restaurar`, «confirmó tarde» y verde. **Entendido** a las 12:15:12 sobre el rojo: se anotó en el Historial, y al reabrirse el reinicio el chip volvió |
+| §6.4.4 No vuelve (12:24) | ✅ «No volvió en 5 minutos» a las 12:29:52; tras el `start`, «confirmó tarde» a las 12:30:20. ⚠️ El resultado salió a las 12:30:52, **38 s después de volver**: el mantenimiento evalúa un pedido de más de 5 minutos en cuanto vuelve, sin esperar el minuto, y comparó con un diagnóstico todavía vacío (los dos problemas llegaron a las 12:31:20). Dio bien de casualidad |
+| §6.4.5 Historial | ✅ Todo completo, sin «…». ⚠️ El resultado dice «volvió en 5 min» y el modal «en 5 min 26 s». ⚠️ «La Pi lo recibió 12:24:47» figura antes de «Pedido 12:24:48»: el segundo de diferencia entre el reloj de la Pi y el de la VM |
+
+**Observación.** Después de cada reinicio, la Pi vuelve a anotar como «Problema nuevo» los problemas permanentes de la pantalla (CEC y DDC/CI), porque se olvida de lo que ya había informado: 2 eventos por reinicio en el Historial.
+
+**Corregido en `6e42c5e` y repetido §6.4.4 (12:58).** Pedido a las 12:58:44 y «recibido» en el mismo segundo. «No volvió» a las 13:04:17. Arrancó a las 13:04:26 y el resultado salió a las 13:05:32, 66 s después: «volvió en 5 min 42 s, sin problemas nuevos. Siguen 2 que ya estaban antes del pedido», con la misma duración en el modal y en el Historial. Después del reinicio no se anotó ningún «Problema nuevo»: los dos quedaron guardados en `diagnostico-informado.json`. ✅
+
+**Parte B (`3a1f3a4`), §6.3 repetido: corte a las 13:34, `restaurar` hacia las 13:39.** «Dejó de sincronizar con el servidor (el servidor no respondió)» a las 13:35:09, con el primer heartbeat que falló (el 20/12, 2 minutos después del corte). «Volvió a sincronizar…, después de 5 min» a las 13:40:14, con «Red RESTAURADA» y el primer `Sync OK`: lo cerró el sync, porque el ciclo principal también había visto el corte. Llegó al Historial con el heartbeat siguiente, un minuto después del «Se conectó» del CMS (13:39:57): desde ese commit se manda apenas se anota. `verificar.ps1` en verde. ✅
+
+**Con `e72bccc` (13:45).** «Dejó de sincronizar» a las 13:46:37. «Volvió a sincronizar…, después de 2 min» y «Se conectó, después de 3 min sin señal» llegaron **juntos**, a las 13:48:53. Las duraciones difieren a propósito: la Pi cuenta desde su primer heartbeat fallido y el CMS desde la última señal que recibió. El CSV se ve bien en Excel. ✅
+
+### 20/12/2026 — Etapas 0 a 2 (Historial, reinicio remoto y vencidos) en la Pi, con la VM de ensayo
+
+**Condiciones.**
+- La VM de ensayo tenía `e951294` de `feature/notificaciones`.
+- La Pi del banco tenía el cliente `589800f`, con el cortafuegos corregido el día anterior (`09` §18.5).
+- La Pi estaba en casa, con Wi-Fi y un TV sin HDMI-CEC.
+- Se siguió §6.3 a §6.5 en el panel de la VM. Los cortes se hicieron con `cortar drop 600`.
+
+| Prueba | Resultado |
+|---|---|
+| §6.3 Corte de red (12:05:20 → `restaurar` hacia las 12:08:30) | ✅ **Desconectado** a los 1 min 22 s: la caída la avisa el broker cuando vence el keepalive de MQTT, sin esperar los 150 s del heartbeat. Llegaron solos «Dejó de sincronizar…» (12:07:30), «Volvió a sincronizar…, después de 1 min» (12:08:39), «Se desconectó: sin señal desde las 12:04» y «Se conectó, después de 4 min». ⚠️ La Pi anota «Dejó de sincronizar» recién cuando falla un sync, no cuando falla el primer heartbeat: su duración (1 min) es menor que la del corte |
+| §6.3 Exportar CSV | ⚠️ Baja y abre, pero la columna «Hora» dice «Exacta» o «Aproximada» en vez de la hora: confunde |
+| §6.4.1 Reiniciar el programa (12:12) | ✅ Recibido a las 12:12:15, «Cerrando para reiniciar» a las 12:12:16, arrancó a las 12:12:31, «Volvió en 12 s». ⚠️ El resultado («pero sigue: horario energético: la pantalla no responde a HDMI-CEC…») salió **recortado con «…»** y queda fijo en la tarjeta |
+| §6.4.2 Reiniciar el equipo (12:18) | ✅ `spui-reiniciar.service` a las 12:18:12, `Sync OK` a las 12:18:32. `spui` no puede usar `sudo` |
+| §6.4.3 La Pi no puede confirmar (12:21) | ✅ Rojo a las 12:23. Volvió a los 22 s de `restaurar`. ⚠️ El texto del rojo remitía a la documentación («ver 11 §9»): no corresponde en el panel |
+| §6.4.4 No vuelve (12:26) | ✅ Desconectado a las 12:28, «No volvió en 5 minutos» a las 12:31:58. Al `start`, «La Pi confirmó tarde…» y «volvió en 6 min, sin problemas informados» |
+| §6.5.1 Vence con red (12:38) | ✅ `Sync OK` a las 12:38:01, el QR dejó de salir y quedó **Vencido**; el escaneo muestra que venció |
+| §6.5.2 Vence sin red (12:43, corte a las 12:40:11) | ✅ Dejó de salir. `«Vence sin red» venció (2026-12-20T12:43:00-03:00)` a las 12:43:53: es cuando le tocaba el turno |
+
+**Pendiente de explicar.** Entre §6.4.3 y §6.4.4, el programa arrancó dos veces: PID 1126 (`Sync OK` a las 12:24:47) y PID 1274 (a las 12:25:44), antes del pedido de las 12:26.
+
+**Conclusión.** Lo funcional anda en la Pi real. Hay que rehacer la presentación del reinicio en el panel (los «…», el aviso que queda fijo y la referencia a la documentación) y revisar el CSV del Historial antes de aprobar la etapa 2.
+
 ### 04/12/2026 — R1 con el CMS en la VM con HTTPS, mirando la pantalla
 
 **Condiciones.**
@@ -1022,7 +1152,7 @@ Qué buscar:
 
 | Fecha | Servidor disponible | Pantalla con contenido en horario | Encendido y apagado a la hora | Incidentes | Observaciones |
 |---|---|---|---|---|---|
-| 16/12 | | | | | |
+| 16/12 |Funciona |funciona |funciona |el brillo  se cambio varias veces y en pocas ocasiones el monitor por señal respondia correctamente, se bajo a 3% y quedo alli, no hubo forma de subirlo al 100% |asegurar que el cambio de brillo funciona sea cual sea la situacion de la pantalla |
 | 17/12 | No (paro) | | | | |
 | 18/12 | | | | | |
 | 19–20/12 | No (fin de semana) | Apagada por horario | | | |
@@ -1041,3 +1171,303 @@ Con la tabla de §5.5 completa, escribir acá:
 - **CP10 con TV:** lo anotado en §5.4, paso 6.
 
 Después, retirar la Pi (desenchufar la corriente; no hace falta apagarla antes) y avisar: los datos pasan a `archivo/ESTADO_DESARROLLO.md` y `archivo/DATOS_PARA_INFORME.md` para la v11, y el Anexo C sale de §5.4, paso 7.
+
+## 6. Funciones de diciembre en la Pi real (vencidos, Historial, reinicio remoto y volumen)
+
+**Qué demuestra:** que lo de las etapas 0 a 3 de la rama `feature/notificaciones` funciona en la Pi de verdad, endurecida y sin `sudo`: lo vencido sale de pantalla a la hora (también sin red), el Historial llega con lo que pasó durante un corte, el reinicio remoto del programa y del equipo vuelve y dice cómo quedó, o avisa cuando no se puede confirmar, y el volumen de cada pantalla se oye como se configuró (§6.8).
+
+**Con qué:** la Pi del piloto, `spui-pi-01`, apuntando **un rato** al CMS de la PC de desarrollo (que tiene la rama), y después de vuelta a la VM (§6.6). Mientras apunta a la PC, el TV muestra el contenido de la base de desarrollo y no el del piloto: anotarlo en el registro del día (§5.5) como corte programado.
+
+**Antes de empezar:**
+
+| Qué | Cómo se comprueba |
+|---|---|
+| La PC de desarrollo prendida, con WAMP, Mosquitto y el servicio `spui-telemetria` | PowerShell: `Get-Service mosquitto, spui-telemetria` → los dos `Running` |
+| La rama | `git -C c:\wamp64\www\intranet\apps\spui branch --show-current` → `feature/notificaciones` |
+| Las migraciones aplicadas en la base de desarrollo | `php bin/console doctrine:migrations:status --id=spui` desde `c:\wamp64\www\intranet` → `New: 0` |
+| Los assets al día | `RebuildAssets.exe` |
+| Tailscale en la PC y en la Pi | En la PC: `tailscale ip -4` → `<ip_tailscale_del_host>`. La de la Pi: `ssh mateo@spui-pi-01 "tailscale ip -4"` → `<ip_tailscale_de_la_pi>` |
+| Tu llave SSH en la Pi y la contraseña del usuario de administración (la pide `sudo`) | `ssh mateo@spui-pi-01 hostname` → `spui-pi-01`, sin pedir contraseña |
+
+### 6.1. Preparar la PC (una vez)
+
+**Apache y el firewall de Windows tienen que aceptar a la Pi por su IP de Tailscale** (`09` §16.2):
+
+1. En `c:\wamp64\bin\apache\apache2.4.59\conf\extra\httpd-vhosts.conf`, dentro de `<Directory "c:/wamp64/www/intranet/public/">`, tiene que estar `Require ip <ip_tailscale_de_la_pi>`. Si falta, agregarla y en PowerShell como administrador: `Restart-Service wampapache64`.
+2. PowerShell como administrador, para ver las dos reglas:
+   ```powershell
+   Get-NetFirewallRule -DisplayName 'SPUI - * (Tailscale)' | ForEach-Object { '{0} → {1}' -f $_.DisplayName, (($_ | Get-NetFirewallAddressFilter).RemoteAddress -join ',') }
+   ```
+   Las dos (`Apache desde Pi` y `Mosquitto TLS desde Pi`) tienen que terminar en `<ip_tailscale_de_la_pi>`. Si alguna tiene otra IP (el 18/12/2026 la del broker tenía la de la PC, y con eso no llega ningún comando ni alerta por MQTT), corregirla:
+   ```powershell
+   Set-NetFirewallRule -DisplayName 'SPUI - Mosquitto TLS desde Pi (Tailscale)' -RemoteAddress <ip_tailscale_de_la_pi>
+   Set-NetFirewallRule -DisplayName 'SPUI - Apache desde Pi (Tailscale)' -RemoteAddress <ip_tailscale_de_la_pi>
+   ```
+
+### 6.2. Llevar el cliente nuevo a la Pi y pasarla a la PC
+
+1. **El cliente nuevo** (instala también `spui-reiniciar`), desde la PC:
+   ```powershell
+   cd c:\wamp64\www\intranet\apps\spui\pi-client
+   .\deploy.ps1 -PiHost spui-pi-01 -PiUser mateo
+   ```
+   `sudo` pide la contraseña una o dos veces. Al final dice el PID antes y después y que el servicio quedó `active`.
+2. **Comprobar el reinicio remoto instalado:**
+   ```powershell
+   ssh -t mateo@spui-pi-01 "systemctl is-active spui-reiniciar.path; systemctl show spui -p RuntimeDirectory --value; systemctl show spui -p User --value; cat /opt/spui/VERSION"
+   ```
+   Tiene que decir `active`, `spui`, `spui` y el commit que subiste.
+3. **Mirar adónde apunta cada configuración** (sin mostrar las claves):
+   ```powershell
+   ssh -t mateo@spui-pi-01 "sudo grep -E '^(SPUI_API_URL|MQTT_HOST|MQTT_PORT|MQTT_TLS)=' /etc/spui/spui.env.pc /etc/spui/spui.env.vm; grep -E 'intranet|spui-broker' /etc/hosts"
+   ```
+   `spui.env.pc` tiene que apuntar a `http://intranet/api/spui` y al broker `spui-broker.unraf.local` en el 8883; `spui.env.vm`, al nombre de Tailscale de la VM. En `/etc/hosts`, una línea `<ip_tailscale_del_host>  intranet spui-broker.unraf.local`. Si `spui.env.vm` no existe, la Pi nunca guardó la de la VM: antes del paso 4, `ssh -t mateo@spui-pi-01 "sudo cp -p /etc/spui/spui.env /etc/spui/spui.env.vm"`.
+4. **Pasarla a la PC** (`09` §16.4) y abrirle el cortafuegos hacia la PC en el acto:
+   ```powershell
+   ssh -t mateo@spui-pi-01 "sudo cp -p /etc/spui/spui.env.pc /etc/spui/spui.env && sudo bash /opt/spui/hardening/endurecer.sh cortafuegos-refrescar && sudo systemctl restart spui"
+   ```
+5. **Que llegue:** a los 30 s,
+   ```powershell
+   ssh -t mateo@spui-pi-01 "journalctl -u spui -n 60 --no-pager | grep -E 'Sync OK|MQTT listener conectado|MQTT suscrito a: spui/comandos'"
+   ```
+   Las tres líneas. En el panel de la PC (`http://localhost/spui/reproductores`), `spui-pi-01` **Conectado**.
+
+### 6.3. Historial (etapa 1)
+
+1. **Lo del arranque.** Reproductores → `spui-pi-01` → **Más → Historial**. En uno o dos minutos aparecen, entre otros: «Arrancó. El programa se había detenido normalmente…» (el reinicio del paso 6.2.4), «Conectado a UNRaf (NN %).», «Pantalla detectada: …» y, del CMS, «Se conectó…». Los que la Pi anotó mientras apuntaba a la VM llegan también: la VM no los acepta y la Pi los guardó.
+2. **Un corte de red.** En una terminal aparte:
+   ```powershell
+   ssh -t mateo@spui-pi-01
+   ```
+   y en la Pi:
+   ```bash
+   source /opt/spui/pruebas/red.sh && cortar drop 600
+   ```
+   Esperar **5 minutos** sin cerrar esa sesión. En ese tiempo: el TV sigue mostrando contenido; el panel pasa `spui-pi-01` a **Desconectado** (en 1 o 2 minutos, cuando el broker da por caída la conexión MQTT; si el broker no lo nota, a los 150 s sin heartbeat más la revisión de cada minuto); en **Más**, Reiniciar reproductor y Reiniciar equipo quedan atenuados con el motivo. Después, en la misma sesión:
+   ```bash
+   restaurar
+   ```
+3. **Lo que tiene que llegar al volver,** sin recargar la página del Historial: de la Pi, «Dejó de sincronizar con el servidor (el servidor no respondió): muestra lo que tenía guardado.» —con `cortar drop` el pedido se queda sin respuesta; sin Wi-Fi diría «sin red»— **dentro del minuto del corte** (lo nota el heartbeat, desde el 21/12/2026) y «Volvió a sincronizar con el servidor, después de N min.», con **N igual a lo que duró el corte**, más o menos un minuto, **con la hora en que pasaron**, no la de llegada; del CMS, «Se desconectó: sin señal desde las HH:MM.» y «Se conectó, después de N min sin señal.». Arriba, en **Últimas 24 h**, **Cortes: 1**.
+4. **Exportar CSV:** baja un archivo que abre en Excel con esos eventos, en las columnas **Fecha**, **Hora** (con «≈» si es aproximada), **Tipo**, **Nivel**, **Qué pasó** y **Lo anotó**.
+
+### 6.4. Reinicio remoto (etapa 2)
+
+Para cada caso, mirar la tarjeta de `spui-pi-01` en Reproductores y anotar los tiempos. Desde el 20/12/2026 la tarjeta muestra un **chip** («Reinicio en curso», o de color si terminó con un problema); **al tocarlo se abre el detalle**, que avanza solo. Conviene dejarlo abierto durante cada caso.
+
+1. **Reiniciar el programa.** **Más → Reiniciar reproductor → Reiniciar.** Aparece el chip **Reinicio en curso**; tocarlo. El detalle muestra los pasos: «Esperando que la Pi confirme…», en segundos «La Pi lo recibió y se está reiniciando…». El TV queda en negro unos 15 s y vuelve. Después «Volvió en N s…» y, al minuto, el resultado: **verde** («sin problemas nuevos», y si el TV no tiene CEC, «Sigue 1 que ya estaba antes del pedido», en la lista **Seguían de antes del pedido**) y el chip desaparece; o **ámbar** («con un problema nuevo: …», completo, sin «…») y el chip queda hasta tocar **Entendido**. En la Pi:
+   ```powershell
+   ssh -t mateo@spui-pi-01 "journalctl -u spui -n 200 --no-pager | grep -E 'reinicio pedido|Cerrando para reiniciar|SPUI Client iniciado'"
+   ```
+2. **Reiniciar el equipo** (pasados 2 minutos del anterior). **Más → Reiniciar equipo → Reiniciar equipo.** El TV queda en negro alrededor de un minuto y la Pi arranca de cero. Resultado como en el paso 1. Que lo hizo la unidad de root y no el reproductor:
+   ```powershell
+   ssh -t mateo@spui-pi-01 "sudo journalctl -b -1 -u spui-reiniciar.service --no-pager | tail -3; sudo -l -U spui"
+   ```
+   La primera parte muestra `spui-reiniciar.service` del arranque anterior; la segunda, que `spui` no puede correr nada con `sudo`.
+3. **La Pi no puede confirmar** (pasados 2 minutos). Es el caso en que el reinicio pasa pero el CMS no se entera. En la sesión SSH de la Pi: `source /opt/spui/pruebas/red.sh && cortar drop 600`, y **enseguida** (en menos de un minuto) **Más → Reiniciar reproductor**. `cortar` bloquea sólo lo que **sale** de la Pi: el pedido le entra por la conexión MQTT que ya estaba abierta, así que **el TV se pone en negro unos 15 s y vuelve**, pero la Pi no puede avisar. El detalle queda en «Esperando que la Pi confirme…» y, en uno o dos minutos, pasa a **rojo**: «La Pi no confirmó el pedido en un minuto: … si vuelve y lo confirma, esto se actualiza solo» (sin referencias a la documentación), y el chip pasa a **Reinicio sin confirmar**. Esperar a ver ese rojo y `restaurar`. En uno o dos minutos llegan los eventos guardados: el chip vuelve a **Reinicio en curso** y el detalle pasa solo a «Volvió…» y al minuto da el resultado; en el Historial, «La Pi confirmó tarde el reinicio del programa…». Si el TV **no** se puso en negro, el pedido no llegó (la conexión MQTT ya se había cortado): el rojo es igual de correcto, y al `restaurar` queda en rojo.
+4. **No vuelve** (pasados 2 minutos). Tener lista en una terminal `ssh -t mateo@spui-pi-01 "sudo systemctl stop spui"`. **Más → Reiniciar reproductor** y, apenas la tarjeta dice «La Pi lo recibió…», correr ese comando (systemd espera 10 s antes de volver a levantarlo; el `stop` lo cancela). A los 5 minutos del pedido, el chip pasa a **Reinicio: no volvió** (rojo) y el detalle dice «No volvió en 5 minutos». Después: `ssh -t mateo@spui-pi-01 "sudo systemctl start spui"`. Como la Pi guardó el pedido, al arrancar avisa que volvió por él: la tarjeta pasa a «Volvió…» y al minuto da el resultado (el reinicio se reabre: es lo esperado, y queda en el Historial como «La Pi confirmó tarde el reinicio…»).
+5. **El Historial** de `spui-pi-01` muestra cada pedido, el «recibido» de la Pi, el arranque «después del reinicio … pedido desde el CMS» y el resultado, completo. Arriba, en **Reinicios**, los pedidos.
+6. **Entendido.** Si algún caso terminó en ámbar o rojo, tocar el chip → **Entendido**: el modal se cierra, el chip desaparece y el Historial anota «Se marcó como visto el resultado del reinicio…» con quién fue.
+
+### 6.5. Lo vencido sale de pantalla (etapa 0)
+
+1. **Con red.** En el panel de la PC: **Contenidos → + Nuevo contenido**, tipo **QR**, título `Vence con red`, cualquier enlace, **Vence el:** dentro de 5 minutos. **Guardar** → la confirmación dice «Se va a mostrar hasta el …» → **Guardar**. Agregarlo a la playlist de respaldo de la pantalla del TV (**Playlists →** la de respaldo **→ Editar → Editar ítems → Agregar → Guardar → Guardar**). El QR entra en la rotación en segundos. **A la hora de vencimiento deja de aparecer** (unos segundos de diferencia), y en Contenidos su tarjeta dice **Vencido**. En la Pi: `journalctl -u spui -n 200 --no-pager | grep 'Sync OK'` muestra un sync a esa hora, sin esperar el intervalo.
+2. **Sin red.** Otro QR igual, `Vence sin red`, que venza dentro de 6 minutos, en la misma playlist. Cuando ya se ve en el TV, en la sesión SSH: `cortar drop 600`. **A la hora de vencimiento deja de aparecer igual**, sin servidor. En la Pi: `journalctl -u spui -n 300 --no-pager | grep 'venció'` → «Vence sin red» venció (…): ya no se muestra. Después `restaurar`.
+3. Sacar los dos QR de la playlist y eliminarlos.
+
+### 6.6. Volver al piloto
+
+1. **La Pi a la VM:**
+   ```powershell
+   ssh -t mateo@spui-pi-01 "sudo cp -p /etc/spui/spui.env.vm /etc/spui/spui.env && sudo bash /opt/spui/hardening/endurecer.sh cortafuegos-refrescar && sudo systemctl restart spui"
+   ```
+   Con la VM prendida, a los 30 s: `ssh -t mateo@spui-pi-01 "journalctl -u spui -n 60 --no-pager | grep -E 'Sync OK|MQTT listener conectado'"`, y en el panel de la VM `spui-pi-01` **Conectado** y el TV con el contenido del piloto.
+2. **Qué cliente queda en la Pi.** El nuevo funciona con la VM: la VM todavía no tiene el Historial, así que la Pi guarda sus eventos (hasta 5000) y una vez anota en el journal `El CMS rechazó los eventos del historial (HTTP 404)`; no es un error. **Para que el piloto siga con la versión con la que empezó**, volver a desplegar la de su rama:
+   ```powershell
+   cd c:\wamp64\www\intranet\apps\spui
+   git switch fix/contenidos-duracion-video
+   cd pi-client; .\deploy.ps1 -PiHost spui-pi-01 -PiUser mateo
+   cd ..; git switch feature/notificaciones
+   ```
+   (Las unidades `spui-reiniciar` quedan instaladas; sin el cliente nuevo nadie las usa.)
+3. **Anotar:** en el registro del piloto (§5.5), el rato que la Pi apuntó a la PC; en la bitácora de `11` §10, los dos `deploy.ps1` con sus versiones; y los resultados de §6.3 a §6.5 en la tabla de abajo.
+
+| Prueba | Resultado | Tiempos | Observaciones |
+|---|---|---|---|
+| 6.3 Historial: arranque y red | | | |
+| 6.3 Historial: corte de 5 min | | | |
+| 6.4.1 Reiniciar el programa | | Volvió en … s | |
+| 6.4.2 Reiniciar el equipo | | Volvió en … s | |
+| 6.4.3 La Pi no puede confirmar | | | |
+| 6.4.4 No vuelve | | | |
+| 6.5.1 QR vence con red | | Diferencia con la hora: … s | |
+| 6.5.2 QR vence sin red | | Diferencia con la hora: … s | |
+
+### 6.7. Con la VM de ensayo en lugar de la PC
+
+Si en vez de pasar la Pi a la PC (§6.2, pasos 3 a 5) se lleva la rama a la VM, la Pi no cambia de servidor y las pruebas de §6.3 a §6.5 se hacen igual, en el panel de la VM (`https://<nombre_vm>.<tailnet>.ts.net/Intranet/public/spui`). **La VM es el servidor del piloto:** mientras tenga esta rama, el piloto corre con ella. Volver es el paso 5.
+
+1. **En la PC** (PowerShell), el paquete con la rama:
+   ```powershell
+   cd C:\wamp64\www\intranet\apps\spui
+   git status --short                                   # vacío
+   git log -1 --oneline feature/notificaciones          # la versión que se lleva
+   git bundle create D:\VMs\spui-app.bundle feature/notificaciones
+   scp D:\VMs\spui-app.bundle <usuario>@<vm>:/tmp/
+   ```
+2. **En la VM** (`ssh <usuario>@<vm>`), la rama como una rama aparte (la del piloto queda intacta):
+   ```bash
+   cd /var/www/html/Intranet/apps/spui
+   git branch --show-current                            # anotarla: es la vuelta atrás (fix/contenidos-duracion-video)
+   git status --short                                   # tiene que salir vacío
+   git fetch /tmp/spui-app.bundle feature/notificaciones:feature/notificaciones
+   git switch feature/notificaciones && git log -1 --oneline   # la misma que en la PC
+   ```
+   **Si la VM ya estaba en `feature/notificaciones`** (se la llevó antes y ahora se lleva una versión nueva), el `fetch` de arriba da `refusing to fetch into branch … checked out`: git no actualiza así la rama en la que está parado. En ese caso, en lugar de esas dos líneas:
+   ```bash
+   git fetch /tmp/spui-app.bundle feature/notificaciones
+   git merge --ff-only FETCH_HEAD && git log -1 --oneline       # la misma que en la PC
+   ```
+   La vuelta atrás sigue siendo la rama que se anotó la primera vez (`fix/contenidos-duracion-video`).
+3. **En la VM, el permiso de la ruta nueva en el monorepo.** `config/packages/security.yaml` no está en este repo: no viene con la rama (`11` §1). Sin esto la Pi no puede mandar su Historial ni confirmar un reinicio:
+   ```bash
+   cd /var/www/html/Intranet
+   grep -n 'reproductores/(sync' config/packages/security.yaml
+   sed -i 's/(sync|heartbeat|telemetria)\$/(sync|heartbeat|telemetria|eventos)$/' config/packages/security.yaml
+   grep -n 'reproductores/(sync' config/packages/security.yaml
+   ```
+   El primer `grep` muestra la regla con `(sync|heartbeat|telemetria)$`; el segundo, con `(sync|heartbeat|telemetria|eventos)$`. Si el segundo no cambió, editarla a mano con `nano config/packages/security.yaml`.
+4. **En la VM, lo de siempre** (`11` §1.1), con tres migraciones nuevas (`evento_reproductor`, `comando_reproductor` y el volumen de `pantalla`):
+   ```bash
+   cd /var/www/html/Intranet
+   sudo -u www-data php bin/console doctrine:migrations:migrate --id=spui -n
+   sudo -u www-data php bin/console cache:clear --id=spui
+   sudo -u www-data php bin/console asset-map:compile --id=spui
+   sudo systemctl restart spui-telemetria
+   ```
+   **Comprobar,** desde la VM:
+   ```bash
+   for r in sync eventos; do curl -s -o /dev/null -w "$r %{http_code}\n" -X POST https://<nombre_vm>.<tailnet>.ts.net/Intranet/public/api/spui/reproductores/$r; done
+   ```
+   Los dos tienen que dar `401`. Un `302` en `eventos` es que falta el paso 3. En el panel (Ctrl+F5): Reproductores → **Más** tiene **Historial**, **Reiniciar reproductor** y **Reiniciar equipo**.
+5. **La Pi,** que sigue apuntando a la VM: §6.2, pasos 1 y 2 (`deploy.ps1` y comprobar `spui-reiniciar`). A los dos minutos, en el Historial de `spui-pi-01` en la VM aparece «Arrancó…». Después, §6.3 a §6.5 y §6.8 a §6.13 en el panel de la VM.
+6. **Volver la VM al piloto:**
+   ```bash
+   cd /var/www/html/Intranet/apps/spui
+   git switch fix/contenidos-duracion-video
+   cd /var/www/html/Intranet
+   sudo -u www-data php bin/console cache:clear --id=spui
+   sudo -u www-data php bin/console asset-map:compile --id=spui
+   sudo systemctl restart spui-telemetria
+   ```
+   Las tablas nuevas quedan en la base y no molestan: el código del piloto no las usa. La regla de `security.yaml` también puede quedar. La Pi, como en §6.6, paso 2.
+7. **Bitácora** (`11` §10): la versión que se llevó a la VM y a la Pi, y cuándo se volvió.
+
+### 6.8. Volumen (etapa 3)
+
+Con el TV en un volumen cómodo, que **no se toca** en toda la prueba: el del CMS es relativo a ese (100 % deja el del TV, 0 % es silencio).
+
+1. **Un video con sonido en la pantalla.** Si la playlist de respaldo de la pantalla del TV no tiene uno: **Contenidos → + Nuevo contenido**, tipo **Video**, un archivo corto con sonido, **Guardar**, y agregarlo a esa playlist (**Playlists →** la de respaldo **→ Editar → Editar ítems → Agregar → Guardar → Guardar**).
+2. **Contenido al 100, al 30 y al 0.** **Pantallas →** la del TV **→ Editar → Sonido**: **Volumen del contenido** en 100 → **Guardar**. Mientras suena el video, pasarlo a 30 → **Guardar**: en unos segundos baja **en el mismo video**, sin esperar al siguiente. Después 0 → **Guardar**: el video sigue y no suena. En la Pi:
+   ```powershell
+   ssh -t mateo@spui-pi-01 "journalctl -u spui -n 300 --no-pager | grep 'Volumen de la pantalla'"
+   ```
+   Una línea al arrancar el programa (con lo que tomó, aunque sea 100/100) y una por cada cambio: `contenido 30 %`, `contenido 0 %`. Un **Guardar** sin cambiar nada no agrega línea. En **Ver** de la pantalla, la sección **Sonido** dice «Sin sonido».
+3. **Alertas al 100, al 30 y al 0,** con el contenido todavía en 0, así se oye sólo la alerta. **Alertas → + Nueva alerta**, título `Prueba de volumen`, un mensaje cualquiera, **¿A qué pantallas llega?: Todas las pantallas**, sin sonido propio (suena el tono del reproductor) → **Guardar y activar** → confirmar. Con **Volumen de las alertas** en 100 suena fuerte; pasarlo a 30 → **Guardar** con la alerta activa: la repetición siguiente suena más bajo; a 0, no suena. En la Pi:
+   ```powershell
+   ssh -t mateo@spui-pi-01 "journalctl -u spui -n 300 --no-pager | grep -E 'Volumen de la pantalla|Sonido de alerta reproduciendo'"
+   ```
+   Cada repetición dice `(volumen: 100 %)`, `(volumen: 30 %)` o `(volumen: 0 %)`, según el momento. En la tarjeta de la alerta, **Desactivar** → confirmar, y **Más → Eliminar**.
+4. **Sin red se mantiene.** Con contenido en 30: en la sesión SSH de la Pi, `source /opt/spui/pruebas/red.sh && cortar drop 300`, y reiniciar el programa con `sudo systemctl restart spui` desde otra terminal. Al volver, el video suena al 30 (lo toma del caché) y el journal dice `contenido 30 %`. Después `restaurar`.
+5. **Dejarla como estaba:** contenido y alertas al 100 (o lo que se quiera para el piloto) → **Guardar**. Si se subió un video para la prueba, sacarlo de la playlist.
+
+Lo que **no** se prueba acá: un TV con el volumen del TV en 0 o muteado sigue mudo, haga lo que haga el CMS (`09` §8.6.1).
+
+### 6.9. La campana (etapa 4)
+
+**Qué demuestra:** que los avisos se abren y se cierran solos en el servidor y que la campana de cada navegador se actualiza sin recargar.
+
+1. **La VM**, como en §6.7, pasos 1, 2 y 4. Hay una migración nueva (`Version20261221175133`: `aviso`, `aviso_lectura` y `reproductor.creado_en`). **Reiniciar `spui-telemetria` es obligatorio:** ahí corre la revisión de los avisos, y además desde esta versión el daemon ignora el `online` retenido del broker. No hay cambios en la Pi.
+2. **La campana está en todas las páginas** (Ctrl+F5 la primera vez). El Dashboard ya **no** tiene el botón «Avisos». Abrir el panel de la VM en **dos navegadores**: la PC y el celular.
+3. **Que la pantalla de `spui-pi-01` esté en horario de encendido** (Energía). Si no, el aviso de desconectado no se abre, a propósito.
+4. **Un aviso nuevo:** `ssh -t mateo@spui-pi-01 "sudo systemctl stop spui"`. Anotar la hora. **En el mismo momento en que la tarjeta de `spui-pi-01` pasa a Desconectado** (1 a 3 minutos después; desde el 22/12/2026, ya no a los 5 minutos), sin recargar:
+   - la campana de los dos navegadores muestra el número en **rojo**, que late;
+   - al abrirla, «spui-pi-01 está desconectado», con «Sin señal desde las HH:MM» y la pantalla;
+   - tocar el aviso lleva a Reproductores con `spui-pi-01` buscado, y ese aviso queda leído.
+5. **Se cierra solo:** `ssh -t mateo@spui-pi-01 "sudo systemctl start spui"`. **En el momento en que la tarjeta vuelve a Conectado** (unos segundos después de arrancar) el aviso desaparece de la campana de los dos navegadores, sin recargar. Si el TV no tiene CEC, el aviso «informa un problema» **no** se cierra ni se vuelve a abrir con el reinicio.
+6. **«Marcar todo como leído»** deja la campana sin número en ese navegador **y también en el otro**, sin recargar (es el mismo usuario).
+7. **Sin broker no se rompe nada** (opcional): en la VM (`ssh mateo@spui-vm`), `sudo systemctl stop mosquitto`; recargar una página: la campana se ve igual, y pregunta sola cada 2 minutos. `sudo systemctl start mosquitto` al terminar.
+
+**Qué no prueba:** la temperatura alta y la CPU alta (los cubre `tools/verificacion/avisos.php` con datos de prueba), ni «leído es de cada usuario» con dos personas reales (también lo cubre `avisos.php`).
+
+### 6.10. Qué te aparece en la campana (etapa 5)
+
+**Qué demuestra:** que cada usuario elige qué avisos ve, sin cambiar lo que ven los demás, y que la campana lo respeta en el momento.
+
+1. **La VM**, como en §6.7, pasos 1, 2 y 4. Hay una migración nueva (`Version20261222134641`: `preferencia_notificacion`). Reiniciar `spui-telemetria` como siempre en §6.7 (esta etapa no cambia el daemon). No hay cambios en la Pi.
+2. Abrir el panel de la VM en **dos navegadores** con tu usuario (la PC y el celular), Ctrl+F5 la primera vez. En el menú de tu nombre está **Ajustes de notificaciones**, y al pie de la campana, el enlace del mismo nombre: los dos llevan a la misma página, con todo en **Sí** y **Todos los edificios**.
+3. **Un aviso abierto:** como en §6.9 paso 4, `ssh -t mateo@spui-pi-01 "sudo systemctl stop spui"` (con la pantalla en horario de encendido) y esperar a que la campana muestre «spui-pi-01 está desconectado».
+4. **Apagar un tipo:** en la PC, **Conexión de reproductores → No** y **Guardar**. Sale «Ajustes de notificaciones guardados.» y, sin recargar:
+   - la campana de la PC **y la del celular** ya no cuentan ese aviso;
+   - al abrir la campana, el pie dice «1 aviso oculto por tus ajustes» (o más, si hay otros de ese tipo).
+5. **De qué edificios:** volver a poner Conexión en **Sí**, elegir **Sólo estos edificios** y tocar **Guardar** sin elegir ninguno: el aviso «Elegí al menos un edificio…» aparece debajo de la lista y no se guarda nada. Elegir un edificio que **no** sea el de `spui-pi-01` y **Guardar**: el aviso desaparece de la campana. Elegir el de `spui-pi-01`: vuelve.
+6. **Otro usuario no cambia** (si hay un segundo usuario con acceso a SPUI): con sus ajustes sin tocar, sigue viendo el aviso en todo momento.
+7. **Al terminar:** `ssh -t mateo@spui-pi-01 "sudo systemctl start spui"`, y en Ajustes de notificaciones dejar todo en **Sí** y **Todos los edificios**, **Guardar**.
+
+**Qué no prueba:** los avisos sin edificio («te aparecen siempre») ni «Marcar todo como leído» con avisos ocultos; los cubre `tools/verificacion/avisos.php` con datos de prueba.
+
+### 6.11. La página Avisos y silenciar (etapa 6a)
+
+**Qué demuestra:** que la historia de los avisos se ve y se filtra, y que silenciar un aviso lo saca de la campana de todos, con su motivo a la vista, sin recargar.
+
+1. **La VM**, como en §6.7, pasos 1, 2 y 4. Hay una migración nueva (`Version20261222151443`: `aviso_silencio`). Reiniciar `spui-telemetria` como siempre. No hay cambios en la Pi.
+2. Abrir el panel de la VM en **dos navegadores** (la PC y el celular), Ctrl+F5 la primera vez. En el menú lateral, bajo Operaciones, está **Avisos**; al pie de la campana, **Ver todos**. Los dos llevan a la misma página, con **Estado: Abiertos**.
+3. **Un aviso abierto:** `ssh -t mateo@spui-pi-01 "sudo systemctl stop spui"` (con la pantalla en horario de encendido). Cuando la tarjeta del reproductor pase a Desconectado, en la página Avisos de los dos navegadores aparece «spui-pi-01 está desconectado», **sin recargar**, con «Se abrió el…» y «Lleva…».
+4. **Silenciar sin motivo:** en la PC, **Silenciar** en ese aviso y **Guardar** sin escribir nada: el error aparece debajo del campo y el modal no se cierra.
+5. **Silenciar:** escribir un motivo y **Guardar**. Sin recargar:
+   - el aviso sale de «Abiertos» en los dos navegadores;
+   - la campana de los dos ya no lo cuenta.
+6. **Estado → Silenciados:** el aviso está ahí, con «Silenciado por <tu usuario> el …: «<el motivo>»», completo.
+7. **Quitar silencio** (y confirmar): vuelve a «Abiertos» y a la campana de los dos navegadores. En **Estado → Todos**, la tarjeta muestra las dos líneas: el silencio y el silencio quitado.
+8. **Filtros:** con **Edificio** en el de `spui-pi-01` el aviso está; con otro edificio, no. **Mostrar → Según mis ajustes** muestra lo mismo que tu campana. El botón **Ajustes de notificaciones**, arriba a la derecha, lleva a esa página.
+9. **Se cierra solo:** `ssh -t mateo@spui-pi-01 "sudo systemctl start spui"`. Cuando vuelve a Conectado, el aviso sale de «Abiertos» y en **Estado → Cerrados** figura con «Se cerró el … · duró …».
+
+**Qué no prueba:** que un aviso silenciado no se reabre con la revisión de cada minuto, ni que las cantidades de los filtros coincidan con la lista; los cubre `tools/verificacion/avisos.php`.
+
+### 6.12. Pantallas, playlists, reglas y reinicios en la campana (etapa 6b-1)
+
+**Qué demuestra:** que la campana avisa cuando una pantalla se queda sin nada para mostrar, cuando una playlist en uso no tiene contenidos, cuando una regla no llega a ninguna pantalla y cuando un reinicio termina mal o la Pi se reinicia sola; y que lo que se arregla en el panel cierra su aviso **en el momento de guardar**.
+
+1. **La VM y la Pi:** `tools\despliegue\Llevar a la VM.cmd` (`11` §1.1). No hay migraciones; reinicia `spui-telemetria` porque cambió su código. Cuando pregunta por la Pi, **s** (cambió `deploy.ps1`): al final, la línea «SPUI Client iniciado (versión …)» tiene que traer **el commit que se acaba de llevar**, no el anterior.
+2. **Preparación:** el panel de la VM en **dos navegadores** (la PC y el celular), Ctrl+F5. La pantalla de `spui-pi-01` en **horario de encendido** (Energía). En **Ajustes de notificaciones** están los 8 tipos, con los nuevos **Pantallas sin contenido**, **Programación** y **Acciones remotas**, todos en **Sí**, y **Todos los edificios**.
+3. **Sin playlist de respaldo.** Anotar qué playlist de respaldo tiene la pantalla de `spui-pi-01` (Pantallas → **Editar**). Elegir **— ninguna: muestra la pantalla de espera —** y **Guardar**. **En el momento**, sin recargar, en las dos campanas: ««<la pantalla>» no tiene playlist de respaldo» (Atención). Si en ese momento ninguna regla de Programación está en horario con contenidos, además ««<la pantalla>» no tiene nada para mostrar» (Urgente), y el TV pasa a la pantalla de espera. Volver a poner la playlist anotada y **Guardar**: los avisos se van en el momento y el TV vuelve a lo suyo.
+4. **Una playlist en uso sin contenidos.** Playlists → nueva, `Prueba 6b`, sin contenidos. Programación → nueva regla para la pantalla de `spui-pi-01`, con la playlist `Prueba 6b`, desde hoy, de 00:00 a 23:59, todos los días, **Guardar**. En el momento: «La playlist «Prueba 6b» no tiene contenidos para mostrar», con «No tiene contenidos.» y «La usa: una regla para la pantalla «<la pantalla>».». El TV sigue mostrando su playlist de respaldo (la regla no tiene nada que mostrar). **Eliminar** la regla: el aviso se va en el momento.
+5. **Una regla que no llega a ninguna pantalla.** Edificios → nuevo, `Prueba 6b`, sin ubicaciones. Programación → nueva regla para el **edificio** `Prueba 6b`, con cualquier playlist que tenga contenidos, desde hoy, **Guardar**. En el momento, en «Programación»: «Una regla de «<la playlist>» no llega a ninguna pantalla», con «Es para el edificio «Prueba 6b», que no tiene pantallas.». **Eliminar** la regla: se va. Después, eliminar el edificio y la playlist `Prueba 6b`.
+6. **Un reinicio que no volvió.** Como en §6.4, paso 4: tener lista `ssh -t mateo@spui-pi-01 "sudo systemctl stop spui"`, **Más → Reiniciar reproductor** y, apenas la tarjeta dice que la Pi lo recibió, correr el comando. A los 5 minutos del pedido, junto con el chip **Reinicio: no volvió**, en las dos campanas: ««spui-pi-01» no volvió del reinicio» (Urgente, **Acciones remotas**), con «No volvió en 5 minutos.». Abrir el chip y tocar **Entendido**: el chip y el aviso se van **juntos, en el momento**, también en el otro navegador. Después, `ssh -t mateo@spui-pi-01 "sudo systemctl start spui"` (la Pi avisa que volvió por el pedido y el reinicio se reabre, como en §6.4: es lo esperado).
+7. **Se reinició solo.** Tres veces, con un minuto entre una y otra: `ssh -t mateo@spui-pi-01 "sudo systemctl kill -s KILL spui"` (el TV se pone en negro unos 15 s y vuelve: systemd lo levanta a los 10 s). Uno o dos minutos después del tercero, en las campanas: ««spui-pi-01» se reinició solo 3 veces en 24 horas» (Atención, **Problemas que informa la Pi**), con las tres horas y «el programa se cerró por un fallo», y «Mirá su Historial…». En el Historial, tres «Arrancó de nuevo: el programa anterior se cerró por un fallo». El aviso queda 24 horas: **Silenciarlo** desde Avisos con el motivo `Prueba de la etapa 6b-1`.
+
+**Qué no prueba:** «Da señal pero no actualiza su contenido» (en la Pi real hace falta que el heartbeat llegue y el sync no, y eso no se puede provocar sin tocar el servidor), «no confirmó» y «no se pudo», y que la revisión del minuto no duplica nada; los cubre `tools/verificacion/avisos_contenido.php`, que además pasa por el sync real.
+
+### 6.13. Vencimientos y alertas en la campana (etapa 6b-2)
+
+**Qué demuestra:** que la campana avisa antes de que termine una regla o venza un QR que se está mostrando, con la anticipación que elige cada usuario, que avisa de nuevo cuando vence, y que avisa de una alerta por terminar.
+
+1. **La VM:** `tools\despliegue\Llevar a la VM.cmd` (`11` §1.1). Hay una migración (`Version20261223113413`: `aviso.vence_en` y `preferencia_notificacion.anticipacion_dias`); el Resumen la nombra en «Migraciones». No cambió el cliente de la Pi: el script dice que no hace falta llevarlo.
+2. **Preparación:** el panel de la VM en dos navegadores, Ctrl+F5. En **Ajustes de notificaciones**, los **10 tipos** (se suman **Contenidos y QR** y **Alertas**) y la sección **Lo que vence**, con **7** días antes.
+3. **Un QR que vence pronto.** En Contenidos, un QR que se esté mostrando en el TV de `spui-pi-01` (está en su playlist de respaldo o en una regla en horario): **Editar**, **Vence el** dentro de 3 días, **Guardar** (y confirmar el aviso de qué va a pasar). En el momento, en las dos campanas: «El QR «‹título›» vence el ‹día› ‹dd/mm› a las ‹hh:mm›» (Atención, **Contenidos y QR**), con «Está en «‹playlist›» (…)».
+4. **La anticipación.** En la PC, **Ajustes de notificaciones → Avisarme: 2** días antes, **Guardar**. El aviso del QR (vence en 3 días) se va de la campana **de los dos navegadores** —es tu usuario: la anticipación es de cada usuario, no de cada navegador— y el pie de la campana **no** dice que haya avisos ocultos por él. Volver a **7** y **Guardar**: vuelve, en los dos. (Que otro usuario con 7 días lo siga viendo lo cubre `avisos_vencimientos.php`.)
+5. **Al vencer, avisa de nuevo.** En el mismo QR, **Vence el** dentro de **3 minutos**, **Guardar**: el aviso pasa a esa hora. A esa hora (en el minuto siguiente), el aviso «vence» se va y aparece «El QR «‹título›» venció el …», **nuevo y sin leer**, y el QR deja de verse en el TV. **Quitar el vencimiento** del QR (dejar **Vence el** vacío) y **Guardar**: el aviso se va y el QR vuelve al TV.
+6. **Una regla que termina.** En Programación, una regla nueva para la pantalla de `spui-pi-01`, con una playlist con contenidos, **Horario: Todo el día**, **Vigente desde** hoy y **Hasta** pasado mañana, **Guardar**. En el momento: «La regla de «‹playlist›» termina el ‹día› ‹dd/mm›» (Atención, **Programación**). **Eliminar** la regla: se va.
+7. **Una alerta por terminar.** En Alertas, una alerta para la pantalla de `spui-pi-01` con **Vence el** dentro de **30 minutos** (confirmar el aviso), y activarla (el TV la muestra). En el momento: «La alerta «‹título›» termina a las ‹hh:mm›» (**Informativo**, **Alertas**). **Desactivarla**: el aviso se va y el TV vuelve a lo suyo.
+
+**Qué no prueba:** «alerta activa hace más de 12 horas», que un «venció» se cierre solo a los 7 días, que lo que no está en uso no avise, ni «Según mis ajustes» con la anticipación en la página Avisos; los cubre `tools/verificacion/avisos_vencimientos.php`.
+
+### 6.14. Si algo no anda
+
+| Qué pasa | Qué mirar |
+|---|---|
+| Después de 6.2.4, la Pi no sincroniza (`Sync falló` o nada) | `curl -s -o /dev/null -w '%{http_code}\n' -X POST http://intranet/api/spui/reproductores/sync` desde la Pi: `401` es que llega. `403`: falta el `Require ip` de 6.1.1. `000`: el firewall de Windows (6.1.2) o el cortafuegos de la Pi (`sudo bash /opt/spui/hardening/endurecer.sh cortafuegos-refrescar`) |
+| Sincroniza, pero no aparece `MQTT listener conectado` | La regla del 8883 de 6.1.2, y que `MQTT_HOST` de `spui.env.pc` sea `spui-broker.unraf.local`. Sin MQTT el reinicio da «La Pi no confirmó el pedido» |
+| `Sync OK` pero 401 en el panel o «clave inválida» en el Dashboard | La clave de la Pi no es la de la base de desarrollo (se regeneró en la VM después del 04/12): **Más → Clave** en el panel de la PC y la nueva en `spui.env.pc` (`SPUI_API_KEY`). Al volver a la VM, la de `spui.env.vm` sigue sirviendo allá |
+| El Historial no recibe nada | `journalctl -u spui -n 200 --no-pager \| grep -i historial` en la Pi, y `11` §9 |
+| Reiniciar equipo da «No se pudo hacer» | `systemctl status spui-reiniciar.path` en la Pi (tiene que decir `active (waiting)`); si no, volver a correr 6.2.1 |
+| La red no vuelve después de `cortar` | `restaurar` en la misma sesión; si se cerró, `sudo nft delete table inet spui_prueba`. Igual vuelve sola al vencer el tiempo del `cortar` |

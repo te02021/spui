@@ -1,0 +1,7 @@
+{# Modal del último reinicio pedido (20/12/2026). El contenido va adentro de
+   data-spui-vivo-url: conexion-vivo.js lo vuelve a pedir con cada aviso del
+   Historial (spui/cms/historial/{id}) y lo reemplaza, sin cerrar el modal.
+   "Entendido" lo maneja reinicio.js. #}
+<div data-spui-vivo-url="{{ path('spui_cms_reproductores_reinicio', {id: reproductor.id, parcial: 1}) }}">
+    {{ include('@SPUI/reproductores/_reinicio_detalle.html.twig') }}
+</div>

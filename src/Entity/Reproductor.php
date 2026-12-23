@@ -68,6 +68,14 @@ class Reproductor
     #[ORM\Column(type: 'integer', options: ['unsigned' => true, 'default' => self::INTERVALO_SYNC_DEFECTO_MIN])]
     private int $intervaloSyncMin = self::INTERVALO_SYNC_DEFECTO_MIN;
 
+    /**
+     * Cuándo se dio de alta (21/12/2026). Para el aviso «nunca dio señal»,
+     * que espera una hora: recién dado de alta, todavía no se instaló. Los
+     * anteriores a esa fecha no la tienen (null) y cuentan como viejos.
+     */
+    #[ORM\Column(nullable: true)]
+    private ?DateTimeImmutable $creadoEn = null;
+
     public const INTERVALO_SYNC_DEFECTO_MIN = 5;
     /** Tope de la columna (entero sin signo de 32 bits): unos 8000 años. */
     public const INTERVALO_SYNC_MAXIMO_MIN = 4294967295;
@@ -125,7 +133,10 @@ class Reproductor
     {
         $this->pantallas   = new ArrayCollection();
         $this->telemetrias = new ArrayCollection();
+        $this->creadoEn    = new DateTimeImmutable();
     }
+
+    public function getCreadoEn(): ?DateTimeImmutable { return $this->creadoEn; }
 
     public function getId(): ?int { return $this->id; }
 

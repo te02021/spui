@@ -115,7 +115,7 @@ class Programacion
 
     /**
      * "Todo el día" se guarda como 00:00 a 00:00: un fin a las 00:00 es la
-     * medianoche del final del día (SyncController::resolverProgramacionActiva).
+     * medianoche del final del día (ContenidoPantallaService::resolver).
      * Con 00:00 a 23:59 quedaba afuera el último minuto. Evaluación heurística H8, 15/12/2026.
      */
     public function esTodoElDia(): bool

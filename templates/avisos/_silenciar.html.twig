@@ -1,0 +1,30 @@
+{# Silenciar un aviso (etapa 6a): para todos y con un motivo obligatorio, que
+   queda en la historia (decisión de Mateo, 15/12/2026). El error va debajo
+   del campo; el servidor lo vuelve a dibujar con lo escrito. #}
+{% import '@SPUI/_macros/form.html.twig' as f %}
+<form method="post" action="{{ path('spui_cms_avisos_silenciar', {id: aviso.id}) }}" data-spui-ajax="1" novalidate class="spui-form">
+    <input type="hidden" name="_token" value="{{ csrf_token('spui_action') }}">
+
+    <section class="spui-ver-seccion" aria-labelledby="spui-silenciar-aviso">
+        <h5 class="spui-ver-titulo" id="spui-silenciar-aviso">El aviso</h5>
+        <div class="spui-ver-bloque">
+            <p class="spui-silenciar-titulo">{{ aviso.titulo }}</p>
+            {% if aviso.detalle %}<p class="spui-ver-texto spui-aviso-detalle mb-0">{{ aviso.detalle }}</p>{% endif %}
+        </div>
+    </section>
+
+    <section class="spui-ver-seccion" aria-labelledby="spui-silenciar-motivo">
+        <h5 class="spui-ver-titulo" id="spui-silenciar-motivo">Por qué lo silenciás</h5>
+        <div class="spui-ver-bloque" data-spui-campo>
+            <label class="unraf-form-label" for="spui-motivo">Motivo</label>
+            <textarea id="spui-motivo" name="motivo" rows="3" maxlength="{{ maximo }}" required
+                      class="unraf-form-control{{ error ? ' is-invalid' }}"
+                      data-spui-requerido-mensaje="Escribí por qué lo silenciás: lo van a leer los demás."
+                      placeholder="Por ejemplo: la pantalla está en reparación hasta el lunes">{{ motivo }}</textarea>
+            {% if error %}<p class="spui-campo-error">{{ error }}</p>{% endif %}
+            <small class="spui-form-ayuda">Sale de la campana de todos mientras siga pasando. Si se resuelve y vuelve a pasar, aparece de nuevo. El motivo queda en la historia, con tu nombre.</small>
+        </div>
+    </section>
+
+    {{ f.pie('spui-btn-editar') }}
+</form>

@@ -35,6 +35,8 @@ sudo systemctl restart spui-telemetria
 
 - `composer install` va sólo si la versión nueva necesita una librería más. SPUI no tiene `composer.json` propio: es el del monorepo, y lo coordina su mantenedor.
 - `cache:clear` y `asset-map:compile` como `www-data`, que es quien después escribe en `var/cache`. Si se corren con otro usuario, la caché queda con un dueño que PHP-FPM no puede pisar.
+- **Si la versión nueva necesita algo del monorepo, `git pull` en `apps/spui` no lo trae:** es otro repositorio. Hoy: desde el Historial (16/12/2026), `config/packages/security.yaml` de la raíz tiene que tener `eventos` en la regla pública de la API (`^/api/spui/reproductores/(sync|heartbeat|telemetria|eventos)$`, ver `08` §3.0). Sin eso, las Pi no pueden mandar su Historial: lo guardan (hasta 5000 eventos) y lo mandan cuando se corrija. Se comprueba con `curl -s -o /dev/null -w '%{http_code}\n' -X POST https://intranet.unraf.edu.ar/Intranet/public/api/spui/reproductores/eventos`: tiene que dar `401`, no `302`.
+- **Variables opcionales** (en `.env.local.php`, después `cache:clear` y reiniciar `spui-telemetria`): `SPUI_HISTORIAL_DIAS`, cuántos días se guarda el Historial de cada reproductor (90 por defecto; 0 = no se borra nunca).
 - **El reinicio de `spui-telemetria` no se puede saltear:** es un proceso que dura días, y sigue con el código viejo hasta que se reinicia.
 
 **Cómo saber que salió bien:**
@@ -52,7 +54,21 @@ sudo systemctl restart spui-telemetria
 
 La VM de ensayo (`08_pendientes_vm.md` §4.1) no tiene de dónde hacer `git pull`: los commits de la rama de trabajo están sólo en la PC de desarrollo, sin subir a GitHub. Se llevan en un **`git bundle`**, un archivo con los commits que el repo de la VM lee como si fuera un remoto. Lo demás es igual que en §1.
 
-**En la PC de desarrollo** (PowerShell):
+**Con el script (lo normal, desde el 22/12/2026):** doble clic en `tools\despliegue\Llevar a la VM.cmd`, o `.\tools\despliegue\llevar-a-vm.ps1` desde PowerShell en `apps\spui`.
+
+- **La primera vez** pregunta la VM, su usuario, la carpeta del monorepo y la Pi (Enter deja el valor sugerido). Se guardan en `%LOCALAPPDATA%\spui\llevar-a-vm.json`, fuera del repo; `-Configurar` los vuelve a preguntar.
+- **Cada vez** pregunta la rama (Enter: la abierta) y avisa si hay cambios sin commitear, que no viajan. Pide la contraseña de la VM dos veces (una para copiar y otra para entrar; con una llave SSH, ninguna) y la de `sudo` una.
+- **En la VM hace estos mismos pasos de abajo** (`tools/despliegue/desplegar-vm.sh`) y decide lo que antes se decidía a mano:
+  - frena si `git status` no sale vacío o si `merge --ff-only` se niega;
+  - corre las migraciones (si no hay nuevas, no hace nada) y dice cuáles;
+  - reinicia `spui-telemetria` sólo si cambió `src/`, `config/` o `migrations/`;
+  - si `asset-map:compile` da `Permission denied`, ofrece el arreglo de la ACL de abajo.
+- **Avisa lo que no viaja con la app:** compara las líneas de SPUI de `security.yaml`, `asset_mapper.yaml` e `importmap.php` del monorepo con las de la PC (las comillas simples y dobles cuentan igual; `doctrine.yaml` no se compara, porque la VM arma la conexión con sus propias variables), y prueba que `sync` y `eventos` contesten `401` sin clave. Un aviso ahí se corrige a mano (§1).
+- **Al final, un Resumen** (paso, resultado y detalle, con el commit de la vuelta atrás) para pegar en la bitácora. Termina en verde, con avisos para mirar o con una falla.
+- **La Pi:** si cambió `pi-client/` desde la última vez que se llevó con el script, pregunta si llevarlo con `pi-client\deploy.ps1` (§3). Sólo con la rama abierta en la PC y sin cambios sin commitear en `pi-client/`, porque `deploy.ps1` copia la carpeta tal como está.
+- **`-Simular`** arma todo en la PC y muestra los comandos de `scp` y `ssh` sin tocar la VM ni la Pi.
+
+**A mano (respaldo, si el script no anda).** En la PC de desarrollo (PowerShell):
 
 ```powershell
 cd C:\wamp64\www\intranet\apps\spui
@@ -121,11 +137,12 @@ En una Pi endurecida, `sudo` pide la contraseña del usuario de administración 
 **Comprobar**, desde la PC:
 
 ```powershell
-ssh -t <tu_usuario>@<ip_de_la_pi> "sudo spui-endurecer estado; systemctl show spui -p User --value; stat -c '%U:%G %a' /etc/spui/spui.env /opt/spui; cat /opt/spui/VERSION; sudo journalctl -u spui -n 30 --no-pager"
+ssh -t <tu_usuario>@<ip_de_la_pi> "sudo spui-endurecer estado; systemctl is-active spui-reiniciar.path; systemctl show spui -p User --value; stat -c '%U:%G %a' /etc/spui/spui.env /opt/spui; cat /opt/spui/VERSION; sudo journalctl -u spui -n 30 --no-pager"
 ```
 
 Lo esperado:
 - el estado, con todo en ✔;
+- `active`: el reinicio remoto del equipo está listo (desde el 18/12/2026; con un cliente anterior, `inactive`);
 - `spui`;
 - `root:spui 640` y `spui:spui 755`;
 - el commit que se subió;
@@ -185,6 +202,8 @@ La Pi no se respalda: se reinstala con `09` y la clave del reproductor.
 | Telemetría vacía en el panel | `systemctl status spui-telemetria` | `06`, MQTT |
 | `certificate is not yet valid` en la Pi | La hora de la Pi: `timedatectl` | `09` §11.3 |
 | Un error en el panel | `<intranet>/var/log/spui/` | — |
+| El Historial de una Pi no recibe nada, o un reinicio da «La Pi no confirmó el pedido» | Que el servidor acepte los eventos: `curl -s -o /dev/null -w '%{http_code}\n' -X POST https://intranet.unraf.edu.ar/Intranet/public/api/spui/reproductores/eventos` tiene que dar `401`. Un `302` es que falta `eventos` en `config/packages/security.yaml` **del monorepo** (§1). Si da `401`: que la Pi tenga el cliente de diciembre o posterior (`journalctl -u spui \| grep "reinicio pedido"` tiene que mostrar el pedido) | `06` §5 y §6.3 |
+| Un reinicio del equipo da «No se pudo hacer» | En la Pi, `systemctl status spui-reiniciar.path` (tiene que decir `active (waiting)`) | `09` §10 |
 
 ## 10. Bitácora
 
@@ -192,6 +211,19 @@ Una fila por intervención, la más nueva arriba. Si algo falló, se anota igual
 
 | Fecha | Dónde | Qué se hizo | Quién | Resultado |
 |---|---|---|---|---|
+| 23/12/2026 | VM de ensayo, con la Pi del banco en casa | `Llevar a la VM.cmd` (§1.1): código de `a8b4095` a `537e72e`, migración `Version20261223113413`, `spui-telemetria` reiniciado. La Pi, sin cambios. Prueba de los vencimientos y alertas de la etapa 6b-2, `10` §6.13 | Mateo | ✅ Los avisos de vencimiento respetan la anticipación de cada usuario y avisan de nuevo al vencer; la alerta por terminar sale como informativo |
+| 22/12/2026 | VM de ensayo, con la Pi del banco en casa | `Llevar a la VM.cmd` (§1.1): código de `1f730e2` a `a8b4095`, sin migraciones, `spui-telemetria` reiniciado. Prueba de los avisos de la etapa 6b-1, `10` §6.12 | Mateo | ✅ Los avisos de pantallas, playlists, reglas y reinicios se abren y se cierran al guardar; **Entendido** cierra el del reinicio junto con el chip |
+| 22/12/2026 | VM de ensayo, con la Pi del banco en casa | Primer uso de `tools\despliegue\Llevar a la VM.cmd` (§1.1): código de `9767c28` a `1f730e2` (sin migraciones, `spui-telemetria` reiniciado) y, desde el mismo script, la Pi con `deploy.ps1` | Mateo | ✅ Resumen en verde, con un aviso por `doctrine.yaml` que era una diferencia esperable (ahora ya no se compara); `sync` y `eventos` dieron 401. La Pi quedó con `1f730e2`; `deploy.ps1` mostró la línea de arranque anterior y ahora espera la del proceso nuevo |
+| 22/12/2026 | VM de ensayo, con la Pi del banco en casa | Código de `256b5e3` a `9767c28` (§1.1, `merge --ff-only`, migración `Version20261222151443`, `asset-map:compile`, `spui-telemetria` reiniciado). La Pi, sin cambios. Prueba de la página Avisos, `10` §6.11 | Mateo | ✅ La historia se actualiza sola, silenciar y quitar el silencio llegan a todos con su rastro, los filtros coinciden y el edificio borrado se quita de la base en el momento |
+| 22/12/2026 | VM de ensayo, con la Pi del banco en casa | Código de `8622673` a `34b19a5` (§1.1, `merge --ff-only`, migración `Version20261222134641`, `asset-map:compile`, `spui-telemetria` reiniciado) y después a `256b5e3` (sin migraciones). La Pi, sin cambios. Prueba de las preferencias de la campana, `10` §6.10 | Mateo | ✅ Cada usuario elige tipos y edificios, la campana lo respeta sin recargar, la página se abre en el error y un edificio borrado deja de contar |
+| 22/12/2026 | VM de ensayo, con la Pi del banco en casa | Código de `3a1f3a4` a `775d005` (§1.1, `merge --ff-only`, migración `Version20261221175133`, `asset-map:compile`, `spui-telemetria` reiniciado) y después a `8622673` (sin migraciones). La Pi, sin cambios. Prueba de la campana, `10` §6.9. Hubo un corte de luz en la casa de 08:47 a 09:46 | Mateo | ✅ Con `8622673`, la campana va junto con la tarjeta al desconectarse y al volver, «informa un problema» no se reabre al reiniciar, y marcar como leído llega al otro navegador |
+| 21/12/2026 | VM de ensayo y Pi del banco, a distancia (Tailscale) | Código de `c62271e` a `6e42c5e` en la VM (sin migraciones; `cache:clear` y `spui-telemetria` reiniciado, porque el mantenimiento corre ahí) y en la Pi (`deploy.ps1`). Se repitió `10` §6.4.4 | Mateo | ✅ El resultado salió 66 s después de volver, con la duración completa («5 min 42 s») y sin «Problema nuevo» repetidos |
+| 21/12/2026 | VM de ensayo y Pi del banco, a distancia (Tailscale) | Código de `e951294` a `c62271e` en la VM (§1.1, `merge --ff-only`, migración `Version20261220161231`) y en la Pi (`deploy.ps1`, §3). Prueba del reinicio remoto con chip y modal, `10` §6.4 | Mateo | ✅ Los cuatro casos, con el modal avanzando solo y Entendido. Quedan dos detalles del resultado y un desfase de un segundo, anotados en `10` §4 |
+| 19/12/2026 | Pi del banco, en casa, con la VM de ensayo | El panel mostraba **Desconectado** con el SSH andando. Los arranques de las 18:12, las 18:41 y las 18:50 no llegaron a la VM durante minutos: el cortafuegos arrancaba con la lista del servidor vacía y, a los 20 s, Tailscale todavía no resolvía el nombre. Además, el refresco de cada 5 minutos terminaba en `failed` (IPv6 vacío con `pipefail`, desde `3395dae`). Corregido en `589800f` (`09` §18.5): `deploy.ps1`, el paso `cortafuegos` de nuevo y `confirmar`. El corte de 19:10 a 19:24 fue otra cosa: la VM no figuraba en Tailscale (`online=no`), y al volver, su reloj iba 12 minutos atrasado. Lo más probable es que la PC se haya suspendido. Además: el «Sin señal» del TV nuevo era el cable HDMI | Mateo | ✅ Lista guardada con `<ip_tailscale_del_host>` (la de la VM). El refresco terminó bien, con «Servidor: …». Después de `sudo reboot`: `Sync OK` y MQTT conectado 8 s después de arrancar el programa |
+| 18/12/2026 | VM de ensayo y Pi del banco, en casa con monitor | Código de `201ffe1` a `e951294` en la VM (§1.1, `merge --ff-only`; migración del volumen; la regla de `eventos` ya estaba) y en la Pi (`deploy.ps1`, §3). Prueba del volumen por pantalla, `10` §6.8 | Mateo | ✅ `sync` y `eventos` sin clave → `401`. Contenido 30 / 100 / 0 aplicado en segundos sobre el mismo video. Con una alerta activa, 100 → 30 → 0 desde la repetición siguiente del tono. Sin red (`cortar drop 300` + reinicio del programa): arrancó con 30 / 0 de la caché. Al volver la red, 100 / 100 |
+| 18/12/2026 | Pi del banco, en casa (sin pantalla), con la VM de ensayo | `deploy.ps1` (§3) con `104a8f9`: el horario energético se aplica a la hora exacta. Para arrancar la VM hubo que liberar memoria en la PC: pide 4 GB al iniciar y había 3 GB libres | Mateo | ✅ Regla de apagado a las 10:40: al guardarla, «Próximo cambio del horario energético a las 10:40»; `APAGAR pantalla por senal` a las 10:40:01. Antes esperaba al próximo sync (el 16/12, una regla de las 13:20 apagó cerca de las 13:23). El CEC del TV queda por probar con el TV conectado |
+| 16/12/2026 | Pi del banco, en la oficina | **El journal no se guardaba** (Raspberry Pi OS trae `Storage=volatile`; crear `/var/log/journal` no alcanzaba): se perdió el registro del corte de las ~08:59. Se activó con `/etc/systemd/journald.conf.d/90-spui-persistente.conf` (`09` §6.1, corregido) | Mateo | ✅ `/var/log/journal/<id>` creado y `Storage=persistent` último en la config |
+| 16/12/2026 | Pi del banco, en la oficina (Wi-Fi `UNRaf`) | Al llegar: la Pi arrancó sin TV, entró al Wi-Fi y a los ~10 min se desconectó (Tailscale: offline desde ~08:20; panel: Desconectado). Reinicio a las 08:31: volvió en 45 s. Señal 47 %, 5 GHz, y **ahorro de energía del Wi-Fi activado**. Se desactivó (`802-11-wireless.powersave 2` en la conexión `UNRaf` y `iw … power_save off`), `09` §6.3 | Mateo | ✅ `Power save: off` y guardado en la conexión; Tailscale directo por la red local. A confirmar durante el día que no se vuelva a cortar |
 | 15/12/2026 | VM de ensayo y Pi del banco | Código a `a45527f` en la VM (§1.1) y en la Pi (`deploy.ps1`, §3): Programación a horario | Mateo | ✅ Regla de prueba de 21:00 a 21:02: la Pi anotó «Cambio de programación en 1 min», entró a las 21:00:01 y salió a las 21:02:01 (sync periódico en 5 min). El listado pasó a «En horario» y volvió a «Fuera de horario» a esas horas |
 | 15/12/2026 | VM de ensayo (`spui-vm`) | Código a `8b8fa59` (§1.1): Energía con «Apagada todo el día» e íconos. Horario del piloto cargado: lunes a viernes de 8 a 15, sábado y domingo apagada todo el día | Mateo | ✅ Versión y assets verificados; `spui-telemetria` activo |
 | 15/12/2026 | Pi del banco (`spui-pi-01`), por la red local | Actualizaciones del sistema (§4): 107, 82 de seguridad; reinicio por kernel (6.12.96 → 6.12.119), firmware y programa de arranque | Mateo | ✅ Arrancó con el kernel nuevo, endurecimiento intacto, `Sync OK` y MQTT `online`, cronograma en pantalla. `estado` seguía diciendo «falta reiniciar» después del reinicio: corregido en `endurecer.sh`, llega a la Pi con el próximo `deploy.ps1` |

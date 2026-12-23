@@ -9,9 +9,6 @@
    actualiza (dashboard.js, evento spui:refrescado). #}
 
 {% set total = reproductores|length %}
-{% set con_problemas = reproductores|filter(r => r.tieneProblemas) %}
-{% set caidos = reproductores|filter(r => r.estadoCalculado(spui_umbral_conexion).value == 'desconectado') %}
-{% set sin_registrar = reproductores|filter(r => r.estadoCalculado(spui_umbral_conexion).value == 'sin_registrar') %}
 {# Tarjetas de detalle por gravedad: desconectados, sin registrar, conectados;
    dentro de cada grupo por nombre. Con muchos equipos, un caído no queda al
    fondo de la página. #}
@@ -19,9 +16,6 @@
 {% set reproductores_orden = reproductores|sort((a, b) =>
     (RANGO[a.estadoCalculado(spui_umbral_conexion).value] <=> RANGO[b.estadoCalculado(spui_umbral_conexion).value])
     ?: (a.hostname <=> b.hostname)) %}
-{% set avisos = caidos|length + sin_registrar|length + sobrecalentados|length + cpu_altos|length + con_problemas|length
-              + (intentos_fallidos|length > 0 ? 1 : 0) + (scheduler_desactualizado ? 1 : 0) %}
-{% set avisos_graves = caidos|length + sobrecalentados|length + cpu_altos|length + (scheduler_desactualizado ? 1 : 0) %}
 {% set COLORES_ESTADO = {conectado: '#4A9930', desconectado: '#FF223D', sin_registrar: '#adb5bd'} %}
 {% set COLORES_TIPO = {texto: '#5B6B7F', imagen: '#3387EF', video: '#7A5AF8', qr: '#1CA1A7', cronograma: '#C77F0A'} %}
 
@@ -32,132 +26,10 @@
             <p class="text-muted mb-0">Estado de la red de pantallas digitales, en tiempo real.</p>
         </div>
         <div class="spui-dash-acciones">
-            {# Avisos (30/10/2026): un botón con el contador y un desplegable con
-               la lista, en vez de recuadros sueltos en la página, que con muchos
-               reproductores caídos ocupaban la pantalla entera. El desplegable
-               se abre con aria-expanded, que auto-refresh.js no toca: sigue
-               abierto mientras su contenido se actualiza solo. #}
-            <div class="spui-dash-avisos">
-                <button type="button" id="dash-avisos-btn"
-                        class="spui-dash-avisos-btn{{ avisos ? (avisos_graves ? ' is-grave' : ' is-hay') : ' is-ok' }}"
-                        aria-expanded="false" aria-controls="dash-avisos-panel" data-dash-avisos-btn data-spui-sync="aria-label"
-                        aria-label="{{ avisos ? texto.plural(avisos, 'aviso que requiere atención', 'avisos que requieren atención') : 'Sin avisos: todo en orden' }}">
-                    <img src="{{ asset('unraf-ui/icons/' ~ (avisos ? 'bell-ringing.svg' : 'bell.svg')) }}" alt="" data-spui-sync="src">
-                    <span>Avisos</span>
-                    <span class="spui-dash-avisos-cuenta">{{ avisos ?: '✓' }}</span>
-                </button>
-                <section id="dash-avisos-panel" class="spui-dash-avisos-panel" aria-labelledby="dash-avisos-titulo">
-                    <div class="spui-dash-avisos-cab">
-                        <h2 id="dash-avisos-titulo" class="spui-dash-h2">{{ avisos ? texto.plural(avisos, 'aviso', 'avisos') ~ ' que requieren atención' : 'Todo en orden' }}</h2>
-                        <button type="button" class="spui-dash-globo-cerrar" data-dash-avisos-cerrar aria-label="Cerrar avisos">×</button>
-                    </div>
-                    {% if not avisos %}
-                        <p class="spui-dash-avisos-ok">
-                            <span class="spui-dash-enorden-icono" aria-hidden="true">✓</span>
-                            Todos los reproductores dan señal, sin sobrecalentamiento, problemas informados, intentos de acceso inválidos ni tareas automáticas detenidas.
-                        </p>
-                    {% else %}
-                        <ul class="spui-dash-avisos-lista">
-                            {# Un reproductor sin señal: su pantalla puede seguir mostrando
-                               lo último que tenía en caché, pero no recibe cambios. #}
-                            {% for r in caidos %}
-                                <li class="spui-dash-aviso is-grave">
-                                    <span class="spui-dash-aviso-icono" aria-hidden="true">!</span>
-                                    <div class="min-w-0">
-                                        <div class="spui-dash-aviso-titulo"><strong>{{ r.hostname }}</strong> está desconectado</div>
-                                        <div class="spui-dash-aviso-detalle">
-                                            {%- if r.ultimoHeartbeat %}Sin señal desde las {{ r.ultimoHeartbeat|date('H:i') }} del {{ r.ultimoHeartbeat|date('d/m') }}{% else %}Nunca dio señal{% endif %}
-                                            {%- if r.pantallas|length %} · {{ r.pantallas|map(p => p.nombre)|join(', ') }}{% endif -%}
-                                        </div>
-                                        <div class="spui-dash-aviso-ayuda">Revisá que esté encendido y con red: mientras tanto no recibe cambios.</div>
-                                    </div>
-                                </li>
-                            {% endfor %}
-
-                            {# Dado de alta pero nunca dio señal: casi siempre la Pi no tiene
-                               bien su spui.env (clave o dirección del CMS) o el servicio no
-                               arrancó. #}
-                            {% for r in sin_registrar %}
-                                <li class="spui-dash-aviso">
-                                    <span class="spui-dash-aviso-icono" aria-hidden="true">?</span>
-                                    <div class="min-w-0">
-                                        <div class="spui-dash-aviso-titulo"><strong>{{ r.hostname }}</strong> nunca dio señal</div>
-                                        <div class="spui-dash-aviso-detalle">
-                                            {{- r.pantallas|length ? r.pantallas|map(p => p.nombre)|join(', ') : 'Sin pantallas asignadas' -}}
-                                        </div>
-                                        <div class="spui-dash-aviso-ayuda">Revisá que la Raspberry Pi esté encendida y con red, y que tenga cargadas su clave y la dirección del servidor (guía de instalación, «Configurar la conexión al CMS»).</div>
-                                    </div>
-                                </li>
-                            {% endfor %}
-
-                            {% for r in reproductores|filter(r => sobrecalentados[r.id] is defined) %}
-                                <li class="spui-dash-aviso is-grave">
-                                    <span class="spui-dash-aviso-icono" aria-hidden="true">!</span>
-                                    <div class="min-w-0">
-                                        <div class="spui-dash-aviso-titulo"><strong>{{ r.hostname }}</strong> a {{ sobrecalentados[r.id]|number_format(1, ',') }} °C</div>
-                                        <div class="spui-dash-aviso-detalle">Por encima del umbral de {{ temp_umbral|number_format(0) }} °C: la Raspberry Pi se frena.</div>
-                                        <div class="spui-dash-aviso-ayuda">Revisá ventilación y disipador.</div>
-                                    </div>
-                                </li>
-                            {% endfor %}
-
-                            {# CPU alta sostenida (03/11/2026): el promedio de los últimos
-                               10 minutos, no una lectura suelta. #}
-                            {% for r in reproductores|filter(r => cpu_altos[r.id] is defined) %}
-                                <li class="spui-dash-aviso is-grave">
-                                    <span class="spui-dash-aviso-icono" aria-hidden="true">!</span>
-                                    <div class="min-w-0">
-                                        <div class="spui-dash-aviso-titulo"><strong>{{ r.hostname }}</strong> con la CPU al {{ cpu_altos[r.id]|number_format(0) }} %</div>
-                                        <div class="spui-dash-aviso-detalle">Promedio de los últimos 10 minutos, por encima del {{ cpu_umbral|number_format(0) }} %: el reproductor puede trabarse.</div>
-                                        <div class="spui-dash-aviso-ayuda">Revisá qué está mostrando (un video muy pesado) en su telemetría.</div>
-                                    </div>
-                                </li>
-                            {% endfor %}
-
-                            {# Problemas que los propios reproductores informan en su
-                               heartbeat: un equipo puede figurar conectado y no estar
-                               mostrando nada. #}
-                            {% for r in con_problemas %}
-                                <li class="spui-dash-aviso">
-                                    <span class="spui-dash-aviso-icono" aria-hidden="true">!</span>
-                                    <div class="min-w-0">
-                                        <div class="spui-dash-aviso-titulo"><strong>{{ r.hostname }}</strong> informa un problema</div>
-                                        {% for problema in r.diagnostico %}<div class="spui-dash-aviso-detalle">{{ problema }}</div>{% endfor %}
-                                    </div>
-                                </li>
-                            {% endfor %}
-
-                            {# Intentos con API key inválida: si alguno es la clave ANTERIOR
-                               de un reproductor (regenerada hace poco), se lo nombra. #}
-                            {% if intentos_fallidos|length > 0 %}
-                                <li class="spui-dash-aviso">
-                                    <span class="spui-dash-aviso-icono" aria-hidden="true">!</span>
-                                    <div class="min-w-0">
-                                        <div class="spui-dash-aviso-titulo"><strong>{{ texto.plural(intentos_fallidos|length, 'intento', 'intentos') }}</strong> con una clave que no es válida, en la última hora</div>
-                                        {% for hostname in hostnames_clave_vieja %}
-                                            <div class="spui-dash-aviso-detalle"><strong>{{ hostname }}</strong> usa la clave anterior: cargale la nueva en la Raspberry Pi y reiniciá el reproductor.</div>
-                                        {% endfor %}
-                                        <div class="spui-dash-aviso-ayuda">Desde las direcciones: {{ intentos_fallidos|slice(-5)|map(i => i.ip)|join(', ') }}</div>
-                                    </div>
-                                </li>
-                            {% endif %}
-
-                            {# Mantenimiento y rollup corren dentro de spui:mqtt:subscribe; si
-                               se cae, nada más lo detecta (TelemetriaRollupService::estaDesactualizado). #}
-                            {% if scheduler_desactualizado %}
-                                <li class="spui-dash-aviso is-grave">
-                                    <span class="spui-dash-aviso-icono" aria-hidden="true">!</span>
-                                    <div class="min-w-0">
-                                        <div class="spui-dash-aviso-titulo"><strong>Las tareas automáticas</strong> no están corriendo</div>
-                                        <div class="spui-dash-aviso-detalle">Hace más de dos horas que el servidor no marca los reproductores caídos, ni vence alertas, ni resume la telemetría.</div>
-                                        <div class="spui-dash-aviso-ayuda">Pedile a quien administra el servidor que reinicie el servicio <strong>spui-telemetria</strong>.</div>
-                                    </div>
-                                </li>
-                            {% endif %}
-                        </ul>
-                    {% endif %}
-                </section>
-            </div>
+            {# El botón «Avisos» (30/10/2026) se sacó el 21/12/2026: lo reemplaza la
+               campana del encabezado, en todas las páginas (decisión de Mateo).
+               Acá queda el estado en vivo: alertas, indicadores, el estado y la
+               temperatura de cada reproductor. #}
             {# data-spui-refresh-btn lo asocia auto-refresh.js: fuerza un refresco
                inmediato sin esperar el ciclo de 20 s. #}
             <button type="button" id="btnActualizarDashboard" data-spui-refresh-btn

@@ -40,6 +40,7 @@ import signal
 import sys
 import threading
 import time
+from datetime import timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -48,9 +49,11 @@ from spui.cache import Cache
 from spui.cec import ClienteCec
 from spui.guardia import GuardiaContenido
 from spui.energia import GestorEnergia
+from spui import comandos, eventos
+from spui.eventos import RegistroEventos, VigiaServidor
 from spui.heartbeat import HeartbeatSender
 from spui.mqtt_listener import MqttListener
-from spui.network import NetworkMonitor
+from spui.network import NetworkMonitor, VigiaRed
 from spui.player import Player
 from spui.reloj import RELOJ
 from spui.resolucion import leer as leer_resolucion
@@ -148,6 +151,14 @@ _despertar = threading.Event()
 # había gastado activar y desactivar una alerta.
 _pedido_sync = threading.Event()
 
+def _salir_para_reiniciar() -> None:
+    """Reinicio del programa pedido desde el CMS: cierre limpio y systemd lo vuelve a levantar."""
+    global _corriendo
+    logger.info('Cerrando para reiniciar el programa (pedido desde el CMS).')
+    _corriendo = False
+    _despertar.set()
+
+
 def _manejar_senal(signum, frame) -> None:
     global _corriendo
     logger.info('Señal %d recibida — cerrando SPUI client.', signum)
@@ -169,6 +180,17 @@ def main() -> None:
     signal.signal(signal.SIGINT, _manejar_senal)
 
     cache   = Cache(config.DB_PATH)
+    # El Historial (spui/eventos.py): en la misma base que la caché, y lo
+    # primero que se anota es cómo terminó la ejecución anterior.
+    registro_eventos = RegistroEventos(config.DB_PATH, reloj=RELOJ)
+    eventos.configurar(registro_eventos)
+    # Si este arranque es la vuelta de un reinicio pedido desde el CMS, el
+    # evento lleva su comando_id (spui/comandos.py).
+    eventos.registrar_arranque(eventos.causa_del_arranque(config.CACHE_DIR), config.VERSION,
+                               comandos.comando_pendiente(config.CACHE_DIR))
+    if cache.recreada:
+        eventos.registrar('reproduccion', 'atencion', 'La base local estaba dañada (¿un corte de luz?): se rehízo vacía.')
+    servidor = VigiaServidor()
     # La hora del CMS corrige la de la Pi, que no tiene reloj con pila (spui/reloj.py).
     sync    = SyncClient(config.API_URL, config.API_KEY, config.MEDIA_DIR, reloj=RELOJ)
     sync.limpiar_parciales()  # descargas a medias de una ejecución anterior
@@ -225,6 +247,15 @@ def main() -> None:
         sync,
         config.HEARTBEAT_INTERVAL,
         recolectar_diagnostico=recolectar_diagnostico,
+        # Manda el Historial antes de cada heartbeat y revisa la red.
+        registro_eventos=registro_eventos,
+        tareas=[VigiaRed().revisar],
+        # Lo ya informado sobrevive a un reinicio: no se vuelve a anotar como nuevo.
+        archivo_diagnostico=os.path.join(config.CACHE_DIR, 'diagnostico-informado.json'),
+        # Un heartbeat que falla anota el corte en el Historial en el momento,
+        # sin esperar al próximo sync (21/12/2026).
+        servidor=servidor,
+        hay_cache=lambda: cache.obtener_sync() is not None,
     )
     heartbeat.start()
 
@@ -275,6 +306,13 @@ def main() -> None:
         on_desactivar=desactivar_alerta_y_despertar,
         on_sync_ahora=sync_ahora,
         on_telemetria_vivo=lambda payload: telemetria.vivo(payload.get('segundos')),
+        # Reinicio pedido desde el CMS: el programa termina ordenadamente y
+        # systemd lo levanta; el equipo lo reinicia spui-reiniciar.service.
+        on_reiniciar=lambda payload: comandos.pedir_reinicio(
+            payload, dir_estado=config.CACHE_DIR,
+            enviar_eventos=heartbeat.enviar_eventos_ahora,
+            salir_programa=_salir_para_reiniciar,
+        ),
     )
     reproduccion.start()
     mqtt.start()
@@ -322,6 +360,10 @@ def main() -> None:
                 sync.prefetch_media(sync_data)
 
                 _PROBLEMAS.resolver('sync')
+                if servidor.ok():
+                    # El «Volvió» de un corte sale ya, no con el próximo
+                    # heartbeat, un minuto después (21/12/2026).
+                    _mandar_eventos_ya(heartbeat)
                 sync_ok = True
                 ultimo_sync_ok = time.monotonic()
                 intervalo_sync = intervalo_desde_sync(sync_data, intervalo_sync)
@@ -336,10 +378,13 @@ def main() -> None:
                     f'No se pudo sincronizar con el CMS ({exc}). Se está reproduciendo desde el caché local.',
                 )
                 sync_data = cache.obtener_sync()
+                if not _es_429(exc):
+                    servidor.falla('el servidor no respondió', hay_cache=sync_data is not None)
         else:
             # Offline: usar caché y reintentar pronto
             sync_data = cache.obtener_sync()
             espera    = _espera_reintento()
+            servidor.falla('sin red', hay_cache=sync_data is not None)
 
         if hacer_sync:
             proximo_sync = time.monotonic() + espera
@@ -416,6 +461,9 @@ def main() -> None:
             # hora el tema automático pasa a claro y a oscuro.
             player.fijar_entorno(pantalla_data.get('lugar'), sync_data.get('tema_horario'),
                                  sync_data.get('servidor_ts'))
+            # El volumen de la pantalla (contenido y alertas). Viene también en
+            # el caché, así que sin red se sigue oyendo como se configuró.
+            player.fijar_audio(pantalla_data.get('audio'))
 
             # Qué mostrar cuando no hay alerta. Lo muestra el hilo de
             # reproducción: este ciclo nunca se queda esperando un contenido,
@@ -436,7 +484,11 @@ def main() -> None:
                 f'Error al aplicar la programación ({exc}). Se reintenta en el próximo ciclo.',
             )
 
-        _esperar_hasta(proximo_sync)
+        # Despertar también a la hora del próximo encendido o apagado: el
+        # horario se aplica en cada vuelta de este ciclo, y sin esto esperaba
+        # al próximo sync (hasta 5 min tarde). Al despertar por esto no se
+        # sincroniza (proximo_sync no llegó): se aplica el horario que ya está.
+        _esperar_hasta(_hasta_energia(proximo_sync, energia))
 
     # ── Cierre limpio ────────────────────────────────────────────────────────
     reproduccion.detener()
@@ -444,8 +496,28 @@ def main() -> None:
     heartbeat.detener()
     mqtt.detener()
     telemetria.detener()
+    # El próximo arranque sabe que éste terminó bien (no fue un fallo ni un corte).
+    eventos.marcar_cierre(config.CACHE_DIR)
+    registro_eventos.close()
     cache.close()
     logger.info('SPUI Client detenido correctamente.')
+
+
+def _mandar_eventos_ya(heartbeat) -> None:
+    """
+    Manda el Historial pendiente sin esperar al heartbeat (el «Volvió» de un
+    corte). Si no se puede, quedan para la próxima vuelta: nunca corta el ciclo.
+    """
+    try:
+        heartbeat.enviar_eventos_ahora()
+    except Exception:
+        logger.exception('No se pudieron mandar los eventos del historial — quedan para el próximo heartbeat.')
+
+
+def _es_429(exc: Exception) -> bool:
+    """El CMS pidió esperar (límite de syncs): está andando, no es un corte."""
+    respuesta = getattr(exc, 'response', None)
+    return respuesta is not None and getattr(respuesta, 'status_code', None) == 429
 
 
 def _espera_tras_fallo(exc: Exception) -> float:
@@ -463,6 +535,30 @@ def _espera_tras_fallo(exc: Exception) -> float:
             segundos = 15.0
         return max(1.0, min(60.0, segundos)) + random.uniform(0, 2)
     return _espera_reintento()
+
+
+_ultimo_cambio_energia_avisado = None
+
+
+def _hasta_energia(proximo_sync: float, energia) -> float:
+    """El más cercano entre el próximo sync y el próximo cambio de energía (monotonic)."""
+    global _ultimo_cambio_energia_avisado
+    try:
+        ahora = RELOJ.ahora()
+        segundos = energia.segundos_hasta_proximo_cambio(ahora)
+    except Exception as exc:   # nunca dejar al ciclo sin esperar por esto
+        logger.warning('No se pudo calcular el próximo cambio de energía: %s', exc)
+        return proximo_sync
+    if segundos is None:
+        return proximo_sync
+    momento = time.monotonic() + segundos
+    if momento < proximo_sync:
+        hora = (ahora + timedelta(seconds=segundos)).strftime('%H:%M')
+        if hora != _ultimo_cambio_energia_avisado:
+            logger.info('Próximo cambio del horario energético a las %s: se aplica a esa hora.', hora)
+            _ultimo_cambio_energia_avisado = hora
+        return momento
+    return proximo_sync
 
 
 def _esperar_hasta(momento: float) -> None:
