@@ -514,6 +514,24 @@ Análisis de las corridas en la VM, con la comparación con desarrollo: `pruebas
 
 Las planillas completas de cada corrida se agregan debajo, con la fecha. La más reciente va primero.
 
+### 23/12/2026 — El correo de avisos (etapas 8 y 9), en la VM y con la Pi
+
+**Condiciones.**
+- La VM de ensayo, llevada con `tools\despliegue\Llevar a la VM.cmd` hasta `5a514ee` (migraciones `Version20261223131546` y `Version20261223144610`). El correo, con `SPUI_CORREO_ACTIVO=1`, `SPUI_URL_PUBLICA` de la VM y `MAILER_DSN` por la cuenta de Gmail de Mateo (contraseña de aplicación), en producción (`APP_ENV=prod`): los correos llegaron a su casilla de la intranet.
+- La Pi del banco, en casa, con su cliente sin cambios.
+- Se siguió §6.14.
+
+| Prueba | Resultado |
+|---|---|
+| Ajustes → Correo | ✅ «Recibir correos» y «Reporte semanal» despliegan y repliegan lo suyo, de a poco |
+| Reporte diario | ✅ Llegó a su hora, con los avisos, «Reproductores» y los enlaces al panel |
+| Lo urgente | ✅ Al detener la Pi, «[SPUI] Urgente: «spui-pi-01» está desconectado» llegó en el minuto siguiente a que la tarjeta pasó a Desconectado |
+| Reporte semanal | ✅ Con el corte, la alerta (quién la activó y cuánto duró) y el escaneo de un QR; el porcentaje y los cortes coincidieron con el Historial, «Últimos 7 días» |
+
+**Lo que se encontró en el camino.**
+- Con `4746af6`, `spui-telemetria` no arrancaba en la VM: el mailer de la intranet declara dos transportes y faltaba `CONTRATOS_MAILER_DSN`, y armar el mailer al crear el servicio tumbaba el proceso entero. Desde `4746af6` el mailer se pide al mandar; en la VM se definió `CONTRATOS_MAILER_DSN` en `null://null`, y `11` §1.2 pide revisar todas las variables de `mailer.yaml`.
+- `MAILER_DSN` de la VM estaba en `null://null`: los correos se «enviaban» y se descartaban. El diario de ese día quedó como enviado y no se repitió con Gmail hasta borrar su registro de `envio_correo` (el diario y el semanal salen una vez por día y por semana, a propósito). Lo mismo para repetir el semanal después de la alerta y el escaneo.
+
 ### 23/12/2026 — Vencimientos y alertas en la campana (etapa 6b-2), en la VM y con la Pi
 
 **Condiciones.**
