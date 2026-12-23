@@ -2791,6 +2791,18 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
 /* Es una página, no un modal: sin el relleno del modal que el pie compensa con márgenes negativos. */
 .spui-notif { --spui-modal-pad-x: 0rem; --spui-modal-pad-y: 0rem; max-width: 72rem; }
 .spui-notif .spui-form-pie { position: static; padding: 1rem 0 0; background: transparent; }
+/* Correo (23/12/2026): «Recibir correos» despliega el resto en la misma tarjeta, con
+   una transición suave y sin JS. Replegado, visibility saca lo de adentro del teclado
+   (al final de la transición); sus valores viajan igual con el formulario. */
+.spui-notif-correo-resto { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden;
+    transition: grid-template-rows .35s ease, opacity .25s ease, visibility 0s linear .35s; }
+.spui-notif-correo-adentro { min-height: 0; overflow: hidden; }
+.spui-notif-correo:has(.spui-notif-correo-llave input:checked) .spui-notif-correo-resto { grid-template-rows: 1fr; opacity: 1; visibility: visible;
+    transition: grid-template-rows .35s ease, opacity .3s ease .05s, visibility 0s; }
+.spui-notif-correo-adentro > :first-child { margin-top: .9rem; }
+.spui-notif-correo-sub { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #e6ebf0; }
+.spui-notif-correo-sub > .spui-notif-ayuda { margin-bottom: .75rem; }
+@media (prefers-reduced-motion: reduce) { .spui-notif-correo-resto, .spui-notif-correo:has(.spui-notif-correo-llave input:checked) .spui-notif-correo-resto { transition: none; } }
 @media (max-width: 575.98px) {
     /* En celular el Sí/No baja debajo del texto y ocupa el ancho, como en los demás formularios. */
     .spui-notif-categoria-control { flex-basis: 100%; }
