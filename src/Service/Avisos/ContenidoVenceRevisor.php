@@ -70,7 +70,8 @@ final class ContenidoVenceRevisor implements RevisorAvisos
             $pronto = $momento === 'pronto';
             $titulo = $qr !== null
                 ? $que . ($pronto ? ' vence ' : ' venció ') . $cuando
-                : $que . ($pronto ? ' se muestra hasta ' : ' venció ') . $cuando;
+                // El cronograma se muestra todo su último día: «terminó el» ese día, como una regla.
+                : $que . ($pronto ? ' se muestra hasta ' : ' terminó ') . $cuando;
             yield new AvisoDetectado(
                 clave: ($pronto ? 'contenido_vence:' : 'contenido_vencio:') . $c->getId() . ':' . $vence->format('Y-m-d\TH:i'),
                 categoria: 'contenidos',

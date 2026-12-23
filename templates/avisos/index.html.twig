@@ -25,8 +25,8 @@
 <div class="spui-lista">
 {% for aviso in avisos %}
     {% set estado = aviso.estado %}
-    {# Abierto: rojo si es urgente, ámbar si no. Silenciado, gris. Cerrado: se resolvió, verde. #}
-    {% set clase = estado == 'abierto' ? (aviso.esUrgente ? 'grave' : 'aviso') : (estado == 'silenciado' ? 'apagado' : 'ok') %}
+    {# Abierto: rojo si es urgente, ámbar si es de atención, azul si es informativo. Silenciado, gris. Cerrado: se resolvió, verde. #}
+    {% set clase = estado == 'abierto' ? (aviso.esUrgente ? 'grave' : (aviso.nivel == 'informativo' ? 'info' : 'aviso')) : (estado == 'silenciado' ? 'apagado' : 'ok') %}
     <div class="unraf-card spui-item is-{{ clase }}">
         <div class="spui-item-cuerpo">
             <div class="spui-item-cab">

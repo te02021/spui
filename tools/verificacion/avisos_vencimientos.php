@@ -142,7 +142,7 @@ try {
     $ver('un QR que no está en ninguna playlist no avisa', !$con->fetchOne('SELECT 1 FROM aviso WHERE entidad_tipo = ? AND entidad_id = ? AND cerrado_en IS NULL', ['contenido', $SU]));
     $kC = 'contenido_vencio:' . $CR . ':' . (new DateTimeImmutable('-1 day'))->format('Y-m-d') . 'T00:00';
     $a = $fila($kC);
-    $ver('cronograma que dejó de mostrarse hace 2 días: «venció»', $a && str_contains($a['titulo'], 'venció') && str_contains($a['detalle'], 'Ya no se muestra.'));
+    $ver('cronograma cuyo último día fue anteayer: «' . ($a['titulo'] ?? '') . '»', $a && str_contains($a['titulo'], 'terminó el ') && str_contains($a['detalle'], 'Ya no se muestra.'));
 
     // 2. Cada usuario lo ve dentro de su anticipación.
     $ver('con 30 días, la campana muestra la regla (3 días) y el QR (5 días)', $veLaCampana(USUARIO_LARGO, $kR) && $veLaCampana(USUARIO_LARGO, $kQ));
