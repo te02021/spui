@@ -411,9 +411,10 @@ textarea.is-invalid,
 .spui-item-cuerpo { flex: 1 1 18rem; min-width: 0; }
 .spui-item-cab { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
 .spui-item-titulo { font-weight: 700; font-size: 1.05rem; color: #2b3a4a; overflow-wrap: anywhere; margin: 0; font-family: var(--unraf-font-texto); }
+/* Completo, en los renglones que haga falta (nada de «…»: pedido de Mateo, 18/12/2026;
+   cierre del 23/12). pre-line respeta los saltos de línea del texto. */
 .spui-item-detalle {
-    margin: .25rem 0 .5rem; color: #5b6b7f; font-size: .88rem; overflow-wrap: anywhere;
-    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    margin: .25rem 0 .5rem; color: #5b6b7f; font-size: .88rem; overflow-wrap: anywhere; white-space: pre-line;
 }
 .spui-item-detalle:empty { display: none; }
 .spui-item-cab + .spui-chips { margin-top: .5rem; }
@@ -481,7 +482,7 @@ textarea.is-invalid,
 .spui-chip {
     display: inline-flex; align-items: center; gap: .3rem; max-width: 100%;
     font-size: .78rem; color: #4a5a6b; background: #f4f6f8; border-radius: 6px; padding: .18rem .55rem;
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 1px solid transparent;
+    white-space: normal; overflow-wrap: anywhere; text-align: left; border: 1px solid transparent;
 }
 .spui-chip img { width: .85rem; height: .85rem; opacity: .65; flex-shrink: 0; }
 .spui-chip.is-ok { background: #eaf5e5; color: #2f6d1c; }
@@ -691,11 +692,10 @@ a.spui-paginacion-btn:hover { background: #eef4fa; border-color: #9fb6cc; color:
 .spui-sonido-row .spui-sonido-nombre {
     font-size: .85rem;
     color: #495057;
-    flex-shrink: 0;
+    flex-shrink: 1;
     max-width: 45%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 /* Botón trash de la fila: mismo tratamiento de ícono que el resto del CMS
    (unraf-btn-icon = cuadrado 32×32), sin el texto "Eliminar" que llevan las
@@ -729,9 +729,7 @@ a.spui-paginacion-btn:hover { background: #eef4fa; border-color: #9fb6cc; color:
     color: #495057;
     flex: 1 1 auto;
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 /* Centrado a prueba de balas, igual motivo y misma solución que
    .spui-sonido-row / .spui-sonido-field más arriba: .unraf-btn (width:100%)
@@ -784,8 +782,8 @@ a.spui-paginacion-btn:hover { background: #eef4fa; border-color: #9fb6cc; color:
 }
 .spui-visor-titulo { display: flex; flex-direction: column; min-width: 0; }
 .spui-visor-nombre {
-    font-size: .95rem; font-weight: 700; color: #fff;
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: .95rem; font-weight: 700; color: #fff; line-height: 1.3;
+    overflow-wrap: anywhere;
 }
 .spui-visor-meta { font-size: .78rem; color: rgba(255, 255, 255, .6); }
 
@@ -2276,8 +2274,7 @@ a.spui-paginacion-btn:hover { background: #eef4fa; border-color: #9fb6cc; color:
 .spui-dash-kpi-barra { display: flex; gap: 2px; height: 6px; border-radius: 3px; background: #edf0f3; overflow: hidden; }
 .spui-dash-kpi-barra > span { min-width: 0; }
 .spui-dash-kpi-pie {
-    color: #6c757d; font-size: .78rem; line-height: 1.35; margin-top: auto;
-    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    color: #6c757d; font-size: .78rem; line-height: 1.35; margin-top: auto; overflow-wrap: anywhere;
 }
 .spui-dash-kpi-tipo { display: inline-flex; align-items: center; gap: .25rem; margin-right: .55rem; white-space: nowrap; }
 .spui-dash-kpi-tipo .spui-dash-punto { width: .45rem; height: .45rem; }
@@ -2420,7 +2417,7 @@ a.spui-paginacion-btn:hover { background: #eef4fa; border-color: #9fb6cc; color:
     .spui-dash-metricas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .spui-dash-metrica { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
-.spui-dash-metrica > span { font-size: .78rem; color: #6c757d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.spui-dash-metrica > span { font-size: .78rem; color: #6c757d; overflow-wrap: anywhere; }
 .spui-dash-metrica > strong { font-size: 1rem; color: #2b3a4a; }
 .spui-dash-barra { height: 5px; border-radius: 3px; background: #edf0f3; overflow: hidden; }
 .spui-dash-barra > div { height: 100%; border-radius: 3px; transition: width .4s ease; }
@@ -2681,9 +2678,9 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
 .spui-header-marca:focus-visible, .spui-usuario-btn:focus-visible { outline: 2px solid var(--unraf-amarillo); outline-offset: 3px; border-radius: 6px; }
 
 .spui-usuario-btn {
-    display: inline-flex; align-items: center; gap: .5rem; height: 40px; padding: 0 .55rem 0 .3rem;
-    background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .18); border-radius: 2rem;
-    color: #fff; cursor: pointer; transition: background-color .15s ease; max-width: 16rem;
+    display: inline-flex; align-items: center; gap: .5rem; min-height: 40px; padding: .2rem .55rem .2rem .3rem;
+    background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .18); border-radius: 1.4rem;
+    color: #fff; cursor: pointer; transition: background-color .15s ease; max-width: 20rem;
 }
 .spui-usuario-btn:hover, .spui-usuario-btn[aria-expanded="true"] { background: rgba(255, 255, 255, .2); }
 .spui-avatar {
@@ -2692,7 +2689,7 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
     background: var(--unraf-amarillo); color: #2b3a4a; font-weight: 800; font-size: .8rem; letter-spacing: .02em;
 }
 .spui-avatar-grande { width: 40px; height: 40px; font-size: .95rem; }
-.spui-usuario-nombre { font-size: .85rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.spui-usuario-nombre { font-size: .85rem; font-weight: 600; line-height: 1.2; text-align: left; overflow-wrap: anywhere; }
 .spui-usuario-flecha { width: .75rem; height: .75rem; filter: invert(1); opacity: .8; transition: transform .2s ease; }
 .spui-usuario-btn[aria-expanded="true"] .spui-usuario-flecha { transform: rotate(180deg); }
 /* El menú abre hacia la izquierda, alineado al borde derecho del botón. */
@@ -3112,9 +3109,9 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
 .spui-select { position: relative; }
 .spui-select-nativo { position: absolute; bottom: 0; left: 0; width: 100%; height: 1px; opacity: 0; pointer-events: none; }
 .spui-select-btn { display: flex; align-items: center; gap: .5rem; width: 100%; text-align: left; cursor: pointer; }
-.spui-select-texto { overflow: hidden; color: #2b3a4a; white-space: nowrap; text-overflow: ellipsis; }
+.spui-select-texto { color: #2b3a4a; overflow-wrap: anywhere; }
 .spui-select-texto.is-vacio { color: #7b8794; }
-.spui-select-detalle { flex: 0 1 auto; overflow: hidden; font-size: .8rem; color: #5f6b76; white-space: nowrap; text-overflow: ellipsis; }
+.spui-select-detalle { flex: 0 1 auto; font-size: .8rem; color: #5f6b76; overflow-wrap: anywhere; }
 .spui-select-btn[aria-expanded="true"], .spui-select-btn:focus-visible { border-color: var(--unraf-azul, #446687); outline: 0; box-shadow: 0 0 0 3px rgba(68, 102, 135, .18); }
 .spui-select:has(> select.is-invalid) .spui-select-btn { border-color: var(--unraf-error, #FF223D); }
 .spui-select-panel {
@@ -3234,7 +3231,7 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
 .spui-ver-enlace-icono { flex-shrink: 0; width: 1.35rem; height: 1.35rem; opacity: .75; }
 .spui-ver-enlace-texto { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
 .spui-ver-enlace-etiqueta { font-size: .9rem; font-weight: 600; color: #2b3a4a; }
-.spui-ver-enlace-url { overflow: hidden; font-size: .75rem; color: #5f6b76; white-space: nowrap; text-overflow: ellipsis; }
+.spui-ver-enlace-url { font-size: .75rem; color: #5f6b76; overflow-wrap: anywhere; }
 .spui-ver-icono-btn {
     display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; width: 2.125rem; height: 2.125rem; padding: 0;
     background: #fff; border: 1px solid #d5dbe1; border-radius: .4rem; cursor: pointer; transition: background-color .15s ease, border-color .15s ease;
@@ -3457,7 +3454,7 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
     transition: background-color .15s ease, border-color .15s ease;
 }
 .spui-chip-pantalla:hover { border-color: var(--unraf-azul, #446687); }
-.spui-chip-pantalla-nombre, .spui-chip-pantalla-lugar { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spui-chip-pantalla-nombre, .spui-chip-pantalla-lugar { overflow-wrap: anywhere; }
 .spui-chip-pantalla-nombre { font-size: .9rem; font-weight: 600; color: #2b3a4a; }
 .spui-chip-pantalla-lugar { font-size: .78rem; color: #5f6b76; }
 /* La casilla dibujada: un cuadrado a la izquierda, con la tilde al marcarla. */
