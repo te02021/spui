@@ -75,11 +75,18 @@ En el encabezado de todas las páginas, a la izquierda de tu nombre, hay una **c
 | **El reinicio terminó mal** (urgente si no volvió o volvió con problemas nuevos; atención si no se confirmó o no se pudo hacer) | Un reinicio pedido desde el panel termina con el chip en rojo o ámbar | Alguien toca **Entendido** en el detalle del reinicio: se van el chip y el aviso, para todos | Abrir el chip del reproductor y ver qué pasó |
 | **Se reinició solo** (atención) | El reproductor arrancó más de 2 veces en 24 horas por un fallo del programa o porque se apagó sin cerrar (no cuentan los reinicios pedidos desde el panel ni las actualizaciones). El aviso lista cada uno, con su hora | En las últimas 24 horas quedan 2 o menos | Si todos fueron apagados sin cerrar, revisar la fuente y el enchufe; si no, el Historial |
 
-Todos los avisos de pantallas, playlists, reglas y reinicios se abren y se cierran **en el momento en que se guarda el cambio** que los provoca o los resuelve, sin esperar.
+| **Una regla termina** (atención) | Una regla de Programación activa termina dentro de tu anticipación (de entrada, 7 días) | Se le cambia la fecha de fin, se desactiva o se elimina | Si tiene que seguir, cambiarle la fecha de fin |
+| **Un QR o un cronograma vence** (atención) | Un QR con fecha de vencimiento, o un cronograma con fin de vigencia, que se está mostrando (está en una playlist que usa una pantalla o una regla), vence dentro de tu anticipación | Se le cambia la fecha | Si tiene que seguir, cambiarle la fecha en Contenidos |
+| **Terminó / venció** (atención) | Lo anterior, cuando llega la fecha: el aviso de «termina» o «vence» se va y aparece este, nuevo y sin leer | A los 7 días, o antes si se cambia la fecha, se desactiva o se borra | Si tenía que seguir, cambiarle la fecha |
+| **Alerta activa hace mucho** (atención) | Una alerta lleva más de 12 horas activa y no tiene vencimiento | Se desactiva | Si ya no hace falta, desactivarla |
+| **Alerta por terminar** (informativo) | Una alerta activa vence en menos de una hora | Vence, se desactiva o se le cambia el vencimiento | Si tiene que seguir, cambiarle el vencimiento |
+
+Todos los avisos de pantallas, playlists, reglas, contenidos, alertas y reinicios se abren y se cierran **en el momento en que se guarda el cambio** que los provoca o los resuelve, sin esperar. Lo que no está en uso (una regla desactivada, un QR que no está en ninguna playlist que se muestre) vence sin avisar.
 
 **Elegir qué te aparece** (desde el 22/12/2026): en el menú de tu nombre, **Ajustes de notificaciones** (también el botón del mismo nombre en la página Avisos y el enlace al pie de la campana). Son sólo tuyos: no cambian lo que ven los demás.
 
-- **Qué te aparece en la campana:** Sí o No para cada tipo — Conexión de reproductores, Pantallas sin contenido, Temperatura y rendimiento, Problemas que informa la Pi, Seguridad, Sistema, Programación y Acciones remotas. De entrada están todos en Sí.
+- **Qué te aparece en la campana:** Sí o No para cada tipo — Conexión de reproductores, Pantallas sin contenido, Temperatura y rendimiento, Problemas que informa la Pi, Seguridad, Sistema, Programación, Contenidos y QR, Alertas y Acciones remotas.
+- **Lo que vence:** cuántos días antes de que termine una regla, o venza un QR o un cronograma que se está mostrando, te aparece el aviso (de 1 a 30; de entrada, 7). Lo que ya venció te aparece igual. De entrada están todos en Sí.
 - **De qué edificios:** **Todos los edificios**, o **Sólo estos edificios** y tocar los que te interesan (al menos uno: si no, al guardar la página se abre en ese lugar, con el aviso debajo de la lista, y no se guarda nada).
 - Los avisos que no son de ningún edificio (las tareas automáticas detenidas, una clave inválida, un reproductor sin pantallas) **te aparecen siempre**.
 - Un edificio se puede borrar aunque alguien lo tenga elegido: deja de contar en sus ajustes, y si era el único que había elegido, pasa a ver **todos los edificios**.

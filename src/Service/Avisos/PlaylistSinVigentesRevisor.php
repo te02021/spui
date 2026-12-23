@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace SPUI\Service\Avisos;
 
 use DateTimeImmutable;
-use SPUI\Entity\Playlist;
-use SPUI\Repository\PantallaRepository;
-use SPUI\Repository\ProgramacionRepository;
+use SPUI\Service\PlaylistsEnUsoService;
 
 /**
  * Una playlist en uso que no tiene nada para mostrar: vacía, o con todos sus
@@ -17,46 +15,22 @@ use SPUI\Repository\ProgramacionRepository;
  */
 final class PlaylistSinVigentesRevisor implements RevisorAvisos
 {
-    use DatosPantallaTrait;
-
     public const TIPO = 'playlist_sin_vigentes';
 
-    public function __construct(
-        private readonly PantallaRepository $pantallas,
-        private readonly ProgramacionRepository $programaciones,
-    ) {
+    public function __construct(private readonly PlaylistsEnUsoService $enUso)
+    {
     }
 
     public function tipo(): string { return self::TIPO; }
 
     public function revisar(DateTimeImmutable $ahora): iterable
     {
-        /** @var array<int, array{playlist: Playlist, usos: list<string>, edificios: array<string, ?int>}> $enUso */
-        $enUso = [];
-        $anotar = function (Playlist $pl, string $uso, ?int $edificio) use (&$enUso): void {
-            $enUso[$pl->getId()] ??= ['playlist' => $pl, 'usos' => [], 'edificios' => []];
-            $enUso[$pl->getId()]['usos'][] = $uso;
-            $enUso[$pl->getId()]['edificios'][(string) $edificio] = $edificio;
-        };
-        foreach ($this->pantallas->findAll() as $p) {
-            if ($p->isActiva() && $p->getPlaylistFallback() !== null) {
-                $anotar($p->getPlaylistFallback(), 'el respaldo de «' . $p->getNombre() . '»', self::edificioDePantalla($p));
-            }
-        }
-        foreach ($this->programaciones->findAll() as $r) {
-            if ($r->getPlaylist() !== null && self::reglaEnJuego($r, $ahora)) {
-                $anotar($r->getPlaylist(), 'una regla para ' . self::alcanceDe($r), self::edificioDeRegla($r));
-            }
-        }
-
-        foreach ($enUso as ['playlist' => $pl, 'usos' => $usos, 'edificios' => $edificios]) {
+        foreach ($this->enUso->enUso($ahora) as ['playlist' => $pl, 'usos' => $usos, 'edificios' => $edificios]) {
             if ($pl->getItemsVigentes($ahora) !== []) {
                 continue;
             }
             $n = $pl->getItems()->count();
-            // De un solo edificio, se filtra por él; si se usa en varios (o en
-            // una regla para todas), lo ve todo el mundo.
-            $edificio = count($edificios) === 1 ? array_values($edificios)[0] : null;
+            $edificio = PlaylistsEnUsoService::edificioUnico($edificios);
             yield new AvisoDetectado(
                 clave: self::TIPO . ':' . $pl->getId(),
                 categoria: 'sin_contenido',

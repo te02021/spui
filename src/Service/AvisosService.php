@@ -124,7 +124,11 @@ final class AvisosService
     /** Cuántos avisos abiertos hay que este usuario no ve por sus preferencias (para decírselo en la campana). */
     public function ocultosPara(int $usuarioId): int
     {
-        return count($this->avisos->visibles()) - count($this->panelPara($usuarioId));
+        // Un «vence pronto» más lejos que la anticipación de este usuario no
+        // está oculto: todavía no le toca (etapa 6b-2).
+        $pref = $this->preferencias->paraUsuario($usuarioId);
+        return count(array_filter($this->avisos->visibles(),
+            fn(Aviso $a) => !$this->preferencias->visiblePara($a, $pref) && !$this->preferencias->todaviaNo($a, $pref)));
     }
 
     /** @return array{no_leidos: int, urgentes: int, v: int} lo que muestra el número de la campana */
@@ -228,6 +232,7 @@ final class AvisosService
             ->setDetalle($d->detalle)
             ->setEnlace($d->ruta, $d->rutaParametros)
             ->setEntidad($d->entidadTipo, $d->entidadId)
-            ->setEdificioId($d->edificioId);
+            ->setEdificioId($d->edificioId)
+            ->setVenceEn($d->venceEn);
     }
 }

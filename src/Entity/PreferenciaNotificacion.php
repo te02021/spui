@@ -22,6 +22,9 @@ use SPUI\Repository\PreferenciaNotificacionRepository;
 #[ORM\UniqueConstraint(name: 'uniq_preferencia_usuario', columns: ['usuario_id'])]
 class PreferenciaNotificacion
 {
+    public const ANTICIPACION_DEFECTO = 7;
+    public const ANTICIPACION_MAXIMA = 30;
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column(type: 'integer', options: ['unsigned' => true])]
@@ -39,6 +42,10 @@ class PreferenciaNotificacion
     #[ORM\Column(type: 'json', nullable: true)]
     private ?array $ambitoEdificios = null;
 
+    /** Días antes de que venza una regla, un QR o un contenido en que aparece su aviso (etapa 6b-2). */
+    #[ORM\Column(type: 'smallint', options: ['default' => self::ANTICIPACION_DEFECTO])]
+    private int $anticipacionDias = self::ANTICIPACION_DEFECTO;
+
     #[ORM\Column]
     private DateTimeImmutable $actualizadoEn;
 
@@ -51,6 +58,18 @@ class PreferenciaNotificacion
     public function getId(): ?int { return $this->id; }
     public function getUsuarioId(): int { return $this->usuarioId; }
     public function getActualizadoEn(): DateTimeImmutable { return $this->actualizadoEn; }
+
+    public function getAnticipacionDias(): int { return $this->anticipacionDias; }
+
+    /** Acepta null y lo ignora: el form mapea antes de validar (docs/archivo/auditorias.md §3.2). */
+    public function setAnticipacionDias(?int $dias): static
+    {
+        if ($dias !== null) {
+            $this->anticipacionDias = max(1, min(self::ANTICIPACION_MAXIMA, $dias));
+            $this->actualizadoEn = new DateTimeImmutable();
+        }
+        return $this;
+    }
 
     public function verEnCampana(string $categoria): bool
     {

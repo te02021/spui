@@ -149,6 +149,8 @@ Verificados contra código. Si algo "deja de andar", empezar por acá.
 
 34. **La campana también avisa de pantallas sin nada para mostrar, playlists vacías en uso, reglas que no llegan a ninguna pantalla, reproductores que no actualizan su contenido y reinicios que terminaron mal o inesperados** (etapa 6b-1, desde el 22/12/2026). Lo que se guarda en el panel se revisa en el momento (`RevisionAvisosAlGuardar`, en `kernel.terminate`), no al minuto. «Pantalla sin contenido» usa `ContenidoPantallaService`, el mismo criterio que el sync: si alguien dice que el aviso miente, el TV muestra lo mismo. Ver `06` §6.4.
 
+35. **Los vencimientos se avisan con la anticipación de cada usuario** (etapa 6b-2, desde el 23/12/2026): una regla, un QR o un cronograma **en uso** que vence se abre con la anticipación más larga de alguien (`Aviso::venceEn`) y cada uno lo ve dentro de la suya (Ajustes de notificaciones → Lo que vence, 7 días por defecto). Si alguien dice que «a otro le apareció y a mí no», mirar primero su anticipación. Al vencer llega otro aviso, «venció», que dura 7 días. Ver `06` §6.4.
+
 ---
 
 ## 4. Convención de placeholders — no escribir IPs concretas

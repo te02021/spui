@@ -116,6 +116,9 @@ class AvisoRepository extends ServiceEntityRepository
             if (!$mio->todosLosEdificios()) {
                 $qb->andWhere('(a.edificioId IS NULL OR a.edificioId IN (:mios))')->setParameter('mios', $mio->getAmbitoEdificios());
             }
+            // Un «vence pronto» más lejos que su anticipación todavía no le toca (6b-2).
+            $qb->andWhere('(a.venceEn IS NULL OR a.venceEn <= :limiteVence)')
+                ->setParameter('limiteVence', new \DateTimeImmutable('+' . $mio->getAnticipacionDias() . ' days'));
         }
         if ($q !== '') {
             $qb->andWhere('(a.titulo LIKE :q OR a.detalle LIKE :q)')->setParameter('q', '%' . addcslashes($q, '%_\\') . '%');

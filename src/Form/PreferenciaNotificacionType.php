@@ -12,12 +12,14 @@ use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
+use Symfony\Component\Form\Extension\Core\Type\IntegerType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\Form\FormEvent;
 use Symfony\Component\Form\FormEvents;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Constraints\Range;
 
 /**
  * Las preferencias de avisos de un usuario (diciembre 2026, etapa 5): qué
@@ -61,6 +63,24 @@ final class PreferenciaNotificacionType extends AbstractType
                 'em'           => 'SPUI',
                 'choice_label' => fn(Edificio $e) => $e->getNombre(),
                 'choice_value' => fn(?Edificio $e) => $e?->getId(),
+            ])
+            // Etapa 6b-2: cuántos días antes aparece lo que vence.
+            ->add('anticipacionDias', IntegerType::class, [
+                'label'           => 'Avisarme',
+                'label_attr'      => ['class' => 'unraf-form-label'],
+                'invalid_message' => 'Ingresá una cantidad entera de días, sin decimales.',
+                'attr'            => [
+                    'class'     => 'unraf-form-control',
+                    'min'       => 1,
+                    'max'       => PreferenciaNotificacion::ANTICIPACION_MAXIMA,
+                    'step'      => 1,
+                    'inputmode' => 'numeric',
+                    'data-spui-entero' => '1',
+                ],
+                'constraints'     => [
+                    new NotBlank(message: 'Indicá con cuántos días de anticipación.'),
+                    new Range(notInRangeMessage: 'Elegí entre {{ min }} y {{ max }} días.', min: 1, max: PreferenciaNotificacion::ANTICIPACION_MAXIMA),
+                ],
             ]);
         // Los edificios ya elegidos los marca el controller (setData), con los
         // Edificio de la base.

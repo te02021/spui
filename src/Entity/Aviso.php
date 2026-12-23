@@ -110,6 +110,14 @@ class Aviso
     #[ORM\Column(type: 'text', nullable: true)]
     private ?string $silenciadoMotivo = null;
 
+    /**
+     * Cuándo vence lo que avisa (etapa 6b-2): una regla, un QR o un contenido.
+     * Con fecha futura es un «vence pronto»: cada usuario lo ve recién dentro
+     * de su anticipación (PreferenciasService::todaviaNo()). Null en los demás.
+     */
+    #[ORM\Column(nullable: true)]
+    private ?DateTimeImmutable $venceEn = null;
+
     public function __construct(string $tipo, string $clave, DateTimeImmutable $abiertoEn)
     {
         $this->tipo = $tipo;
@@ -135,6 +143,8 @@ class Aviso
     public function setEntidad(?string $tipo, ?int $id): static { $this->entidadTipo = $tipo; $this->entidadId = $id; return $this; }
 
     public function getEdificioId(): ?int { return $this->edificioId; }
+    public function getVenceEn(): ?DateTimeImmutable { return $this->venceEn; }
+    public function setVenceEn(?DateTimeImmutable $v): static { $this->venceEn = $v; return $this; }
     public function setEdificioId(?int $id): static { $this->edificioId = $id; return $this; }
 
     public function getTitulo(): string { return $this->titulo; }

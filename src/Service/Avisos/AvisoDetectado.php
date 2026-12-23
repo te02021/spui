@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SPUI\Service\Avisos;
 
+use DateTimeImmutable;
 use SPUI\Entity\Aviso;
 
 /**
@@ -25,6 +26,8 @@ final class AvisoDetectado
         public readonly ?string $entidadTipo = null,
         public readonly ?int $entidadId = null,
         public readonly ?int $edificioId = null,
+        /** Cuándo vence lo que avisa (6b-2): futuro es «vence pronto», y cada usuario lo ve dentro de su anticipación. */
+        public readonly ?DateTimeImmutable $venceEn = null,
     ) {
         if (!isset(Aviso::CATEGORIAS[$categoria]) || !isset(Aviso::NIVELES[$nivel])) {
             throw new \InvalidArgumentException(sprintf('Aviso %s: categoría o nivel desconocido (%s, %s).', $clave, $categoria, $nivel));

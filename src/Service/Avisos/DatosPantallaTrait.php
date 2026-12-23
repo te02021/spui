@@ -6,6 +6,7 @@ namespace SPUI\Service\Avisos;
 
 use SPUI\Entity\Pantalla;
 use SPUI\Entity\Programacion;
+use SPUI\Service\PlaylistsEnUsoService;
 
 /**
  * Lo que comparten los revisores de pantallas, playlists y reglas (diciembre
@@ -31,33 +32,19 @@ trait DatosPantallaTrait
         return ['spui_cms_pantallas_index', ['q' => $p->getNombre()]];
     }
 
-    /** A qué apunta una regla, en palabras: «la pantalla «Aula 3»», «todas las pantallas»… */
+    /** A qué apunta una regla, en palabras (PlaylistsEnUsoService::alcanceDe). */
     private static function alcanceDe(Programacion $r): string
     {
-        if ($r->getPantalla() !== null) {
-            return 'la pantalla «' . $r->getPantalla()->getNombre() . '»';
-        }
-        if ($r->getUbicacion() !== null) {
-            $u = $r->getUbicacion();
-            return 'la ubicación «' . implode(' · ', array_filter([$u->getEdificio()->getNombre(), $u->getSector()])) . '»';
-        }
-        if ($r->getEdificio() !== null) {
-            return 'el edificio «' . $r->getEdificio()->getNombre() . '»';
-        }
-        return 'todas las pantallas';
+        return PlaylistsEnUsoService::alcanceDe($r);
     }
 
-    /** El edificio al que apunta una regla, o null si es de todas. */
     private static function edificioDeRegla(Programacion $r): ?int
     {
-        return $r->getPantalla()?->getUbicacion()->getEdificio()->getId()
-            ?? $r->getUbicacion()?->getEdificio()->getId()
-            ?? $r->getEdificio()?->getId();
+        return PlaylistsEnUsoService::edificioDeRegla($r);
     }
 
-    /** Si una regla sigue en juego: activa y sin terminar (su fecha de fin no pasó). */
     private static function reglaEnJuego(Programacion $r, \DateTimeImmutable $ahora): bool
     {
-        return $r->isActivo() && ($r->getFechaFin() === null || $r->getFechaFin()->format('Y-m-d') >= $ahora->format('Y-m-d'));
+        return PlaylistsEnUsoService::reglaEnJuego($r, $ahora);
     }
 }

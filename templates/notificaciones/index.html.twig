@@ -20,8 +20,10 @@
     seguridad: 'Pedidos con una clave que no es válida.',
     sistema: 'Las tareas automáticas del servidor detenidas.',
     sin_contenido: 'Una pantalla que en su horario no tiene nada para mostrar, sin playlist de respaldo, o una playlist en uso sin contenidos vigentes.',
-    programacion: 'Una regla activa que no llega a ninguna pantalla activa.',
+    programacion: 'Una regla activa que termina pronto, que ya terminó o que no llega a ninguna pantalla activa.',
     acciones: 'Un reinicio pedido desde el panel que no volvió, terminó con problemas nuevos o no se pudo confirmar.',
+    contenidos: 'Un QR o un cronograma en uso que vence pronto, o que ya venció.',
+    alertas: 'Una alerta activa hace más de 12 horas sin vencimiento, o que termina en menos de una hora.',
 } %}
 
 {% block body %}
@@ -57,6 +59,25 @@
                 </div>
             {% endfor %}
         </div>
+    </div>
+</section>
+
+<section class="spui-ver-seccion" aria-labelledby="spui-notif-vence">
+    <h5 class="spui-ver-titulo" id="spui-notif-vence">Lo que vence</h5>
+    {# Etapa 6b-2: la anticipación de los avisos de reglas, QR y cronogramas. #}
+    <div class="spui-ver-bloque spui-form-fila spui-form-fila-sync">
+        <div data-spui-campo>
+            {{ form_label(form.anticipacionDias) }}
+            <div class="spui-input-with-addon">
+                {{ form_widget(form.anticipacionDias) }}
+                <span class="spui-input-addon spui-input-unidad">días antes</span>
+            </div>
+            {% for e in form.anticipacionDias.vars.errors %}<p class="spui-campo-error">{{ e.message }}</p>{% endfor %}
+        </div>
+        <p class="spui-form-explica">
+            Cuántos días antes de que termine una regla de Programación, o venza un QR o un cronograma que se está
+            mostrando, te aparece el aviso (de 1 a 30). Cuando vence, te avisa de nuevo.
+        </p>
     </div>
 </section>
 

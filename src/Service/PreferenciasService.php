@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SPUI\Service;
 
+use DateTimeImmutable;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\Persistence\ManagerRegistry;
 use SPUI\Entity\Aviso;
@@ -31,7 +32,7 @@ final class PreferenciasService
      * sólo esas se ofrecen en la página (decisión del 22/12). La etapa 6b-1
      * sumó «Pantallas sin contenido», «Programación» y «Acciones remotas».
      */
-    public const CATEGORIAS_CON_AVISOS = ['conexion', 'sin_contenido', 'rendimiento', 'problemas_pi', 'seguridad', 'sistema', 'programacion', 'acciones'];
+    public const CATEGORIAS_CON_AVISOS = ['conexion', 'sin_contenido', 'rendimiento', 'problemas_pi', 'seguridad', 'sistema', 'programacion', 'contenidos', 'alertas', 'acciones'];
 
     public function __construct(
         private readonly PreferenciaNotificacionRepository $repo,
@@ -69,11 +70,33 @@ final class PreferenciasService
 
     public function visiblePara(Aviso $aviso, PreferenciaNotificacion $p): bool
     {
-        if (!$p->verEnCampana($aviso->getCategoria())) {
+        if ($this->todaviaNo($aviso, $p) || !$p->verEnCampana($aviso->getCategoria())) {
             return false;
         }
         $edificio = $aviso->getEdificioId();
         return $edificio === null || $p->todosLosEdificios() || in_array($edificio, $p->getAmbitoEdificios(), true);
+    }
+
+    /**
+     * Un «vence pronto» (etapa 6b-2) se abre con la anticipación más larga
+     * que tenga alguien; cada usuario lo ve recién dentro de la suya. Lo que
+     * ya venció se ve siempre.
+     */
+    public function todaviaNo(Aviso $aviso, PreferenciaNotificacion $p, ?DateTimeImmutable $ahora = null): bool
+    {
+        $vence = $aviso->getVenceEn();
+        if ($vence === null) {
+            return false;
+        }
+        $ahora ??= new DateTimeImmutable();
+        return $vence > $ahora->modify('+' . $p->getAnticipacionDias() . ' days');
+    }
+
+    /** La anticipación más larga entre todos: con ella se abren los «vence pronto». Quien nunca guardó, 7 días. */
+    public function anticipacionMaxima(): int
+    {
+        $max = (int) $this->doctrine->getConnection('spui')->fetchOne('SELECT MAX(anticipacion_dias) FROM preferencia_notificacion');
+        return max(PreferenciaNotificacion::ANTICIPACION_DEFECTO, min(PreferenciaNotificacion::ANTICIPACION_MAXIMA, $max));
     }
 
     public function guardar(PreferenciaNotificacion $p): void

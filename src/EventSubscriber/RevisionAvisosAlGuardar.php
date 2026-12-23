@@ -9,20 +9,27 @@ use Doctrine\ORM\Event\OnFlushEventArgs;
 use Doctrine\ORM\Events;
 use Doctrine\ORM\UnitOfWork;
 use Psr\Log\LoggerInterface;
+use SPUI\Entity\AlertaEmergencia;
+use SPUI\Entity\CodigoQr;
 use SPUI\Entity\ComandoReproductor;
 use SPUI\Entity\Contenido;
 use SPUI\Entity\Edificio;
 use SPUI\Entity\Pantalla;
 use SPUI\Entity\Playlist;
 use SPUI\Entity\PlaylistItem;
+use SPUI\Entity\PreferenciaNotificacion;
 use SPUI\Entity\Programacion;
 use SPUI\Entity\ProgramacionEnergetica;
 use SPUI\Entity\Reproductor;
 use SPUI\Entity\Ubicacion;
+use SPUI\Service\Avisos\AlertaLargaRevisor;
+use SPUI\Service\Avisos\AlertaVenceRevisor;
+use SPUI\Service\Avisos\ContenidoVenceRevisor;
 use SPUI\Service\Avisos\PantallaSinContenidoRevisor;
 use SPUI\Service\Avisos\PantallaSinRespaldoRevisor;
 use SPUI\Service\Avisos\PlaylistSinVigentesRevisor;
 use SPUI\Service\Avisos\ReglaSinPantallasRevisor;
+use SPUI\Service\Avisos\ReglaVenceRevisor;
 use SPUI\Service\Avisos\ReinicioResultadoRevisor;
 use SPUI\Service\Avisos\ReproductorSinActualizarRevisor;
 use SPUI\Service\AvisosService;
@@ -48,9 +55,12 @@ final class RevisionAvisosAlGuardar
 {
     /** Lo que decide qué muestra una pantalla, o a qué pantallas llega algo. */
     private const DE_CONTENIDO = [Pantalla::class, Playlist::class, PlaylistItem::class, Programacion::class,
-        Contenido::class, ProgramacionEnergetica::class, Ubicacion::class, Edificio::class];
+        Contenido::class, CodigoQr::class, ProgramacionEnergetica::class, Ubicacion::class, Edificio::class];
     private const TIPOS_DE_CONTENIDO = [PantallaSinContenidoRevisor::TIPO, PantallaSinRespaldoRevisor::TIPO,
-        PlaylistSinVigentesRevisor::TIPO, ReglaSinPantallasRevisor::TIPO];
+        PlaylistSinVigentesRevisor::TIPO, ReglaSinPantallasRevisor::TIPO, ReglaVenceRevisor::TIPO, ContenidoVenceRevisor::TIPO];
+    /** Una anticipación más larga abre antes los «vence pronto» de todos (etapa 6b-2). */
+    private const TIPOS_DE_VENCIMIENTO = [ReglaVenceRevisor::TIPO, ContenidoVenceRevisor::TIPO];
+    private const TIPOS_DE_ALERTAS = [AlertaLargaRevisor::TIPO, AlertaVenceRevisor::TIPO];
 
     /** @var array<string, true> */
     private array $tipos = [];
@@ -92,6 +102,18 @@ final class RevisionAvisosAlGuardar
 
     private function anotar(object $e, UnitOfWork $uow): void
     {
+        if ($e instanceof AlertaEmergencia) {
+            foreach (self::TIPOS_DE_ALERTAS as $t) {
+                $this->tipos[$t] = true;
+            }
+            return;
+        }
+        if ($e instanceof PreferenciaNotificacion) {
+            foreach (self::TIPOS_DE_VENCIMIENTO as $t) {
+                $this->tipos[$t] = true;
+            }
+            return;
+        }
         if ($e instanceof ComandoReproductor) {
             $this->tipos[ReinicioResultadoRevisor::TIPO] = true;
             return;

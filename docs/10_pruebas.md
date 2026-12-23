@@ -1333,7 +1333,7 @@ Si en vez de pasar la Pi a la PC (§6.2, pasos 3 a 5) se lleva la rama a la VM, 
    for r in sync eventos; do curl -s -o /dev/null -w "$r %{http_code}\n" -X POST https://<nombre_vm>.<tailnet>.ts.net/Intranet/public/api/spui/reproductores/$r; done
    ```
    Los dos tienen que dar `401`. Un `302` en `eventos` es que falta el paso 3. En el panel (Ctrl+F5): Reproductores → **Más** tiene **Historial**, **Reiniciar reproductor** y **Reiniciar equipo**.
-5. **La Pi,** que sigue apuntando a la VM: §6.2, pasos 1 y 2 (`deploy.ps1` y comprobar `spui-reiniciar`). A los dos minutos, en el Historial de `spui-pi-01` en la VM aparece «Arrancó…». Después, §6.3 a §6.5 y §6.8 a §6.12 en el panel de la VM.
+5. **La Pi,** que sigue apuntando a la VM: §6.2, pasos 1 y 2 (`deploy.ps1` y comprobar `spui-reiniciar`). A los dos minutos, en el Historial de `spui-pi-01` en la VM aparece «Arrancó…». Después, §6.3 a §6.5 y §6.8 a §6.13 en el panel de la VM.
 6. **Volver la VM al piloto:**
    ```bash
    cd /var/www/html/Intranet/apps/spui
@@ -1431,7 +1431,21 @@ Lo que **no** se prueba acá: un TV con el volumen del TV en 0 o muteado sigue m
 
 **Qué no prueba:** «Da señal pero no actualiza su contenido» (en la Pi real hace falta que el heartbeat llegue y el sync no, y eso no se puede provocar sin tocar el servidor), «no confirmó» y «no se pudo», y que la revisión del minuto no duplica nada; los cubre `tools/verificacion/avisos_contenido.php`, que además pasa por el sync real.
 
-### 6.13. Si algo no anda
+### 6.13. Vencimientos y alertas en la campana (etapa 6b-2)
+
+**Qué demuestra:** que la campana avisa antes de que termine una regla o venza un QR que se está mostrando, con la anticipación que elige cada usuario, que avisa de nuevo cuando vence, y que avisa de una alerta por terminar.
+
+1. **La VM:** `tools\despliegue\Llevar a la VM.cmd` (`11` §1.1). Hay una migración (`Version20261223113413`: `aviso.vence_en` y `preferencia_notificacion.anticipacion_dias`); el Resumen la nombra en «Migraciones». No cambió el cliente de la Pi: el script dice que no hace falta llevarlo.
+2. **Preparación:** el panel de la VM en dos navegadores, Ctrl+F5. En **Ajustes de notificaciones**, los **10 tipos** (se suman **Contenidos y QR** y **Alertas**) y la sección **Lo que vence**, con **7** días antes.
+3. **Un QR que vence pronto.** En Contenidos, un QR que se esté mostrando en el TV de `spui-pi-01` (está en su playlist de respaldo o en una regla en horario): **Editar**, **Vence el** dentro de 3 días, **Guardar** (y confirmar el aviso de qué va a pasar). En el momento, en las dos campanas: «El QR «‹título›» vence el ‹día› ‹dd/mm› a las ‹hh:mm›» (Atención, **Contenidos y QR**), con «Está en «‹playlist›» (…)».
+4. **La anticipación es de cada uno.** En la PC, **Ajustes de notificaciones → Avisarme: 2** días antes, **Guardar**: el aviso se va de la campana de la PC, y el pie **no** lo cuenta como oculto; en el celular sigue. Volver a **7** y **Guardar**: vuelve.
+5. **Al vencer, avisa de nuevo.** En el mismo QR, **Vence el** dentro de **3 minutos**, **Guardar**: el aviso pasa a esa hora. A esa hora (en el minuto siguiente), el aviso «vence» se va y aparece «El QR «‹título›» venció el …», **nuevo y sin leer**, y el QR deja de verse en el TV. **Quitar el vencimiento** del QR (dejar **Vence el** vacío) y **Guardar**: el aviso se va y el QR vuelve al TV.
+6. **Una regla que termina.** En Programación, una regla nueva para la pantalla de `spui-pi-01`, con una playlist con contenidos, desde hoy y **hasta pasado mañana**, **Guardar**. En el momento: «La regla de «‹playlist›» termina el ‹día› ‹dd/mm›» (Atención, **Programación**). **Eliminar** la regla: se va.
+7. **Una alerta por terminar.** En Alertas, una alerta para la pantalla de `spui-pi-01` con **Vence el** dentro de **30 minutos** (confirmar el aviso), y activarla (el TV la muestra). En el momento: «La alerta «‹título›» termina a las ‹hh:mm›» (**Informativo**, **Alertas**). **Desactivarla**: el aviso se va y el TV vuelve a lo suyo.
+
+**Qué no prueba:** «alerta activa hace más de 12 horas», que un «venció» se cierre solo a los 7 días, que lo que no está en uso no avise, ni «Según mis ajustes» con la anticipación en la página Avisos; los cubre `tools/verificacion/avisos_vencimientos.php`.
+
+### 6.14. Si algo no anda
 
 | Qué pasa | Qué mirar |
 |---|---|
