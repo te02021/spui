@@ -88,11 +88,10 @@ Todos los avisos de pantallas, playlists, reglas, contenidos, alertas y reinicio
 - **Qué te aparece en la campana:** Sí o No para cada tipo — Conexión de reproductores, Pantallas sin contenido, Temperatura y rendimiento, Problemas que informa la Pi, Seguridad, Sistema, Programación, Contenidos y QR, Alertas y Acciones remotas.
 - **Lo que vence:** cuántos días antes de que termine una regla, o venza un QR o un cronograma que se está mostrando, te aparece el aviso (de 1 a 30; de entrada, 7). Lo que ya venció te aparece igual.
 - **Correo** (desde el 23/12/2026). De entrada no te llega ninguno: lo activás vos.
-  - **Recibir correos:** el primer filtro. Te llegan a tu correo de la intranet, que se muestra ahí.
+  - **Recibir correos:** el primer filtro. Te llegan a tu correo de la intranet, que se muestra ahí. Con **Sí** se despliega debajo, en la misma tarjeta, todo lo demás; con **No** se repliega, y lo que elegiste queda guardado.
   - **Lo urgente, en el momento:** una desconexión o un problema que requiere atención ya te llega apenas pasa. Si pasan varios juntos, en un solo correo.
   - **Reporte diario:** a la hora y los días que elijas. Trae lo que requiere atención, lo que vence, lo que pasó en las últimas 24 horas y el estado de los reproductores; si no hay nada, te llega igual, diciendo que está todo en orden.
   - **Qué tipos te llegan por correo:** los mismos tipos que la campana, elegidos aparte. Los edificios de arriba valen también para el correo.
-  - **Enviarme el reporte de hoy** (aparece con el correo activado y guardado): te manda el reporte ahora, para ver cómo llega. El de tu horario sale igual.
   - Si dice que el envío de correos todavía no está activado en el servidor, lo que elijas se guarda y se aplica cuando se active. De entrada están todos en Sí.
 - **De qué edificios:** **Todos los edificios**, o **Sólo estos edificios** y tocar los que te interesan (al menos uno: si no, al guardar la página se abre en ese lugar, con el aviso debajo de la lista, y no se guarda nada).
 - Los avisos que no son de ningún edificio (las tareas automáticas detenidas, una clave inválida, un reproductor sin pantallas) **te aparecen siempre**.

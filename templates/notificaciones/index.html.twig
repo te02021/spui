@@ -194,16 +194,6 @@
                         {% endfor %}
                     </div>
                     <p class="spui-ver-nota">Valen para lo urgente y para el reporte diario. Los edificios de arriba también.</p>
-                    {% if correo_servidor and correo_guardado %}
-                        <button type="button" class="unraf-btn spui-btn-back mt-2"
-                                data-spui-action="{{ path('spui_cms_notificaciones_reporte_prueba') }}"
-                                data-spui-title="Enviarme el reporte de hoy"
-                                data-spui-message="Te mandamos ahora el reporte de hoy a {{ email }}, para ver cómo llega. El de tu horario sale igual."
-                                data-spui-variant="activar"
-                                data-spui-confirm-label="Enviar">
-                            <img src="{{ asset('unraf-ui/icons/envelope-simple.svg') }}" class="spui-action-icon" alt=""> Enviarme el reporte de hoy
-                        </button>
-                    {% endif %}
                 </div>
             </div>
         </div>

@@ -125,7 +125,7 @@ El correo (etapa 8, `06` §6.4) sale sólo con el interruptor del servidor encen
    ```
    `SPUI_CORREO_REMITENTE` sólo si no es `intranet@unraf.edu.ar`.
 3. `sudo -u www-data php bin/console cache:clear --id=spui` y `sudo systemctl restart spui-telemetria`.
-4. **Comprobar:** en Ajustes de notificaciones ya no dice que el envío no está activado; con «Recibir correos: Sí» guardado, **Enviarme el reporte de hoy** llega en unos minutos. En `journalctl -u spui-telemetria`, las líneas «Correo: …».
+4. **Comprobar:** en Ajustes de notificaciones ya no dice que el envío no está activado; con «Recibir correos: Sí» y el reporte diario a una hora cercana, llega a esa hora. En `journalctl -u spui-telemetria`, las líneas «Correo: …».
 
 **Apagarlo:** `'SPUI_CORREO_ACTIVO' => '0'` (o sacar la línea), `cache:clear` y reiniciar `spui-telemetria`. Mientras está apagado no sale nada ni se acumula: al volver a encenderlo no llega lo que pasó en el medio.
 

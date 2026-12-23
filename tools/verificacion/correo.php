@@ -127,10 +127,6 @@ try {
     $datos = $correo->contenidoDiario($pref, new DateTimeImmutable());
     $ver('lo cerrado en las últimas 24 horas va en «lo que pasó»', count(array_filter($datos['pasado'], fn($f) => str_starts_with($f['titulo'], MARCA))) >= 5);
 
-    // 3. «Enviarme el reporte de hoy», desde Ajustes.
-    $enviados = [];
-    $error = $correo->enviarDiarioAhora($uid);
-    $ver('el reporte de prueba sale y dice que es de prueba', $error === null && str_ends_with($enviados[0]['asunto'] ?? '', '(prueba)'));
 
     // 4. Errores: una copia del servicio con una casilla que no es un correo.
     $ref = new ReflectionClass($correo);

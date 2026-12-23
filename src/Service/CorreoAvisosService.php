@@ -120,28 +120,6 @@ final class CorreoAvisosService
     }
 
     /**
-     * El reporte de hoy, ahora, para quien lo pide desde Ajustes (para ver
-     * cómo le llega). No cuenta como el diario: el de su hora sale igual.
-     *
-     * @return string|null null si salió; si no, por qué, para el usuario
-     */
-    public function enviarDiarioAhora(int $usuarioId): ?string
-    {
-        if (!$this->activo) {
-            return 'El envío de correos todavía no está activado en este servidor.';
-        }
-        $destino = $this->destinatario($usuarioId);
-        if ($destino === null) {
-            return 'No encontramos un correo de la intranet para tu usuario.';
-        }
-        $pref = $this->preferencias->paraUsuario($usuarioId);
-        $ahora = new DateTimeImmutable();
-        $datos = $this->contenidoDiario($pref, $ahora);
-        $error = $this->enviar($destino, $this->asuntoDiario($datos, $ahora) . ' (prueba)', 'diario.html.twig', $datos);
-        return $error === null ? null : 'No se pudo enviar el correo. Probá de nuevo en unos minutos.';
-    }
-
-    /**
      * Lo que lleva el reporte diario de un usuario: lo abierto que requiere
      * atención, lo que vence, lo que pasó en las últimas 24 horas y el estado
      * de los reproductores, todo filtrado por sus tipos y edificios.
