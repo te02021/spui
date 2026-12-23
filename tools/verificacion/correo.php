@@ -160,6 +160,14 @@ try {
     $salida = (string) shell_exec('cd ' . escapeshellarg(SPUI_RAIZ_MONOREPO) . ' && php bin/console spui:correo:enviar --id=spui 2>&1');
     putenv('SPUI_CORREO_ACTIVO=1');
     $ver('con SPUI_CORREO_ACTIVO apagado, el comando no manda nada', str_contains($salida, 'desactivado'));
+    // 6. Un MAILER_DSN que no sirve no tumba nada (23/12/2026: tumbaba el daemon en la VM).
+    putenv('MAILER_DSN=nada://x');
+    $daemon = (string) shell_exec('cd ' . escapeshellarg(SPUI_RAIZ_MONOREPO) . ' && php bin/console spui:mqtt:subscribe --help --id=spui 2>&1');
+    putenv('SPUI_CORREO_ACTIVO=1');
+    $comando = (string) shell_exec('cd ' . escapeshellarg(SPUI_RAIZ_MONOREPO) . ' && php bin/console spui:correo:enviar --id=spui 2>&1');
+    putenv('MAILER_DSN=null://null');
+    $ver('con un MAILER_DSN que no sirve, el daemon arranca igual', str_contains($daemon, 'Usage') && !str_contains($daemon, 'scheme is not supported'));
+    $ver('  y el envío falla sin romper: queda como error', !str_contains($comando, 'scheme is not supported') || str_contains($comando, 'con error'));
 } finally {
     $sql("DELETE FROM aviso WHERE titulo LIKE ?", [MARCA . '%']);
     if (!$fallaAntes) {

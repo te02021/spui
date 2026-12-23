@@ -517,7 +517,7 @@ Las planillas completas de cada corrida se agregan debajo, con la fecha. La más
 ### 23/12/2026 — Vencimientos y alertas en la campana (etapa 6b-2), en la VM y con la Pi
 
 **Condiciones.**
-- La VM de ensayo, llevada con `tools\despliegue\Llevar a la VM.cmd` a `537e72e`, con la migración `Version20261223113413`. El cliente de la Pi, sin cambios.
+- La VM de ensayo, llevada con `tools\despliegue\Llevar a la VM.cmd` a `e8ed2dd`, con la migración `Version20261223113413`. El cliente de la Pi, sin cambios.
 - La Pi del banco, en casa. Mateo, con el panel abierto en la PC y el celular.
 - Se siguió §6.13.
 

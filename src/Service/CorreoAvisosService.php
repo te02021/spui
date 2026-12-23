@@ -19,6 +19,7 @@ use SPUI\Repository\PreferenciaNotificacionRepository;
 use SPUI\Repository\ReproductorRepository;
 use Symfony\Bridge\Twig\Mime\TemplatedEmail;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
@@ -48,7 +49,14 @@ final class CorreoAvisosService
 
     public function __construct(
         private readonly ManagerRegistry $doctrine,
-        private readonly MailerInterface $mailer,
+        // Un closure y no el mailer: Symfony lo arma con MAILER_DSN, y si esa
+        // variable falta o no sirve, el error saltaba al crear este servicio y
+        // tumbaba spui:mqtt:subscribe entero (23/12/2026, en la VM). Así el
+        // problema queda en el envío: al log, a envio_correo y, a los 3
+        // intentos, al aviso «No se pudieron enviar los correos de avisos».
+        /** @var \Closure(): MailerInterface */
+        #[AutowireServiceClosure(MailerInterface::class)]
+        private readonly \Closure $mailer,
         private readonly LoggerInterface $logger,
         private readonly PreferenciasService $preferencias,
         private readonly PreferenciaNotificacionRepository $prefRepo,
@@ -325,7 +333,7 @@ final class CorreoAvisosService
     private function enviar(string $destino, string $asunto, string $plantilla, array $contexto): ?string
     {
         try {
-            $this->mailer->send((new TemplatedEmail())
+            ($this->mailer)()->send((new TemplatedEmail())
                 ->from(new Address($this->remitente, 'SPUI · UNRaf'))
                 ->to($destino)
                 ->subject($asunto)
