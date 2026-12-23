@@ -43,6 +43,17 @@ class AvisoRepository extends ServiceEntityRepository
      *
      * @return list<Aviso>
      */
+    public function abiertosDesde(\DateTimeImmutable $desde): array
+    {
+        return $this->createQueryBuilder('a')
+            ->where('a.abiertoEn >= :desde')
+            ->setParameter('desde', $desde)
+            ->orderBy('a.abiertoEn', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
+
+    /** @return list<Aviso> */
     public function cerradosDesde(\DateTimeImmutable $desde): array
     {
         return $this->createQueryBuilder('a')

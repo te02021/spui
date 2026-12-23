@@ -369,12 +369,12 @@ class MqttSubscribeCommand extends Command
                 $io->warning(sprintf('[%s] Revisión de avisos falló: %s', $this->ts(), $e->getMessage()));
             }
             // El correo (etapa 8), con los avisos recién revisados: lo urgente
-            // nuevo y los reportes diarios que tocan. Apagado
+            // nuevo y los reportes diarios y semanales que tocan. Apagado
             // (SPUI_CORREO_ACTIVO), no hace nada.
             try {
                 $c = $this->correo->ciclo();
-                if ($c['urgentes'] + $c['diarios'] + $c['errores'] > 0) {
-                    $io->writeln(sprintf('[%s] Correo: %d urgente(s), %d reporte(s) diario(s), %d con error.', $this->ts(), $c['urgentes'], $c['diarios'], $c['errores']));
+                if ($c['urgentes'] + $c['diarios'] + $c['semanales'] + $c['errores'] > 0) {
+                    $io->writeln(sprintf('[%s] Correo: %d urgente(s), %d reporte(s) diario(s), %d semanal(es), %d con error.', $this->ts(), $c['urgentes'], $c['diarios'], $c['semanales'], $c['errores']));
                 }
                 $this->doctrine->getManager('SPUI')->clear();
             } catch (\Throwable $e) {

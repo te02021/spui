@@ -72,6 +72,17 @@ class PreferenciaNotificacion
     #[ORM\Column(type: 'smallint', options: ['default' => self::DIAS_DEFECTO])]
     private int $diarioDias = self::DIAS_DEFECTO;
 
+    // ── Reporte semanal (etapa 9): de entrada, sí, los lunes a las 07:30. ──
+    #[ORM\Column(options: ['default' => true])]
+    private bool $semanalActivo = true;
+
+    /** Día ISO: 1 = lunes … 7 = domingo. */
+    #[ORM\Column(type: 'smallint', options: ['default' => 1])]
+    private int $semanalDia = 1;
+
+    #[ORM\Column(length: 5, options: ['default' => self::HORA_DIARIO_DEFECTO])]
+    private string $semanalHora = self::HORA_DIARIO_DEFECTO;
+
     #[ORM\Column]
     private DateTimeImmutable $actualizadoEn;
 
@@ -154,6 +165,28 @@ class PreferenciaNotificacion
             }
         }
         $this->diarioDias = $mascara;
+        return $this;
+    }
+
+    public function isSemanalActivo(): bool { return $this->semanalActivo; }
+    public function setSemanalActivo(?bool $si): static { $this->semanalActivo = (bool) $si; return $this; }
+
+    public function getSemanalDia(): int { return $this->semanalDia; }
+    /** Acepta null y lo ignora (el form mapea antes de validar). */
+    public function setSemanalDia(?int $dia): static
+    {
+        if ($dia !== null && $dia >= 1 && $dia <= 7) {
+            $this->semanalDia = $dia;
+        }
+        return $this;
+    }
+
+    public function getSemanalHora(): string { return $this->semanalHora; }
+    public function setSemanalHora(?string $hora): static
+    {
+        if ($hora !== null && preg_match('/^([01]\d|2[0-3]):[0-5]\d/', $hora) === 1) {
+            $this->semanalHora = substr($hora, 0, 5);
+        }
         return $this;
     }
 

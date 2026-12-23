@@ -22,6 +22,7 @@ class EnvioCorreo
 {
     public const URGENTE = 'urgente';
     public const DIARIO  = 'diario';
+    public const SEMANAL = 'semanal';
 
     public const ENVIADO = 'enviado';
     public const ERROR   = 'error';
@@ -39,7 +40,7 @@ class EnvioCorreo
     #[ORM\Column(length: 20)]
     private string $tipo;
 
-    /** «aviso:123» para lo urgente, «2026-12-23» para el diario. */
+    /** «aviso:123» para lo urgente, «2026-12-23» para el diario, «2026-W52» para el semanal. */
     #[ORM\Column(length: 64)]
     private string $clave;
 

@@ -21,7 +21,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  */
 #[AsCommand(
     name: 'spui:correo:enviar',
-    description: 'Manda lo urgente nuevo y los reportes diarios que tocan (lo hace solo spui:mqtt:subscribe).',
+    description: 'Manda lo urgente nuevo y los reportes diarios y semanales que tocan (lo hace solo spui:mqtt:subscribe).',
 )]
 class CorreoEnviarCommand extends Command
 {
@@ -38,7 +38,7 @@ class CorreoEnviarCommand extends Command
             return Command::SUCCESS;
         }
         $r = $this->correo->ciclo();
-        $io->success(sprintf('Correo: %d urgente(s), %d reporte(s) diario(s), %d con error.', $r['urgentes'], $r['diarios'], $r['errores']));
+        $io->success(sprintf('Correo: %d urgente(s), %d reporte(s) diario(s), %d semanal(es), %d con error.', $r['urgentes'], $r['diarios'], $r['semanales'], $r['errores']));
         return $r['errores'] > 0 ? Command::FAILURE : Command::SUCCESS;
     }
 }

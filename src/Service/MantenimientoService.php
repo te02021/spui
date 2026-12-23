@@ -65,6 +65,7 @@ final class MantenimientoService
         private readonly HistorialReproductorService $historial,
         private readonly EventoReproductorRepository $eventoRepo,
         private readonly ReinicioRemotoService $reinicio,
+        private readonly HistorialAlertasService $historialAlertas,
         // Cuántos días se guarda el Historial de cada reproductor (diciembre
         // 2026, decisión de Mateo: 90). 0 = no se borra nunca.
         #[Autowire('%env(int:default:spui_historial_dias_default:SPUI_HISTORIAL_DIAS)%')]
@@ -149,6 +150,9 @@ final class MantenimientoService
         $historialPurgado = 0;
         if (!$dryRun && $this->historialDias > 0) {
             $historialPurgado = $this->eventoRepo->purgarAnterioresA(new DateTimeImmutable(sprintf('-%d days', $this->historialDias)));
+            // Los escaneos de QR con su hora (etapa 9), con la misma retención.
+            $this->doctrine->getConnection('spui')->executeStatement('DELETE FROM escaneo_qr WHERE en < ?',
+                [(new DateTimeImmutable(sprintf('-%d days', $this->historialDias)))->format('Y-m-d H:i:s')]);
         }
 
         return [
@@ -188,6 +192,8 @@ final class MantenimientoService
             ];
             if (!$dryRun) {
                 $alerta->desactivar();
+                // Terminó a su hora de vencimiento, no cuando lo notó el mantenimiento.
+                $this->historialAlertas->terminada($alerta, \SPUI\Entity\ActivacionAlerta::VENCIO, $alerta->getExpiraEn());
             }
         }
         if (!$dryRun && $expiradasInfo !== []) {

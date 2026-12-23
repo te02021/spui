@@ -149,12 +149,12 @@
     {% if not correo_servidor %}
         <p class="spui-ver-nota">El envío de correos todavía no está activado en este servidor: lo que elijas se guarda y se aplica cuando se active.</p>
     {% endif %}
-    <div class="spui-ver-bloque spui-alerta-alcance spui-notif-correo">
-        <div class="spui-notif-correo-llave">
+    <div class="spui-ver-bloque spui-alerta-alcance spui-notif-correo spui-despliega">
+        <div class="spui-despliega-llave">
             {{ _self.interruptor(form.correoActivo, 'A ' ~ email ~ ', tu correo de la intranet. Prendelo para elegir qué te llega y cuándo.') }}
         </div>
-        <div class="spui-notif-correo-resto" id="spui-notif-correo-resto">
-            <div class="spui-notif-correo-adentro">
+        <div class="spui-despliega-resto" id="spui-notif-correo-resto">
+            <div class="spui-despliega-adentro">
                 {{ _self.interruptor(form.correoUrgentes, 'Desconexiones y problemas que requieren atención ya: te llegan apenas pasan.') }}
 
                 <div class="spui-notif-correo-sub">
@@ -193,7 +193,38 @@
                             {% do c.setRendered() %}
                         {% endfor %}
                     </div>
-                    <p class="spui-ver-nota">Valen para lo urgente y para el reporte diario. Los edificios de arriba también.</p>
+                    <p class="spui-ver-nota">Valen para lo urgente y para los reportes. Los edificios de arriba también.</p>
+                </div>
+
+                {# Reporte semanal (etapa 9): su propio Sí/No despliega el día y la hora. #}
+                <div class="spui-notif-correo-sub spui-notif-semanal spui-despliega">
+                    <div class="spui-despliega-llave">
+                        {{ _self.interruptor(form.semanalActivo, 'Cómo anduvo la red en la semana: tiempo conectado y cortes de cada reproductor, reinicios, avisos, alertas y escaneos de QR.') }}
+                    </div>
+                    <div class="spui-despliega-resto" id="spui-notif-semanal-resto">
+                        <div class="spui-despliega-adentro">
+                            <div class="spui-form-fila spui-form-fila-sync">
+                                <div data-spui-campo>
+                                    {{ form_label(form.semanalHora) }}
+                                    {{ form_widget(form.semanalHora) }}
+                                    {% for e in form.semanalHora.vars.errors %}<p class="spui-campo-error">{{ e.message }}</p>{% endfor %}
+                                </div>
+                                <div data-spui-campo>
+                                    <span class="unraf-form-label d-block" id="spui-notif-semanal-dia">{{ form.semanalDia.vars.label }}</span>
+                                    <div class="spui-chips" role="radiogroup" aria-labelledby="spui-notif-semanal-dia">
+                                        {% for d in form.semanalDia %}
+                                            <input type="radio" class="spui-opcion-input" name="{{ d.vars.full_name }}" id="{{ d.vars.id }}"
+                                                   value="{{ d.vars.value }}" {{ d.vars.checked ? 'checked' }}>
+                                            <label class="spui-chip spui-chip-completo" for="{{ d.vars.id }}">{{ d.vars.label }}</label>
+                                            {% do d.setRendered() %}
+                                        {% endfor %}
+                                    </div>
+                                    {% do form.semanalDia.setRendered() %}
+                                    {% for e in form.semanalDia.vars.errors %}<p class="spui-campo-error">{{ e.message }}</p>{% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>

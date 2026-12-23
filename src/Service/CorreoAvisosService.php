@@ -13,7 +13,9 @@ use SPUI\Entity\Aviso;
 use SPUI\Entity\EnvioCorreo;
 use SPUI\Entity\PreferenciaNotificacion;
 use SPUI\Enum\EstadoConexion;
+use SPUI\Repository\ActivacionAlertaRepository;
 use SPUI\Repository\AvisoRepository;
+use SPUI\Repository\CodigoQrRepository;
 use SPUI\Repository\EnvioCorreoRepository;
 use SPUI\Repository\PreferenciaNotificacionRepository;
 use SPUI\Repository\ReproductorRepository;
@@ -66,6 +68,9 @@ final class CorreoAvisosService
         private readonly UrlGeneratorInterface $router,
         private readonly CacheInterface $cache,
         private readonly RoleHierarchyInterface $roles,
+        private readonly HistorialReproductorService $historial,
+        private readonly ActivacionAlertaRepository $activaciones,
+        private readonly CodigoQrRepository $codigosQr,
         #[Autowire(service: 'doctrine.orm.Shared_entity_manager')]
         private readonly EntityManagerInterface $shared,
         #[Autowire('%env(bool:default:spui_correo_activo_default:SPUI_CORREO_ACTIVO)%')]
@@ -90,12 +95,12 @@ final class CorreoAvisosService
     /**
      * Una vuelta: lo urgente nuevo y los reportes diarios que tocan.
      *
-     * @return array{urgentes: int, diarios: int, errores: int} cuántos correos salieron y cuántos fallaron
+     * @return array{urgentes: int, diarios: int, semanales: int, errores: int} cuántos correos salieron y cuántos fallaron
      */
     public function ciclo(?DateTimeImmutable $ahora = null): array
     {
         $ahora ??= new DateTimeImmutable();
-        $r = ['urgentes' => 0, 'diarios' => 0, 'errores' => 0];
+        $r = ['urgentes' => 0, 'diarios' => 0, 'semanales' => 0, 'errores' => 0];
         if (!$this->activo) {
             $this->cache->delete(self::CACHE_ENCENDIDO);
             $this->logger->info('SPUI: correo desactivado (SPUI_CORREO_ACTIVO).');
@@ -115,6 +120,8 @@ final class CorreoAvisosService
             }
             $ok = $this->diarioSiToca($pref, $destino, $desde, $ahora);
             $r[$ok === true ? 'diarios' : 'errores'] += $ok === null ? 0 : 1;
+            $ok = $this->semanalSiToca($pref, $destino, $desde, $ahora);
+            $r[$ok === true ? 'semanales' : 'errores'] += $ok === null ? 0 : 1;
         }
         return $r;
     }
@@ -167,6 +174,71 @@ final class CorreoAvisosService
             'conectados'     => $conectados,
             'desconectados'  => $desconectados,
             'url_avisos'     => $this->router->generate('spui_cms_avisos_index', [], UrlGeneratorInterface::ABSOLUTE_URL),
+            'url_ajustes'    => $this->router->generate('spui_cms_notificaciones', [], UrlGeneratorInterface::ABSOLUTE_URL),
+        ];
+    }
+
+    /**
+     * El reporte semanal (etapa 9): cómo anduvo la red en los últimos 7 días,
+     * en los edificios del usuario. Por reproductor, el mismo resumen que el
+     * cuadro de su Historial (HistorialReproductorService::resumen(): tiempo
+     * conectado, cortes y reinicios); los avisos de la semana, de sus tipos;
+     * las alertas que estuvieron activas, quién las activó y cuánto duraron;
+     * y los escaneos de cada QR.
+     *
+     * @return array<string, mixed>
+     */
+    public function contenidoSemanal(PreferenciaNotificacion $pref, DateTimeImmutable $ahora): array
+    {
+        $desde = $ahora->modify('-7 days');
+        $reproductores = [];
+        foreach ($this->reproductores->findAll() as $rep) {
+            $edificio = null;
+            foreach ($rep->getPantallas() as $p) {
+                $edificio = $p->getUbicacion()->getEdificio()->getId();
+                break;
+            }
+            if ($edificio !== null && !$pref->todosLosEdificios() && !in_array($edificio, $pref->getAmbitoEdificios(), true)) {
+                continue;
+            }
+            $conectado = $rep->estadoCalculado($this->umbralConexionSeg) === EstadoConexion::Conectado;
+            $reproductores[] = ['nombre' => $rep->getHostname(), 'conectado_ahora' => $conectado]
+                + $this->historial->resumen($rep, $desde, $ahora, $conectado);
+        }
+        usort($reproductores, static fn(array $x, array $y) => [$x['porcentaje'] ?? 101, $x['nombre']] <=> [$y['porcentaje'] ?? 101, $y['nombre']]);
+
+        $paraEl = fn(Aviso $a): bool => $this->preferencias->visiblePara($a, $pref) && $pref->verEnCorreo($a->getCategoria());
+        $avisos = array_values(array_filter($this->avisos->abiertosDesde($desde), $paraEl));
+        $cerrados = array_values(array_filter($avisos, static fn(Aviso $a) => $a->getCerradoEn() !== null));
+        $siguen = array_values(array_filter($avisos, static fn(Aviso $a) => $a->getCerradoEn() === null && $a->getNivel() !== 'informativo'));
+        $porNivel = ['urgente' => 0, 'atencion' => 0, 'informativo' => 0];
+        foreach ($avisos as $a) {
+            $porNivel[$a->getNivel()] = ($porNivel[$a->getNivel()] ?? 0) + 1;
+        }
+        $promedio = $cerrados === [] ? null
+            : (int) round(array_sum(array_map(static fn(Aviso $a) => $a->duracionSeg(), $cerrados)) / count($cerrados));
+
+        $alertas = array_map(static fn($act) => [
+            'titulo'   => $act->getAlerta()->getTitulo(),
+            'desde'    => $act->getActivadaEn(),
+            'por'      => $act->getActivadaPor(),
+            'hasta'    => $act->getTerminadaEn(),
+            'como'     => $act->getComoTermino(),
+            'duracion' => HistorialReproductorService::duracion(max(0, ($act->getTerminadaEn() ?? $ahora)->getTimestamp() - $act->getActivadaEn()->getTimestamp())),
+        ], $this->activaciones->enElPeriodo($desde, $ahora));
+
+        return [
+            'desde'          => $desde,
+            'hasta'          => $ahora,
+            'reproductores'  => $reproductores,
+            'avisos_total'   => count($avisos),
+            'avisos_nivel'   => $porNivel,
+            'avisos_cerrados' => count($cerrados),
+            'avisos_promedio' => $promedio === null ? null : HistorialReproductorService::duracion($promedio),
+            'siguen'         => $this->filas($siguen),
+            'alertas'        => $alertas,
+            'qr'             => $this->codigosQr->escaneosDesde($desde),
+            'url_avisos'     => $this->router->generate('spui_cms_avisos_index', ['estado' => 'todos'], UrlGeneratorInterface::ABSOLUTE_URL),
             'url_ajustes'    => $this->router->generate('spui_cms_notificaciones', [], UrlGeneratorInterface::ABSOLUTE_URL),
         ];
     }
@@ -230,6 +302,30 @@ final class CorreoAvisosService
         $datos = $this->contenidoDiario($pref, $ahora);
         $error = $this->enviar($destino, $this->asuntoDiario($datos, $ahora), 'diario.html.twig', $datos);
         $this->anotar([$envio ?? new EnvioCorreo($uid, EnvioCorreo::DIARIO, $ahora->format('Y-m-d'))], $error);
+        return $error === null;
+    }
+
+    /** @return bool|null true si salió, false si falló, null si esta semana no le toca o ya salió */
+    private function semanalSiToca(PreferenciaNotificacion $pref, string $destino, DateTimeImmutable $desde, DateTimeImmutable $ahora): ?bool
+    {
+        if (!$pref->isSemanalActivo() || (int) $ahora->format('N') !== $pref->getSemanalDia()) {
+            return null;
+        }
+        [$h, $m] = array_map('intval', explode(':', $pref->getSemanalHora()));
+        $programado = $ahora->setTime($h, $m);
+        if ($ahora < $programado || $programado < $desde) {
+            return null;
+        }
+        $uid = $pref->getUsuarioId();
+        $semana = $ahora->format('o-\WW');
+        $envio = $this->envios->de($uid, EnvioCorreo::SEMANAL, $semana);
+        if ($envio !== null && !$envio->puedeReintentar()) {
+            return null;
+        }
+        $datos = $this->contenidoSemanal($pref, $ahora);
+        $asunto = '[SPUI] Resumen semanal: del ' . $datos['desde']->format('d/m') . ' al ' . $ahora->format('d/m');
+        $error = $this->enviar($destino, $asunto, 'semanal.html.twig', $datos);
+        $this->anotar([$envio ?? new EnvioCorreo($uid, EnvioCorreo::SEMANAL, $semana)], $error);
         return $error === null;
     }
 

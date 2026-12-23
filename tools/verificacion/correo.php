@@ -71,8 +71,9 @@ try {
     // El usuario con el correo activado hace 10 min, lo urgente sí, el diario hoy a una hora que ya pasó.
     $sql('DELETE FROM preferencia_notificacion WHERE usuario_id = ?', [$uid]);
     $hora = (new DateTimeImmutable('-2 minutes'))->format('H:i');
-    $sql("INSERT INTO preferencia_notificacion (usuario_id, anticipacion_dias, correo_activo, correo_activo_desde, correo_urgentes, diario_hora, diario_dias, actualizado_en)
-          VALUES (?, 7, 1, ?, 1, ?, 0, NOW())", [$uid, $hace('-10 minutes'), $hora]);
+    // El semanal, apagado hasta su parte: un lunes a la mañana saldría en el primer ciclo.
+    $sql("INSERT INTO preferencia_notificacion (usuario_id, anticipacion_dias, correo_activo, correo_activo_desde, correo_urgentes, diario_hora, diario_dias, semanal_activo, actualizado_en)
+          VALUES (?, 7, 1, ?, 1, ?, 0, 0, NOW())", [$uid, $hace('-10 minutes'), $hora]);
     // El interruptor «se encendió» hace una hora: lo de antes no se manda.
     $cache->delete('spui.correo.encendido_desde');
     $cache->get('spui.correo.encendido_desde', fn() => (new DateTimeImmutable('-1 hour'))->format('c'));
@@ -128,6 +129,36 @@ try {
     $ver('lo cerrado en las últimas 24 horas va en «lo que pasó»', count(array_filter($datos['pasado'], fn($f) => str_starts_with($f['titulo'], MARCA))) >= 5);
 
 
+    // 3. El reporte semanal (etapa 9): una alerta con su historia y un escaneo de QR de la semana.
+    $historialAlertas = (new ReflectionProperty(SPUI\Controller\Cms\AlertaCmsController::class, 'historialAlertas'))
+        ->getValue($c->get(SPUI\Controller\Cms\AlertaCmsController::class));
+    $alerta = (new SPUI\Entity\AlertaEmergencia())->setTitulo(MARCA . ' alerta de la semana')->setMensaje('Prueba')->setCreadoPorId(0)->activar();
+    $em->persist($alerta);
+    $historialAlertas->activada($alerta, 'prueba@spui.test');
+    $em->flush();
+    $alerta->desactivar();
+    $historialAlertas->terminada($alerta, SPUI\Entity\ActivacionAlerta::DESACTIVADA);
+    $em->flush();
+    $idAlerta = $alerta->getId();
+    $qrId = (int) $con->fetchOne('SELECT c.codigo_qr_id FROM contenido c WHERE c.codigo_qr_id IS NOT NULL LIMIT 1');
+    if ($qrId) { $sql('INSERT INTO escaneo_qr (codigo_qr_id, en) VALUES (?, NOW())', [$qrId]); $escaneo = (int) $con->lastInsertId(); }
+    $sql('UPDATE preferencia_notificacion SET semanal_activo = 1, semanal_dia = ?, semanal_hora = ? WHERE usuario_id = ?',
+        [$hoy === 7 ? 1 : $hoy + 1, $hora, $uid]);
+    $r = $ciclo();
+    $ver('el semanal no sale si hoy no es su día', $r['semanales'] === 0);
+    $sql('UPDATE preferencia_notificacion SET semanal_dia = ? WHERE usuario_id = ?', [$hoy, $uid]);
+    $r = $ciclo();
+    $m = $enviados[0] ?? null;
+    $ver('su día, a su hora, sale el semanal: «' . ($m['asunto'] ?? '') . '»', $r['semanales'] === 1 && str_starts_with($m['asunto'] ?? '', '[SPUI] Resumen semanal: del '));
+    $ver('  con los reproductores, los avisos de la semana, las alertas y los QR', str_contains($m['html'] ?? '', 'Reproductores')
+        && str_contains($m['html'] ?? '', 'Avisos de la semana') && str_contains($m['html'] ?? '', 'Escaneos de códigos QR'));
+    $ver('  la alerta con quién la activó y cuánto duró', str_contains($m['html'] ?? '', MARCA . ' alerta de la semana')
+        && str_contains($m['html'] ?? '', 'activada por prueba@spui.test') && str_contains($m['html'] ?? '', 'Se desactivó'));
+    $ver('  y el escaneo de la semana', !$qrId || preg_match('/>\s*1\s*<\/td>/', $m['html'] ?? '') === 1);
+    $r = $ciclo();
+    $ver('la misma semana no se repite', $r['semanales'] === 0);
+    $sql('UPDATE preferencia_notificacion SET semanal_activo = 0 WHERE usuario_id = ?', [$uid]);
+
     // 4. Errores: una copia del servicio con una casilla que no es un correo.
     $ref = new ReflectionClass($correo);
     $args = [];
@@ -170,6 +201,8 @@ try {
         $sql("DELETE FROM aviso WHERE clave = 'correo_falla'");
     }
     $sql('DELETE FROM envio_correo WHERE id > ?', [$ultimoEnvio]);
+    $sql('DELETE FROM alerta_emergencia WHERE titulo LIKE ?', [MARCA . '%']);
+    if (!empty($escaneo)) { $sql('DELETE FROM escaneo_qr WHERE id = ?', [$escaneo]); }
     $sql('DELETE FROM preferencia_notificacion WHERE usuario_id = ?', [$uid]);
     if ($filaAntes !== false) {
         $sql('INSERT INTO preferencia_notificacion (' . implode(', ', array_keys($filaAntes)) . ') VALUES (' . implode(', ', array_fill(0, count($filaAntes), '?')) . ')', array_values($filaAntes));
