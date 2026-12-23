@@ -155,6 +155,8 @@ Verificados contra código. Si algo "deja de andar", empezar por acá.
 
 37. **En el panel nada se corta con «…»** (pedido de Mateo del 18/12/2026; aplicado en todo el panel el 23/12/2026): un texto que no entra va completo, en los renglones que haga falta (`overflow-wrap: anywhere`), o en un bloque propio. **No usar** `text-overflow: ellipsis`, `-webkit-line-clamp` ni recortar en Twig o PHP (`|slice` con «…», `mb_substr` con «…»), y no esconder el resto en un `title`. Los «…» que quedan no esconden nada: «Cargando…», ejemplos dentro de los campos y el hueco de la paginación.
 
+38. **La hora de la Pi: con NTP manda la suya** (desde el 23/12/2026): sólo sin NTP sincronizado usa la del CMS. Si el Historial de una Pi dice «La hora del servidor difiere … de la de la Pi», el reloj que está mal es el del **servidor** (por ejemplo, una VM que volvió de estar suspendida): revisarlo con `timedatectl` en el servidor. Ver `06` §5.
+
 ---
 
 ## 4. Convención de placeholders — no escribir IPs concretas

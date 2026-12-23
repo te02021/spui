@@ -1367,7 +1367,7 @@ Si en vez de pasar la Pi a la PC (§6.2, pasos 3 a 5) se lleva la rama a la VM, 
    for r in sync eventos; do curl -s -o /dev/null -w "$r %{http_code}\n" -X POST https://<nombre_vm>.<tailnet>.ts.net/Intranet/public/api/spui/reproductores/$r; done
    ```
    Los dos tienen que dar `401`. Un `302` en `eventos` es que falta el paso 3. En el panel (Ctrl+F5): Reproductores → **Más** tiene **Historial**, **Reiniciar reproductor** y **Reiniciar equipo**.
-5. **La Pi,** que sigue apuntando a la VM: §6.2, pasos 1 y 2 (`deploy.ps1` y comprobar `spui-reiniciar`). A los dos minutos, en el Historial de `spui-pi-01` en la VM aparece «Arrancó…». Después, §6.3 a §6.5 y §6.8 a §6.14 en el panel de la VM.
+5. **La Pi,** que sigue apuntando a la VM: §6.2, pasos 1 y 2 (`deploy.ps1` y comprobar `spui-reiniciar`). A los dos minutos, en el Historial de `spui-pi-01` en la VM aparece «Arrancó…». Después, §6.3 a §6.5 y §6.8 a §6.15 en el panel de la VM.
 6. **Volver la VM al piloto:**
    ```bash
    cd /var/www/html/Intranet/apps/spui
@@ -1493,7 +1493,28 @@ Lo que **no** se prueba acá: un TV con el volumen del TV en 0 o muteado sigue m
 
 **Qué no prueba:** los reintentos, el aviso «No se pudieron enviar los correos de avisos», que lo de atención espere al diario, los tipos apagados para el correo y que el reporte respete el día; los cubre `tools/verificacion/correo.php`, que no manda nada de verdad.
 
-### 6.15. Si algo no anda
+### 6.15. La hora de la Pi con un servidor atrasado (§9.3, opción B)
+
+**Qué demuestra:** que una Pi sincronizada por internet no sigue a un servidor con el reloj corrido, y que lo anota en su Historial.
+
+1. **La Pi:** `pi-client\deploy.ps1 -PiHost spui-pi-01` (o `Llevar a la VM.cmd` y **s** cuando pregunte por la Pi). El CMS no cambia. En la Pi, `timedatectl | grep synchronized` tiene que decir `System clock synchronized: yes`.
+2. **Atrasar el reloj de la VM 12 minutos** (sólo en la VM de ensayo: mientras dure, las horas que anota el panel quedan corridas):
+   ```bash
+   sudo timedatectl set-ntp false
+   sudo date -s "-12 minutes"
+   date
+   ```
+3. **En el minuto siguiente** (el próximo heartbeat), en el **Historial** de `spui-pi-01`: un evento **Servidor**, de atención, «La hora del servidor difiere 12 min … de la de la Pi, que está sincronizada por internet: se usa la de la Pi. Revisá el reloj del servidor.». Una sola vez, no uno por heartbeat. La hora en vivo del TV (plantilla institucional) sigue coincidiendo con la del celular, no con la de la VM.
+4. **Devolverle la hora a la VM:**
+   ```bash
+   sudo timedatectl set-ntp true
+   sleep 30; timedatectl | grep synchronized
+   ```
+   Tiene que decir `System clock synchronized: yes`. Con el heartbeat siguiente, en el Historial: «La hora del servidor volvió a coincidir con la de la Pi.» (informativo).
+
+**Qué no prueba:** una Pi **sin** NTP (recién arrancada sin internet), que sigue usando la hora del CMS como antes; lo cubren los tests del cliente (`tests/test_resiliencia.py`, `RelojTest`).
+
+### 6.16. Si algo no anda
 
 | Qué pasa | Qué mirar |
 |---|---|
