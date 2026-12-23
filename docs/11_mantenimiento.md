@@ -111,7 +111,13 @@ sudo systemctl restart spui-telemetria
 
 El correo (etapa 8, `06` §6.4) sale sólo con el interruptor del servidor encendido, y sólo a quien activó «Recibir correos» en sus ajustes. **Se enciende cuando Mateo lo decide.**
 
-1. **Que el servidor pueda mandar correo:** `grep -c "'MAILER_DSN'" <carpeta_del_monorepo>/.env.local.php` tiene que dar `1` (cuenta si existe, sin mostrar el valor). Si da `0`, configurarlo primero, como para viáticos.
+1. **Que el servidor pueda mandar correo:** todas las variables que nombra `config/packages/mailer.yaml` del monorepo tienen que existir, porque Symfony arma todos los transportes juntos y, si falta una, no sale ningún correo de ninguna app. SPUI usa el primero (`mail`, con `MAILER_DSN`), como viáticos. Para verlas, sin mostrar ningún valor:
+   ```bash
+   cd <carpeta_del_monorepo>
+   cat config/packages/mailer.yaml                    # sólo nombra variables: %env(...)%
+   for v in $(grep -o "%env([A-Z_]*)%" config/packages/mailer.yaml | tr -d '%' | sed 's/env(//; s/)//'); do echo "$v: $(grep -c "'$v'" .env.local.php)"; done
+   ```
+   Cada una tiene que dar `1`. En la VM de ensayo (23/12/2026) faltaba `CONTRATOS_MAILER_DSN` (el transporte `alternative`, de Contratos): ahí alcanza con `'CONTRATOS_MAILER_DSN' => 'null://null'` si no se prueba el correo de Contratos. En producción, el valor real lo pone quien administra la intranet.
 2. **Agregar** en `.env.local.php`, dentro del `return array(...)`:
    ```php
    'SPUI_URL_PUBLICA' => 'https://intranet.unraf.edu.ar/Intranet/public',   // VM de ensayo: https://<nombre_vm>.<tailnet>.ts.net/Intranet/public
