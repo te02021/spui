@@ -38,6 +38,22 @@ class AvisoRepository extends ServiceEntityRepository
     }
 
     /**
+     * Los que se cerraron desde esa fecha, del más nuevo al más viejo: «lo que
+     * pasó» del reporte diario (etapa 8).
+     *
+     * @return list<Aviso>
+     */
+    public function cerradosDesde(\DateTimeImmutable $desde): array
+    {
+        return $this->createQueryBuilder('a')
+            ->where('a.cerradoEn >= :desde')
+            ->setParameter('desde', $desde)
+            ->orderBy('a.cerradoEn', 'DESC')
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
      * Los abiertos y sin silenciar: lo que muestra la campana, urgentes primero
      * y después los más nuevos.
      *

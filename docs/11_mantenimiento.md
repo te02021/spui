@@ -107,6 +107,22 @@ sudo systemctl restart spui-telemetria
 
 **Vuelta atrás:** `git checkout <commit_anotado>` en `apps/spui` y repetir los pasos de la VM.
 
+### 1.2. Encender el correo de avisos
+
+El correo (etapa 8, `06` §6.4) sale sólo con el interruptor del servidor encendido, y sólo a quien activó «Recibir correos» en sus ajustes. **Se enciende cuando Mateo lo decide.**
+
+1. **Que el servidor pueda mandar correo:** `grep -c "'MAILER_DSN'" <carpeta_del_monorepo>/.env.local.php` tiene que dar `1` (cuenta si existe, sin mostrar el valor). Si da `0`, configurarlo primero, como para viáticos.
+2. **Agregar** en `.env.local.php`, dentro del `return array(...)`:
+   ```php
+   'SPUI_URL_PUBLICA' => 'https://intranet.unraf.edu.ar/Intranet/public',   // VM de ensayo: https://<nombre_vm>.<tailnet>.ts.net/Intranet/public
+   'SPUI_CORREO_ACTIVO' => '1',
+   ```
+   `SPUI_CORREO_REMITENTE` sólo si no es `intranet@unraf.edu.ar`.
+3. `sudo -u www-data php bin/console cache:clear --id=spui` y `sudo systemctl restart spui-telemetria`.
+4. **Comprobar:** en Ajustes de notificaciones ya no dice que el envío no está activado; con «Recibir correos: Sí» guardado, **Enviarme el reporte de hoy** llega en unos minutos. En `journalctl -u spui-telemetria`, las líneas «Correo: …».
+
+**Apagarlo:** `'SPUI_CORREO_ACTIVO' => '0'` (o sacar la línea), `cache:clear` y reiniciar `spui-telemetria`. Mientras está apagado no sale nada ni se acumula: al volver a encenderlo no llega lo que pasó en el medio.
+
 ## 2. El certificado del broker (8883)
 
 Se renueva solo cada ~60 días con el *deploy hook* de `08` §3, paso 3. **Revisar una vez por mes**, junto con §4:

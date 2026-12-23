@@ -15,6 +15,7 @@ use SPUI\Repository\ReproductorRepository;
 use SPUI\Service\ConexionPublisherService;
 use SPUI\Service\HistorialReproductorService;
 use SPUI\Service\AvisosService;
+use SPUI\Service\CorreoAvisosService;
 use SPUI\Service\MantenimientoService;
 use SPUI\Service\MqttConnectionFactory;
 use SPUI\Service\TelemetriaRollupService;
@@ -114,6 +115,7 @@ class MqttSubscribeCommand extends Command
         #[Autowire('%env(int:default:spui_intervalo_rollup_default:SPUI_INTERVALO_ROLLUP_SEG)%')]
         private readonly int $intervaloRollupSeg,
         private readonly AvisosService $avisos,
+        private readonly CorreoAvisosService $correo,
         #[Autowire('%env(int:default:spui_intervalo_avisos_default:SPUI_INTERVALO_AVISOS_SEG)%')]
         private readonly int $intervaloAvisosSeg,
         #[Autowire('%env(string:MQTT_USER)%')]
@@ -365,6 +367,18 @@ class MqttSubscribeCommand extends Command
                 $this->doctrine->getManager('SPUI')->clear();
             } catch (\Throwable $e) {
                 $io->warning(sprintf('[%s] Revisión de avisos falló: %s', $this->ts(), $e->getMessage()));
+            }
+            // El correo (etapa 8), con los avisos recién revisados: lo urgente
+            // nuevo y los reportes diarios que tocan. Apagado
+            // (SPUI_CORREO_ACTIVO), no hace nada.
+            try {
+                $c = $this->correo->ciclo();
+                if ($c['urgentes'] + $c['diarios'] + $c['errores'] > 0) {
+                    $io->writeln(sprintf('[%s] Correo: %d urgente(s), %d reporte(s) diario(s), %d con error.', $this->ts(), $c['urgentes'], $c['diarios'], $c['errores']));
+                }
+                $this->doctrine->getManager('SPUI')->clear();
+            } catch (\Throwable $e) {
+                $io->warning(sprintf('[%s] Correo de avisos falló: %s', $this->ts(), $e->getMessage()));
             }
             if ($elapsedTime !== null) {
                 $this->proximaRevisionAvisos = $elapsedTime + $this->intervaloAvisosSeg;

@@ -151,6 +151,8 @@ Verificados contra código. Si algo "deja de andar", empezar por acá.
 
 35. **Los vencimientos se avisan con la anticipación de cada usuario** (etapa 6b-2, desde el 23/12/2026): una regla, un QR o un cronograma **en uso** que vence se abre con la anticipación más larga de alguien (`Aviso::venceEn`) y cada uno lo ve dentro de la suya (Ajustes de notificaciones → Lo que vence, 7 días por defecto). Si alguien dice que «a otro le apareció y a mí no», mirar primero su anticipación. Al vencer llega otro aviso, «venció», que dura 7 días. Ver `06` §6.4.
 
+36. **El correo de avisos tiene dos llaves** (etapa 8, desde el 23/12/2026): el interruptor del servidor (`SPUI_CORREO_ACTIVO`, apagado por defecto; `11` §1.2) y «Recibir correos» de cada usuario (No de entrada). Si a alguien no le llega: las dos llaves, sus tipos y días en Ajustes, `envio_correo` (estado y error) y el aviso «No se pudieron enviar los correos de avisos». En desarrollo todo va a `SPUI_CORREO_DESARROLLO`. Los enlaces usan `SPUI_URL_PUBLICA`. Ver `06` §6.4.
+
 ---
 
 ## 4. Convención de placeholders — no escribir IPs concretas
