@@ -514,6 +514,22 @@ Análisis de las corridas en la VM, con la comparación con desarrollo: `pruebas
 
 Las planillas completas de cada corrida se agregan debajo, con la fecha. La más reciente va primero.
 
+### 23/12/2026 — Vencimientos y alertas en la campana (etapa 6b-2), en la VM y con la Pi
+
+**Condiciones.**
+- La VM de ensayo, llevada con `tools\despliegue\Llevar a la VM.cmd` a `537e72e`, con la migración `Version20261223113413`. El cliente de la Pi, sin cambios.
+- La Pi del banco, en casa. Mateo, con el panel abierto en la PC y el celular.
+- Se siguió §6.13.
+
+| Prueba | Resultado |
+|---|---|
+| Ajustes de notificaciones | ✅ Los 10 tipos y «Lo que vence», con 7 días |
+| QR que vence en 3 días | ✅ El aviso apareció al guardar, en las dos campanas, con dónde se usa |
+| Anticipación | ✅ Con 2 días, el aviso se fue de los dos navegadores sin contarse como oculto; con 7, volvió |
+| Al vencer | ✅ A la hora, «vence» se cerró y llegó «venció», nuevo y sin leer; el QR dejó de verse en el TV y volvió al quitarle el vencimiento |
+| Regla que termina | ✅ Apareció al guardar, en Programación, y se fue al eliminarla |
+| Alerta por terminar | ✅ Informativo, en azul, al activarla; se fue al desactivarla |
+
 ### 22/12/2026 — Pantallas, playlists, reglas y reinicios en la campana (etapa 6b-1), en la VM y con la Pi
 
 **Condiciones.**
