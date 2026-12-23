@@ -120,7 +120,9 @@ try {
     $ids = ['contenidos' => [$qr->getId(), $crono->getId(), $suelto->getId()], 'qrs' => [$qrVence->getId(), $qrSuelto->getId()],
         'reglas' => [$regla->getId(), $reglaOff->getId()], 'alertas' => [$larga->getId(), $corta->getId()],
         'pantalla' => $p->getId(), 'playlist' => $pl->getId(), 'edificio' => $ed->getId()];
-    $sql('UPDATE alerta_emergencia SET activada_en = ? WHERE id = ?', [$fecha('-13 hours'), $larga->getId()]);
+    // Una sola vez: la clave del aviso lleva este instante, y dos «hace 13 horas» pueden caer en segundos distintos.
+    $activada = $fecha('-13 hours');
+    $sql('UPDATE alerta_emergencia SET activada_en = ? WHERE id = ?', [$activada, $larga->getId()]);
     foreach ([USUARIO_CORTO => 2, USUARIO_LARGO => 30] as $u => $dias) {
         $sql('INSERT INTO preferencia_notificacion (usuario_id, anticipacion_dias, actualizado_en) VALUES (?, ?, NOW())', [$u, $dias]);
     }
@@ -171,7 +173,7 @@ try {
     $ver('un QR que vence en 60 días (más que cualquier anticipación) no avisa', !$fila($kQ));
 
     // 4. Las alertas.
-    $a = $fila('alerta_larga:' . $ids['alertas'][0] . ':' . (new DateTimeImmutable($fecha('-13 hours')))->getTimestamp());
+    $a = $fila('alerta_larga:' . $ids['alertas'][0] . ':' . (new DateTimeImmutable($activada))->getTimestamp());
     $ver('alerta activa hace 13 h sin vencimiento: «' . ($a['titulo'] ?? '') . '», atención, «Alertas»', $a && $a['nivel'] === 'atencion' && $a['categoria'] === 'alertas');
     $a = $con->fetchAssociative("SELECT * FROM aviso WHERE tipo = 'alerta_vence' AND entidad_id = ? AND cerrado_en IS NULL", [$ids['alertas'][1]]);
     $ver('alerta que termina en 30 min: «' . ($a['titulo'] ?? '') . '», informativo', $a && $a['nivel'] === 'informativo');
