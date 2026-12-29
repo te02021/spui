@@ -19,7 +19,7 @@ Las pruebas de carga (CP11, CP12) las corre el simulador de `tools/simulador/` y
 | CP07 | Descarga interrumpida o archivo alterado no entra a caché | No | ✅ Versión final: alterado 3 de 3 (06/11/2026), descarga interrumpida 2 de 2 (27/11/2026) |
 | CP08 | Desconexión abrupta visible en el panel | No | ✅ 6 de 6, versión final: 123–166 s (27/11/2026) |
 | CP09 | Solicitud o mensaje sin credenciales, rechazado | No | ✅ 7 vectores × 5 repeticiones, versión final (27/11/2026) |
-| CP10 | Encendido y apagado programado | **Sí** | ✅ Monitor Philips: apagado, encendido y brillo real al 30 % (28/10/2026); falta el Smart TV |
+| CP10 | Encendido y apagado programado | **Sí** | ✅ Monitor Philips: apagado, encendido y brillo real al 30 % (28/10/2026). Smart TV sin CEC: corte de señal, encendido solo y brillo por software (29/12/2026). Falta un TV con CEC |
 | CP11 | Carga con 50 simulados: error < 1 %, API < 500 ms (p95) | No | ✅ Cumple en la VM que ensaya el servidor: 0 %, p95 84 ms (04/12/2026). Antes, en desarrollo (13/10) |
 | CP12 | Alerta simultánea a 100 simulados, < 5 s | No | ✅ Cumple en la VM que ensaya el servidor: el último a 0,05 s (04/12/2026). Antes, en desarrollo (13 y 15/10) |
 | CP13 | Usabilidad: evaluación heurística sin problemas de severidad 3 o 4 sin resolver | — (inspección, sin usuarios) | ✅ 15/12/2026: el único de severidad 3 (H1) se corrigió, y la segunda pasada no encontró ninguno de severidad 3 o 4. `pruebas/2026-12-15_evaluacion_heuristica.md` |
@@ -31,7 +31,9 @@ Todo lo que se podía probar con una Pi, el monitor Philips y la PC ya está hec
 | Pendiente | Qué hace falta | Cómo se corre | Qué se registra |
 |---|---|---|---|
 | ~~**CP02** — segmentación~~ **Hecha el 15/12/2026** con reproductores de prueba (§3, CP02) | — | — | — |
-| **CP10 con TV** — apagado por CEC | El TV del piloto, con HDMI-CEC activado en su menú (Anynet+ en Samsung, Bravia Sync en Sony, SimpLink en LG) | En la instalación del piloto: §5.4, paso 6 | Si apagó por CEC o cortando la señal (lo dice el journal), si volvió a encenderse a la hora y cómo se vio el brillo |
+| **CP10 con un TV con CEC** — apagado por CEC (con un TV sin CEC, por corte de señal: hecho el 29/12/2026) | El TV del piloto, con HDMI-CEC activado en su menú (Anynet+ en Samsung, Bravia Sync en Sony, SimpLink en LG) | En la instalación del piloto: §5.4, paso 6. Con un TV sin CEC (corte de señal), en la prueba final: §7.7 | Si apagó por CEC o cortando la señal (lo dice el journal), si volvió a encenderse a la hora y cómo se vio el brillo |
+
+**Lo que queda de diciembre** (etapas 0 a 9 y el cierre del plan), en una sola corrida en la Pi real con la VM: §7.
 
 Lo que no es una prueba está en `README.md` §6, ordenado según el Informe.
 
@@ -324,7 +326,7 @@ El último vector manda un mensaje sin `retain` con una marca propia. Si la ACL 
 
 | Fecha | TV (marca y modelo) | Tipo de apagado (`cec` o `senal`) | ¿Se apagó a la hora? | ¿Volvió a encenderse solo? | Cómo se vio el brillo al 30 % | Observaciones |
 |---|---|---|---|---|---|---|
-| | | | | | | |
+| 29/12/2026 | RCA Smart TV Full HD (1920×1080 a 60 Hz, plataforma TCL MT9221), sin HDMI-CEC ni DDC/CI | `senal` | Sí: a las 14:49:01, «sin señal» en el TV | Sí, al volver a horario, sin el control | La Pi oscureció la imagen (el TV no deja bajar su brillo) | En casa, en la prueba final (§7.7) |
 
 ### Complementaria R1 — Arranque con la hora atrasada y sin el CMS (por wifi o por cable)
 
@@ -513,6 +515,37 @@ Análisis de las corridas en la VM, con la comparación con desarrollo: `pruebas
 ## 4. Registro de corridas
 
 Las planillas completas de cada corrida se agregan debajo, con la fecha. La más reciente va primero.
+
+### 29/12/2026 — Prueba final de diciembre (§7), en la VM y con la Pi
+
+**Condiciones.**
+- La VM de ensayo y la Pi del banco, en casa, con un Smart TV RCA Full HD sin HDMI-CEC ni DDC/CI, por Wi-Fi. SSH por Tailscale desde la PC.
+- Se llevó con `Llevar a la VM.cmd`: primero `c5f459f` (`fix/reloj-pi-ntp`), y desde el bloque 5 la rama local `prueba/final`, que junta `fix/reloj-pi-ntp`, `fix/avisos-cantidades`, `fix/video-fragmentado` y `fix/reproductor-trabado` (`ef75446`, también en la Pi) y después `fix/semanal-silenciados` (`b4e4df7`, sólo la VM).
+- Se siguió §7, por bloques.
+
+| Prueba | Resultado |
+|---|---|
+| 7.1 Versión, endurecimiento y nada cortado en el celular | ✅ |
+| 7.2 QR vence con red | ✅ Salió de pantalla a las 10:56:02, a la hora: la Pi sincronizó sola en el momento |
+| 7.2 Corte de red, campana y correo urgente | ✅ Corte 10:57, Desconectado 10:59, correo 11:00. La campana de la PC necesitó recargar esa vez; en los bloques siguientes se actualizó sola, sin errores en la consola |
+| 7.2 QR vence sin red | ✅ «Final sin red» venció a las 11:00:02, sin servidor |
+| 7.2 Historial del corte y CSV | ✅ «Dejó de sincronizar» a las 10:58:07, dentro del minuto; «Volvió a sincronizar, después de 4 min» (la Pi cuenta desde su primer aviso, el CMS desde la última señal: 5 min) |
+| 7.3 Ajustes y página Avisos | ✅ Tipo, edificios, silenciar sin motivo, silenciar, quitar silencio y cierre solo. ⚠️ Los números de los filtros no cambiaban hasta tocarlos: corregido en `fix/avisos-cantidades` y comprobado |
+| 7.4.1 a 7.4.4 Reinicio remoto | ✅ Pedidos 15 a 18: programa 12 s, equipo 44 s (por `spui-reiniciar.service`, `spui` sin `sudo`), sin confirmar, no vuelve (6 min, con su aviso urgente y Entendido) |
+| 7.4.5 Se reinició solo 3 veces | ✅ Tres «Arrancó de nuevo: el programa anterior se cerró por un fallo» y el aviso, silenciado |
+| 7.5.1 a 7.5.4 Avisos de pantalla y reglas | ✅ Se abrieron y cerraron al guardar |
+| 7.5.5 Volumen del contenido | ✅ 30 y 0 % en segundos, sobre el mismo video (con el cable cambiado, ver abajo) |
+| 7.5.6 Alerta que termina y su volumen | ✅ 100 → 30 → 0 % desde la repetición siguiente del tono |
+| 7.6 Correo diario y semanal | ✅ Diario a las 12:45 (una vez por día), semanal a su hora, igual que el Historial; no se repitieron al reiniciar `spui-telemetria`. ⚠️ El semanal mostraba un aviso silenciado en «Siguen abiertos»: corregido en `fix/semanal-silenciados` y comprobado con otro semanal |
+| 7.7 CP10 con el TV sin CEC | ✅ Brillo 30 % por software al guardar; `APAGAR pantalla por senal` a las 14:49:01 y el TV mostró «sin señal»; al volver, imagen y brillo normales, sin tocar el control |
+| 7.8 Reloj de la VM atrasado 12 min | ✅ La Pi siguió con su hora y anotó «difiere 12 min 0 s» una sola vez; «volvió a coincidir» 26 s después de devolverle la hora a la VM. ⚠️ El aviso llegó a los 4 min, no al minuto: ver abajo |
+
+**Lo que se encontró en el camino.**
+- **La reproducción se trabó** (11:56) dentro de una llamada a VLC: la pantalla quedó congelada y el reinicio pedido desde el CMS (comando 14) nunca terminó de cerrar el programa; hubo que desenchufar la Pi. Corregido en `fix/reproductor-trabado` (`spui/trabas.py`: el vigía de la reproducción y el cierre con límite). En los 20 minutos siguientes de uso normal no dio ninguna falsa alarma; una traba no se puede provocar a propósito, así que el arreglo lo prueban `tests/test_trabas.py`.
+- **Un video bajado de YouTube no se podía guardar** («No se pudo determinar cuánto dura el video»): era un MP4 fragmentado, con duración cero en el encabezado. Corregido en `fix/video-fragmentado`; el mismo archivo se guardó con 1 min 20 s.
+- **Sin sonido por HDMI:** el cable micro-HDMI de esa mañana pasaba los datos del TV (EDID) dañados (`EDID 0 bytes`, «checksum is invalid»): sin ellos la Pi manda sólo imagen y el audio falla con el error 524. Con el cable de las pruebas con el monitor: `EDID 256 bytes` y sonido. No es del programa.
+- **Con el reloj de la VM atrasado, el servidor rechazó los heartbeats con 429** hasta devolverle la hora: el límite de pedidos guarda cuándo termina su minuto con la hora del servidor, y al atrasarla queda en el futuro. La diferencia llegó con el sync siguiente (que tiene un límite más alto) y, por esos rechazos, el panel mostró un «Desconectado» de 5 minutos. Se corrige solo con la hora; queda como hecho operativo (`README.md`, hecho 40).
+- Los casos 7.4.1 a 7.4.4 se hicieron recién a la tarde: a la mañana sólo había quedado registrado el 7.4.5. Lo mostró `comando_reproductor`.
 
 ### 23/12/2026 — El correo de avisos (etapas 8 y 9), en la VM y con la Pi
 
@@ -1367,7 +1400,7 @@ Si en vez de pasar la Pi a la PC (§6.2, pasos 3 a 5) se lleva la rama a la VM, 
    for r in sync eventos; do curl -s -o /dev/null -w "$r %{http_code}\n" -X POST https://<nombre_vm>.<tailnet>.ts.net/Intranet/public/api/spui/reproductores/$r; done
    ```
    Los dos tienen que dar `401`. Un `302` en `eventos` es que falta el paso 3. En el panel (Ctrl+F5): Reproductores → **Más** tiene **Historial**, **Reiniciar reproductor** y **Reiniciar equipo**.
-5. **La Pi,** que sigue apuntando a la VM: §6.2, pasos 1 y 2 (`deploy.ps1` y comprobar `spui-reiniciar`). A los dos minutos, en el Historial de `spui-pi-01` en la VM aparece «Arrancó…». Después, §6.3 a §6.5 y §6.8 a §6.14 en el panel de la VM.
+5. **La Pi,** que sigue apuntando a la VM: §6.2, pasos 1 y 2 (`deploy.ps1` y comprobar `spui-reiniciar`). A los dos minutos, en el Historial de `spui-pi-01` en la VM aparece «Arrancó…». Después, §6.3 a §6.5 y §6.8 a §6.15 en el panel de la VM.
 6. **Volver la VM al piloto:**
    ```bash
    cd /var/www/html/Intranet/apps/spui
@@ -1493,7 +1526,28 @@ Lo que **no** se prueba acá: un TV con el volumen del TV en 0 o muteado sigue m
 
 **Qué no prueba:** los reintentos, el aviso «No se pudieron enviar los correos de avisos», que lo de atención espere al diario, los tipos apagados para el correo y que el reporte respete el día; los cubre `tools/verificacion/correo.php`, que no manda nada de verdad.
 
-### 6.15. Si algo no anda
+### 6.15. La hora de la Pi con un servidor atrasado (§9.3, opción B)
+
+**Qué demuestra:** que una Pi sincronizada por internet no sigue a un servidor con el reloj corrido, y que lo anota en su Historial.
+
+1. **La Pi:** `pi-client\deploy.ps1 -PiHost spui-pi-01` (o `Llevar a la VM.cmd` y **s** cuando pregunte por la Pi). El CMS no cambia. En la Pi, `timedatectl | grep synchronized` tiene que decir `System clock synchronized: yes`.
+2. **Atrasar el reloj de la VM 12 minutos** (sólo en la VM de ensayo: mientras dure, las horas que anota el panel quedan corridas):
+   ```bash
+   sudo timedatectl set-ntp false
+   sudo date -s "-12 minutes"
+   date
+   ```
+3. **Con el próximo sync** (hasta 5 minutos: mientras el servidor esté atrasado rechaza los heartbeats con 429, ver `README.md`, hecho 40), en el **Historial** de `spui-pi-01`: un evento **Servidor**, de atención, «La hora del servidor difiere 12 min … de la de la Pi, que está sincronizada por internet: se usa la de la Pi. Revisá el reloj del servidor.». Una sola vez, no uno por heartbeat. La hora en vivo del TV (plantilla institucional) sigue coincidiendo con la del celular, no con la de la VM.
+4. **Devolverle la hora a la VM:**
+   ```bash
+   sudo timedatectl set-ntp true
+   sleep 30; timedatectl | grep synchronized
+   ```
+   Tiene que decir `System clock synchronized: yes`. Con el heartbeat siguiente, en el Historial: «La hora del servidor volvió a coincidir con la de la Pi.» (informativo).
+
+**Qué no prueba:** una Pi **sin** NTP (recién arrancada sin internet), que sigue usando la hora del CMS como antes; lo cubren los tests del cliente (`tests/test_resiliencia.py`, `RelojTest`).
+
+### 6.16. Si algo no anda
 
 | Qué pasa | Qué mirar |
 |---|---|
@@ -1503,3 +1557,311 @@ Lo que **no** se prueba acá: un TV con el volumen del TV en 0 o muteado sigue m
 | El Historial no recibe nada | `journalctl -u spui -n 200 --no-pager \| grep -i historial` en la Pi, y `11` §9 |
 | Reiniciar equipo da «No se pudo hacer» | `systemctl status spui-reiniciar.path` en la Pi (tiene que decir `active (waiting)`); si no, volver a correr 6.2.1 |
 | La red no vuelve después de `cortar` | `restaurar` en la misma sesión; si se cerró, `sudo nft delete table inet spui_prueba`. Igual vuelve sola al vencer el tiempo del `cortar` |
+
+## 7. Prueba final de diciembre, en la Pi real con la VM (plan, §9.2)
+
+**Qué demuestra:** que todo lo de diciembre anda junto y en la versión que pasa a `dev`, en la Pi real con la VM:
+- etapa 0: lo vencido sale de pantalla, también sin red;
+- etapa 1: el Historial;
+- etapa 2: el reinicio remoto;
+- etapa 3: el volumen;
+- etapas 4 a 6: la campana, los ajustes, la página Avisos y los revisores;
+- etapas 8 y 9: el correo;
+- §9.1: nada cortado con «…»;
+- §9.3: la hora de la Pi con un servidor atrasado.
+
+Cada etapa ya se probó por separado (§4, del 20 al 23/12/2026). Esta corrida las repite de una vez sobre la versión final, y suma el reloj, que no se había probado. También hace CP10 con un TV sin CEC (§7.7). **No entra la etapa 7** (dos salidas HDMI): no está hecha.
+
+**Con qué:**
+- la Pi `spui-pi-01` conectada a un TV;
+- la VM de ensayo;
+- la PC con la rama `fix/reloj-pi-ntp`;
+- el celular con Tailscale;
+- tu casilla de correo.
+
+**Cuánto lleva:** unas dos horas y media, casi todo esperando a que llegue una hora. Anotá la hora de cada paso en la tabla de §7.10.
+
+**El orden importa:**
+- **el reloj (§7.8) va último,** porque corre la hora de la VM;
+- **el apagado del TV (§7.7) va casi al final,** porque deja la pantalla fuera de horario;
+- **todo lo anterior necesita la pantalla en horario de encendido:** sin eso, no se abre el aviso de desconectado, a propósito.
+
+**Tres terminales abiertas:**
+- **(A)** una sesión en la Pi, `ssh -t mateo@spui-pi-01`, para cortar y restaurar la red;
+- **(B)** PowerShell en la PC, para los comandos sueltos a la Pi;
+- **(C)** una sesión en la VM, `ssh mateo@spui-vm`.
+
+### 7.1. Preparación
+
+1. **La versión,** en la PC:
+   ```powershell
+   cd C:\wamp64\www\intranet\apps\spui
+   git switch fix/reloj-pi-ntp
+   git status --short        # vacío
+   ```
+   Doble clic en `tools\despliegue\Llevar a la VM.cmd`, con la rama que propone (`fix/reloj-pi-ntp`). No hay migraciones nuevas.
+
+   Cuando pregunte por la Pi, responder **s**. El Resumen tiene que estar todo bien, y la línea «SPUI Client iniciado (versión …)» tiene que traer el commit que se llevó.
+2. **La Pi,** desde (B):
+   ```powershell
+   ssh -t mateo@spui-pi-01 "cat /opt/spui/VERSION; systemctl is-active spui spui-reiniciar.path; timedatectl | grep synchronized; journalctl -u spui -n 300 --no-pager | grep 'Pantalla: apagado por' | tail -1; sudo bash /opt/spui/hardening/endurecer.sh estado"
+   ```
+   Tiene que mostrar:
+   - el commit;
+   - `active` dos veces;
+   - `System clock synchronized: yes`;
+   - la línea de la pantalla. Con un TV sin CEC dice `apagado por senal`: anotarlo para §7.7;
+   - en el estado del endurecimiento, las mismas medidas aplicadas que antes del deploy.
+3. **El panel de la VM en dos navegadores,** la PC y el celular, con Ctrl+F5 la primera vez.
+   - **Nada cortado (§9.1):** en el celular, el nombre de tu usuario arriba, los chips de las tarjetas de **Reproductores** y los pies del **Dashboard** se leen completos. Si un texto no entra, baja de renglón: ninguno termina en «…».
+4. **Horario de encendido:** **Pantallas →** la del TV **→ Más → Energía**.
+   - Si hoy no está encendida hasta la noche: el **lápiz** de hoy → **apagado 23:59** → **Guardar**.
+   - Anotá el horario que tenía, para dejarlo igual al final.
+5. **Ajustes de notificaciones**, con tu usuario:
+   - todos los tipos en **Sí**;
+   - **Todos los edificios**;
+   - **Avisarme: 7** días antes;
+   - en **Correo**: **Recibir correos: Sí** y **Lo urgente, en el momento: Sí**. El diario y el semanal se programan en §7.6.
+
+   Tocá **Guardar**.
+   - **Si la sección Correo dice que el envío no está activado en el servidor,** el interruptor de la VM está apagado. Encenderlo: `11` §1.2.
+   - **Si revocaste la contraseña de aplicación de Gmail,** no va a salir ningún correo. Generá otra y ponela en `MAILER_DSN` (`11` §1.2).
+6. **Que el diario y el semanal no figuren ya como enviados.** Salen una vez por día y una por semana, a propósito. En (C):
+   ```bash
+   cd /var/www/html/Intranet
+   date +'hoy: %F  semana: %G-W%V'
+   sudo -u www-data php bin/console dbal:run-sql --id=spui "SELECT id, tipo, clave, estado, enviado_en FROM envio_correo WHERE tipo <> 'urgente' ORDER BY id DESC LIMIT 6"
+   ```
+   Puede aparecer un `diario` con la clave de hoy o un `semanal` con la de esta semana (por ejemplo, `2026-W53`). Si aparece, borrá sólo esos, con sus `id`:
+   ```bash
+   sudo -u www-data php bin/console dbal:run-sql --id=spui "DELETE FROM envio_correo WHERE id IN (<id>, <id>)"
+   ```
+
+### 7.2. Lo vencido, un corte de red y la campana (etapas 0, 1, 4, 6b-2 y 8)
+
+1. **Un QR que vence con red:**
+   1. **Contenidos → + Nuevo contenido**. Tipo **QR**, título `Final con red`, cualquier enlace y **Vence el** dentro de **4 minutos**.
+   2. **Guardar**. La confirmación dice «Se va a mostrar hasta el …»: **Guardar**.
+   3. Agregalo a la playlist de respaldo de la pantalla del TV: **Playlists →** la de respaldo **→ Editar → Editar ítems → Agregar → Guardar → Guardar**.
+
+   Qué tiene que pasar:
+   - **En el momento, en las dos campanas:** «El QR «Final con red» vence el …» (Atención, **Contenidos y QR**).
+   - **En el TV:** el QR entra en la rotación en segundos.
+2. **Otro QR, que va a vencer sin red:** igual que el anterior, con el título `Final sin red` y **Vence el** dentro de **9 minutos** desde ahora. Va en la misma playlist.
+3. **A la hora del primero:**
+   - `Final con red` deja de verse en el TV;
+   - su tarjeta en Contenidos dice **Vencido**;
+   - en las campanas se va «vence» y aparece «El QR «Final con red» venció el …», nuevo y sin leer.
+4. **El corte.** Esperá a que `Final sin red` ya se haya visto en el TV. Entonces, en (A):
+   ```bash
+   source /opt/spui/pruebas/red.sh && cortar drop 600
+   ```
+   Anotá la hora. Sin cerrar esa sesión, tiene que pasar esto:
+   - **El TV sigue mostrando contenido.**
+   - **En 1 a 3 minutos,** la tarjeta de `spui-pi-01` pasa a **Desconectado**. Sin recargar, las dos campanas muestran el número rojo que late y «spui-pi-01 está desconectado». En **Más**, **Reiniciar reproductor** y **Reiniciar equipo** quedan atenuados, con el motivo.
+   - **En el minuto siguiente** llega el correo «[SPUI] Urgente: «spui-pi-01» está desconectado».
+   - **A la hora del segundo QR,** `Final sin red` deja de verse en el TV, sin servidor.
+5. **Un minuto después de ese vencimiento,** en (A): `restaurar`.
+6. **Al volver,** sin recargar ninguna página:
+   - La tarjeta pasa a **Conectado**, y el aviso de desconectado se va de las dos campanas. No llega ningún correo de que volvió: no existe, a propósito.
+   - El **Historial** de `spui-pi-01` muestra:
+     - de la Pi, «Dejó de sincronizar con el servidor (el servidor no respondió)…», **dentro del minuto del corte**;
+     - de la Pi, «Volvió a sincronizar con el servidor, después de N min.», con N igual a lo que duró el corte, más o menos un minuto;
+     - del CMS, «Se desconectó: sin señal desde las HH:MM.» y «Se conectó, después de N min sin señal.»;
+     - cada evento con la hora en que pasó, no con la hora en que llegó;
+     - arriba, en **Últimas 24 h**, un corte más que antes.
+   - En la Pi, desde (B), `ssh -t mateo@spui-pi-01 "journalctl -u spui -n 400 --no-pager | grep 'venció'"` muestra «Final sin red» venció (…): ya no se muestra.
+7. **Exportar CSV,** desde el Historial. Abrilo en Excel: tiene que tener las columnas **Fecha**, **Hora** (con «≈» si es aproximada), **Tipo**, **Nivel**, **Qué pasó** y **Lo anotó**.
+8. **Limpieza:** sacá los dos QR de la playlist y eliminalos.
+
+### 7.3. Lo que ve cada uno y la página Avisos (etapas 5 y 6a)
+
+1. **Abrir un aviso.** Desde (B): `ssh -t mateo@spui-pi-01 "sudo systemctl stop spui"`. Esperá a que las campanas muestren «spui-pi-01 está desconectado».
+   - Llega otro correo urgente, porque es otra desconexión.
+2. **Ajustes de notificaciones,** en la PC:
+   1. **Conexión de reproductores: No → Guardar.** Sin recargar, la campana de los dos navegadores ya no cuenta ese aviso. Al abrirla, el pie dice «1 aviso oculto por tus ajustes» (o más, si hay otros de ese tipo).
+   2. Volvé a ponerla en **Sí**. Elegí **Sólo estos edificios** y tocá **Guardar** sin marcar ninguno: el error «Elegí al menos un edificio…» aparece debajo de la lista y no se guarda nada.
+   3. Marcá un edificio que **no** sea el de `spui-pi-01` y tocá **Guardar**: el aviso desaparece de las campanas. Marcá el de `spui-pi-01`: vuelve.
+   4. Al terminar: **Todos los edificios → Guardar**.
+3. **La página Avisos** (menú lateral, **Operaciones → Avisos**):
+   1. El aviso está en **Abiertos**, con «Se abrió el…» y «Lleva…».
+   2. **Silenciar** y **Guardar** sin escribir nada: el error aparece debajo del campo y el modal no se cierra.
+   3. Escribí el motivo `Prueba final` y tocá **Guardar**. Sin recargar, el aviso sale de **Abiertos** y de las campanas, en los dos navegadores.
+   4. **Estado → Silenciados:** el aviso está ahí, con «Silenciado por <tu usuario> el …: «Prueba final»», completo.
+   5. **Quitar silencio** (y confirmar): vuelve a **Abiertos** y a las dos campanas.
+4. **Se cierra solo.** Desde (B): `ssh -t mateo@spui-pi-01 "sudo systemctl start spui"`. Cuando la tarjeta vuelve a **Conectado**, el aviso pasa a **Estado → Cerrados**, con «Se cerró el … · duró …».
+
+### 7.4. Reinicio remoto y sus avisos (etapas 2 y 6b-1)
+
+Dejá **2 minutos** entre un caso y el siguiente. En cada caso, tocá el chip de la tarjeta de `spui-pi-01` para abrir el detalle, y dejalo abierto: avanza solo. El TV no responde a CEC ni a DDC/CI. Por eso, en el resultado, esos dos problemas aparecen en **Seguían de antes del pedido**, y el resultado no pasa a ámbar por ellos.
+
+1. **Reiniciar el programa:** **Más → Reiniciar reproductor → Reiniciar**.
+   - Aparece el chip **Reinicio en curso**. El detalle muestra «Esperando que la Pi confirme…» y, en segundos, «La Pi lo recibió y se está reiniciando…».
+   - El TV queda en negro unos 15 s y vuelve.
+   - Después dice «Volvió en N s…», y al minuto da el resultado en **verde**, «sin problemas nuevos». El chip desaparece.
+2. **Reiniciar el equipo:** **Más → Reiniciar equipo → Reiniciar equipo**.
+   - El TV queda en negro alrededor de un minuto.
+   - El resultado es como en el caso 1.
+   - Para comprobar que el reinicio lo hizo la unidad de root y no el reproductor, desde (B):
+     ```powershell
+     ssh -t mateo@spui-pi-01 "sudo journalctl -b -1 -u spui-reiniciar.service --no-pager | tail -3; sudo -l -U spui"
+     ```
+     La primera parte muestra `spui-reiniciar.service` en el arranque anterior. La segunda muestra que `spui` no puede correr nada con `sudo`.
+3. **La Pi no puede confirmar:**
+   1. En (A), `source /opt/spui/pruebas/red.sh && cortar drop 600`, y **enseguida** (en menos de un minuto) **Más → Reiniciar reproductor**.
+   2. El TV se pone en negro unos 15 s y vuelve, pero la Pi no puede avisar.
+   3. En uno o dos minutos el detalle pasa a **rojo**: «La Pi no confirmó el pedido en un minuto: …». El chip pasa a **Reinicio sin confirmar**.
+   4. Cuando lo veas, `restaurar`. En uno o dos minutos el chip vuelve a **Reinicio en curso** y el detalle pasa solo a «Volvió…» y al resultado. En el Historial aparece «La Pi confirmó tarde el reinicio del programa…».
+   5. Si el TV **no** se puso en negro, el pedido no llegó: la conexión MQTT ya estaba cortada. El rojo es igual de correcto, y queda rojo después de `restaurar`.
+4. **No vuelve, con su aviso urgente:**
+   1. Tené lista en (B) `ssh -t mateo@spui-pi-01 "sudo systemctl stop spui"`.
+   2. **Más → Reiniciar reproductor**. Apenas el detalle dice que la Pi lo recibió, corré ese comando.
+   3. **A los 5 minutos del pedido:**
+      - el chip pasa a **Reinicio: no volvió**, y el detalle dice «No volvió en 5 minutos»;
+      - las dos campanas muestran ««spui-pi-01» no volvió del reinicio» (Urgente, **Acciones remotas**);
+      - llega un correo urgente por eso.
+   4. Abrí el chip y tocá **Entendido**. El chip y el aviso se van **juntos, en el momento**, también en el otro navegador. El Historial anota «Se marcó como visto el resultado del reinicio…», con tu usuario.
+   5. `ssh -t mateo@spui-pi-01 "sudo systemctl start spui"`. La Pi avisa que volvió por el pedido, y el reinicio se reabre con su resultado: es lo esperado («La Pi confirmó tarde…»).
+5. **Se reinició solo:**
+   1. Tres veces, con un minuto entre una y otra: `ssh -t mateo@spui-pi-01 "sudo systemctl kill -s KILL spui"`. Cada vez, el TV se pone en negro unos 15 s y vuelve.
+   2. Uno o dos minutos después del tercero, las campanas muestran ««spui-pi-01» se reinició solo 3 veces en 24 horas» (Atención), con las tres horas.
+   3. En el Historial, aparecen tres «Arrancó de nuevo: el programa anterior se cerró por un fallo».
+   4. Silencialo desde **Avisos**, con el motivo `Prueba final`.
+
+### 7.5. Pantallas, reglas, volumen y alertas (etapas 3, 6b-1 y 6b-2)
+
+Cada aviso de esta sección se abre y se cierra **en el momento de guardar**, en las dos campanas.
+
+1. **Sin playlist de respaldo:**
+   1. En **Pantallas →** la del TV **→ Editar**, anotá su playlist de respaldo.
+   2. Elegí **— ninguna: muestra la pantalla de espera —** y tocá **Guardar**. Aparece ««<la pantalla>» no tiene playlist de respaldo». Si ninguna regla está en horario, también aparece «… no tiene nada para mostrar» (Urgente), y el TV pasa a la pantalla de espera.
+   3. Volvé a poner la playlist anotada y tocá **Guardar**: los avisos se van, y el TV vuelve a lo suyo.
+2. **Una playlist en uso sin contenidos:**
+   1. **Playlists →** nueva, `Prueba final`, sin contenidos.
+   2. **Programación →** nueva regla para la pantalla del TV, con esa playlist, desde hoy, de 00:00 a 23:59, todos los días, y **Guardar**. Aparece «La playlist «Prueba final» no tiene contenidos para mostrar».
+   3. **Eliminar** la regla: el aviso se va.
+3. **Una regla que no llega a ninguna pantalla:**
+   1. **Edificios →** nuevo, `Prueba final`, sin ubicaciones.
+   2. **Programación →** una regla para el **edificio** `Prueba final`, con una playlist que tenga contenidos, desde hoy, y **Guardar**. Aparece «Una regla de «…» no llega a ninguna pantalla».
+   3. **Eliminar** la regla: el aviso se va.
+   4. Eliminá el edificio y la playlist `Prueba final`.
+4. **Una regla que termina:**
+   1. **Programación →** una regla para la pantalla del TV, con una playlist con contenidos, **Horario: Todo el día**, **Vigente desde** hoy y **Hasta** pasado mañana, y **Guardar**. Aparece «La regla de «…» termina el …» (Atención, **Programación**).
+   2. **Eliminar** la regla: el aviso se va.
+5. **Volumen del contenido:**
+   1. Dejá el volumen del TV en un nivel cómodo, y **no lo toques** hasta el final del paso 6.
+   2. Si la playlist de respaldo no tiene un video con sonido, subí uno corto (**Contenidos → + Nuevo contenido → Video**) y agregalo.
+   3. **Pantallas →** la del TV **→ Editar → Sonido**. **Volumen del contenido** en **100** → **Guardar**.
+   4. Mientras suena el video, pasalo a **30** → **Guardar**: baja en segundos, en el mismo video.
+   5. Pasalo a **0** → **Guardar**: el video sigue y no suena.
+   6. Desde (B), `ssh -t mateo@spui-pi-01 "journalctl -u spui -n 300 --no-pager | grep 'Volumen de la pantalla'"` muestra `contenido 30 %` y `contenido 0 %`.
+6. **Una alerta que termina, y su volumen.** Con el contenido todavía en 0, así se oye sólo la alerta:
+   1. **Alertas → + Nueva alerta**, título `Prueba final`, un mensaje, sólo la pantalla del TV, sin sonido propio y **Vence el** dentro de **30 minutos** → **Guardar y activar** → confirmar.
+   2. El TV la muestra y suena el tono. En las campanas aparece «La alerta «Prueba final» termina a las …» (**Informativo**, **Alertas**).
+   3. Con la alerta activa, en la pantalla, **Volumen de las alertas** a **30** → **Guardar**: la repetición siguiente suena más bajo.
+   4. **Volumen de las alertas** a **0** → **Guardar**: deja de sonar.
+   5. Desde (B), `ssh -t mateo@spui-pi-01 "journalctl -u spui -n 300 --no-pager | grep 'Sonido de alerta reproduciendo'"` muestra `(volumen: 100 %)`, `(volumen: 30 %)` y `(volumen: 0 %)`.
+   6. **Desactivar** la alerta: el aviso se va, y el TV vuelve a lo suyo. **No la elimines todavía:** el reporte semanal de §7.6 la cuenta.
+7. **Dejar el sonido como estaba:** contenido y alertas en **100**, o lo que tenían → **Guardar**.
+
+### 7.6. El correo: diario y semanal (etapas 8 y 9)
+
+1. **Un escaneo, para el reporte semanal.** Escaneá con el celular un QR **vigente** que se esté mostrando en el TV. Un QR vencido no cuenta.
+   - Si no hay ninguno: creá uno sin vencimiento en la playlist de respaldo, y sacalo después.
+2. **Programarlos:** en **Ajustes de notificaciones → Correo**:
+   - el **reporte diario**, a una hora dentro de **5 minutos**, con **hoy** marcado;
+   - **Reporte semanal: Sí**, **Qué día:** hoy, **A qué hora:** dentro de **7 minutos**.
+
+   Tocá **Guardar**.
+3. **El diario:** en el minuto siguiente a su hora llega «[SPUI] Reporte del ‹dd/mm›: …».
+   - Miralo en la PC y en el celular: cada aviso completo, **Reproductores**, y **Ver en el panel** abre el panel.
+   - En (C), `journalctl -u spui-telemetria -n 30 --no-pager | grep Correo` muestra «… 1 reporte(s) diario(s) …».
+4. **El semanal:** a su hora llega «[SPUI] Resumen semanal: del ‹dd/mm› al ‹dd/mm›». Tiene que tener:
+   - **Reproductores:** el porcentaje y los cortes de `spui-pi-01` coinciden con el cuadro «Últimos 7 días» de su Historial;
+   - **Avisos de la semana:** con las desconexiones y los reinicios de esta prueba;
+   - **Alertas:** `Prueba final`;
+   - **Escaneos de códigos QR:** el del paso 1.
+5. **No se repiten:**
+   1. En (C), `sudo systemctl restart spui-telemetria`.
+   2. Esperá 3 minutos: no llega ningún diario ni semanal más.
+6. **Al terminar:**
+   - **Alertas →** `Prueba final` **→ Más → Eliminar**.
+   - En **Ajustes de notificaciones → Correo**, **Recibir correos: No → Guardar**. Así, el salto de hora de §7.8 no te manda correos.
+
+### 7.7. Apagado programado con el TV (CP10 con un TV sin CEC)
+
+1. **Un apagado de prueba:** **Pantallas →** la del TV **→ Más → Energía →** el **lápiz** de hoy.
+   - **Encendida en un horario**, con apagado a la **hora actual más 5 minutos** y brillo **30 %** → **Guardar**.
+   - Desde que se guarda, la imagen se ve más oscura: este TV no deja bajar su brillo real, así que la Pi oscurece la imagen.
+2. **A la hora de apagado:** el TV muestra «sin señal», o se va solo a reposo. Si se va a reposo, anotá a los cuántos minutos. Desde (B):
+   ```powershell
+   ssh -t mateo@spui-pi-01 "journalctl -u spui -n 300 --no-pager | grep -E 'pantalla por|Brillo'"
+   ```
+   Tiene que aparecer `APAGAR pantalla por senal (horario energético).`.
+3. **Volver:** **Energía →** el lápiz de hoy → apagado **23:59** y brillo **100 %** → **Guardar**.
+   - En unos segundos, la Pi manda la señal de nuevo, y en el journal aparece `ENCENDER pantalla por senal`.
+   - Si el TV se había ido a reposo, puede que haya que prenderlo con el control. Anotalo: con un TV sin CEC, la Pi no puede encenderlo.
+4. **Anotar** en la tabla de §3, CP10: el TV (marca y modelo), el tipo de apagado `senal`, si se apagó a la hora, si volvió solo y cómo se vio el brillo al 30 %.
+
+### 7.8. La hora de la Pi con un servidor atrasado (§9.3)
+
+1. **Que la Pi tenga NTP.** Desde (B), `ssh -t mateo@spui-pi-01 "timedatectl | grep synchronized"` tiene que dar `System clock synchronized: yes`.
+2. **Atrasar el reloj de la VM 12 minutos.** Hacelo sólo en la VM de ensayo: mientras dure, las horas que anota el panel quedan corridas. En (C):
+   ```bash
+   sudo timedatectl set-ntp false
+   sudo date -s "-12 minutes"
+   date
+   ```
+3. **Con el próximo sync** (hasta 5 minutos: mientras el servidor esté atrasado rechaza los heartbeats con 429, y por eso el panel puede marcarla Desconectada un rato; ver `README.md`, hecho 40), en el **Historial** de `spui-pi-01`:
+   - aparece un evento **Servidor**, de atención: «La hora del servidor difiere 12 min … de la de la Pi, que está sincronizada por internet: se usa la de la Pi. Revisá el reloj del servidor.»;
+   - aparece **una sola vez**, no uno por cada heartbeat;
+   - la hora en vivo del TV, en la plantilla institucional, sigue coincidiendo con la del celular, no con la de la VM.
+4. **Devolverle la hora,** en (C):
+   ```bash
+   sudo timedatectl set-ntp true
+   sleep 30; timedatectl | grep synchronized
+   ```
+   Tiene que decir `System clock synchronized: yes`. Con el heartbeat siguiente, el Historial anota «La hora del servidor volvió a coincidir con la de la Pi.» (informativo).
+   - Al adelantarse 12 minutos de golpe, la VM puede ver el último heartbeat como viejo, y marcar a `spui-pi-01` **Desconectado** durante un minuto, con su aviso. Es por el salto de la hora, no un problema de la Pi.
+
+### 7.9. Al terminar
+
+- **Energía:** el horario de hoy, como estaba antes de §7.1.
+- **Ajustes de notificaciones:** como los quieras dejar. **Recibir correos** quedó en **No**.
+- **El aviso «se reinició solo 3 veces»** se cierra solo a las 24 horas.
+- **Pasame** la tabla de abajo y el `cat /opt/spui/VERSION`. Con eso:
+  - lo registro en §4 y en la bitácora de `11` §10;
+  - si me das el OK, la rama pasa a `dev`.
+
+### 7.10. Registro
+
+| Paso | Resultado | Hora o tiempo | Observaciones |
+|---|---|---|---|
+| 7.1 Versión en la VM y en la Pi | | Commit: … | |
+| 7.1.3 Nada cortado en el celular | | | |
+| 7.2.3 QR vence con red | | Diferencia con la hora: … s | |
+| 7.2.4 Corte: desconectado, campana y correo urgente | | Desconectado a los … min | |
+| 7.2.4 QR vence sin red | | Diferencia con la hora: … s | |
+| 7.2.6 Historial del corte y CSV | | Corte de … min, anotado … min | |
+| 7.3.2 Ajustes: tipo y edificios | | | |
+| 7.3.3 Avisos: silenciar y quitar | | | |
+| 7.4.1 Reiniciar el programa | | Volvió en … s | |
+| 7.4.2 Reiniciar el equipo | | Volvió en … s | |
+| 7.4.3 La Pi no puede confirmar | | | |
+| 7.4.4 No vuelve, aviso urgente y Entendido | | | |
+| 7.4.5 Se reinició solo 3 veces | | | |
+| 7.5.1–7.5.4 Avisos de pantalla, playlist y reglas | | | |
+| 7.5.5 Volumen del contenido 100, 30 y 0 | | | |
+| 7.5.6 Alerta que termina y su volumen | | | |
+| 7.6.3 Correo diario | | Llegó a las … | |
+| 7.6.4 Correo semanal | | Llegó a las … | |
+| 7.6.5 No se repiten | | | |
+| 7.7 CP10 con TV sin CEC | | | Marca y modelo: … |
+| 7.8 Reloj de la VM atrasado 12 min | | | |
+
+**Qué no repite** (cada uno ya está probado, y no cambió desde su prueba):
+- **El volumen sin red:** 18/12/2026.
+- **R1:** 04/12/2026.
+- **Los CP por log:** CP01 y CP03 a CP09, de noviembre (§1.2).
+- **Lo que cubren las verificaciones del CMS:** `avisos.php`, `avisos_contenido.php`, `avisos_vencimientos.php` y `correo.php`, de `verificar.ps1`.
+- **Una Pi sin NTP:** la cubren los tests del cliente, `RelojTest`.

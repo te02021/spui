@@ -201,7 +201,7 @@ La duración de un video no la escribe nadie: el CMS la lee del archivo al subir
 **Qué videos se aceptan.** Sólo MP4 o MOV con H.264, hasta 1920×1080 (en cualquier orientación) y hasta 30 cuadros por segundo. Es lo que la Pi 4 reproduce fluido: decodifica H.264 por hardware hasta 1080p. Un 1080p a 24 fps se vio fluido en el equipo el 24/10/2026; un 2560×1440 se trababa y llegaba a congelar la pantalla. El CMS lo controla dos veces:
 
 - **En el navegador**, al elegir el archivo (`video-archivo.js`): resolución y duración, antes de subir nada.
-- **En el servidor**, al guardar (`VideoInspectorService`): además el códec y los cuadros por segundo, leídos de las cajas del MP4 sin ffprobe ni librerías.
+- **En el servidor**, al guardar (`VideoInspectorService`): además el códec y los cuadros por segundo, leídos de las cajas del MP4 sin ffprobe ni librerías. Un MP4 **fragmentado** (el que arman los sitios que bajan videos de YouTube) declara duración cero en su encabezado: ahí la duración y los cuadros por segundo salen de sumar sus partes (`moof`). Antes del 29/12/2026 se rechazaba con «No se pudo determinar cuánto dura el video», aunque el navegador mostrara la duración.
 
 WebM y OGG se dejaron de aceptar: la Pi los decodifica por software. Los casos de prueba están en `tools/verificacion/video.php`, dentro de la suite.
 
@@ -275,9 +275,10 @@ Lo que antes quedaba sólo en el journal de cada equipo se ve en el panel (Repro
 
 Decisiones de Mateo del 02/11/2026:
 
-- **La hora la da el CMS** (`spui/reloj.py`).
+- **La hora: la de la Pi si está sincronizada por internet; si no, la del CMS** (`spui/reloj.py`; opción B, decisión de Mateo del 23/12/2026).
   - **Por qué hace falta.** La Pi no tiene reloj con pila: al arrancar vuelve a la hora con la que se apagó hasta que NTP la corrige, y sin internet eso puede no pasar.
-  - **Cómo se corrige.** El CMS manda su hora y su zona en cada sync y cada heartbeat (`servidor_ts`). El cliente guarda la diferencia y la usa para el cronograma, el tema automático y el horario energético.
+  - **Cómo se corrige.** El CMS manda su hora y su zona en cada sync y cada heartbeat (`servidor_ts`). El cliente guarda la diferencia y la usa para el cronograma, el tema automático, el horario energético y los vencimientos **sólo si la Pi no está sincronizada por NTP** (`timedatectl`, `NTPSynchronized=yes`, consultado como mucho una vez por minuto): recién arrancada sin internet, o en una red sin salida.
+  - **Con NTP manda la Pi.** El 19/12/2026 la VM volvió de estar suspendida con el reloj 12 minutos atrasado y la Pi, que tenía la hora exacta, la reemplazó por la del servidor. Ahora, si con NTP las dos difieren más de un minuto, la Pi lo anota en el registro y en su **Historial** (tipo «Servidor», atención: «La hora del servidor difiere … de la de la Pi, que está sincronizada por internet: se usa la de la Pi. Revisá el reloj del servidor.»), una vez por cada cambio de la diferencia, y cuando vuelven a coincidir lo anota también. La zona horaria sigue saliendo del CMS. Con el servidor corrido, el servidor y la Pi pueden discrepar unos minutos en lo que decide el servidor (por ejemplo, cuándo vence un QR): queda a la vista en el Historial.
   - **Sin tocar el sistema.** El reloj del sistema no se cambia (no hace falta root), así que el journal puede seguir con la hora vieja hasta que NTP la arregle.
   - **Mientras la hora sea dudosa** (el CMS todavía no la confirmó y `timedatectl` no dice `NTPSynchronized=yes`), el horario energético no apaga la pantalla.
   - **El límite con HTTPS** (medido en R1, 04/12/2026, `10` §4). Si el reloj de la Pi quedó **antes de la fecha de emisión del certificado** del servidor, la Pi lo rechaza (`certificate is not yet valid`). Entonces no hay sync, ni heartbeat, ni MQTT, y el CMS no puede mandarle la hora: la corrección depende de NTP. La pantalla sigue con el caché, pero no recibe cambios ni alertas. Un atraso menor (horas) sí lo corrige el CMS.

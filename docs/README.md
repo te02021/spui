@@ -155,7 +155,11 @@ Verificados contra código. Si algo "deja de andar", empezar por acá.
 
 37. **En el panel nada se corta con «…»** (pedido de Mateo del 18/12/2026; aplicado en todo el panel el 23/12/2026): un texto que no entra va completo, en los renglones que haga falta (`overflow-wrap: anywhere`), o en un bloque propio. **No usar** `text-overflow: ellipsis`, `-webkit-line-clamp` ni recortar en Twig o PHP (`|slice` con «…», `mb_substr` con «…»), y no esconder el resto en un `title`. Los «…» que quedan no esconden nada: «Cargando…», ejemplos dentro de los campos y el hueco de la paginación.
 
+38. **La hora de la Pi: con NTP manda la suya** (desde el 23/12/2026): sólo sin NTP sincronizado usa la del CMS. Si el Historial de una Pi dice «La hora del servidor difiere … de la de la Pi», el reloj que está mal es el del **servidor** (por ejemplo, una VM que volvió de estar suspendida): revisarlo con `timedatectl` en el servidor. Ver `06` §5.
+
 39. **Una pantalla congelada se arregla sola en un minuto y medio** (desde el 29/12/2026): si la reproducción deja de avanzar 90 s (VLC trabado), la Pi lo anota en el Historial y reinicia el programa; un reinicio pedido desde el CMS se cierra igual a los 20 s. Si pasa, la causa está en el journal de la Pi, bajo «Pilas de los hilos»: `journalctl -u spui --no-pager | grep -A40 'Pilas de los hilos'`. Ver `06` §5.
+
+40. **Si el reloj del servidor retrocede, los heartbeats de las Pis dan 429 hasta que se corrige** (visto el 29/12/2026, en la prueba final): el límite de pedidos (`config/packages/rate_limiter.yaml`) guarda cuándo termina su minuto con la hora del servidor; al atrasarla, ese minuto queda en el futuro y, pasados unos pocos pedidos, rechaza todo. El sync, con un límite más alto, sigue pasando. Mientras tanto el panel puede marcar Desconectada a una Pi que anda. Se arregla solo cuando la hora del servidor vuelve a la de antes, o en el momento si NTP la corrige (`timedatectl`). Es lo que pasa cuando la VM vuelve de estar suspendida con el reloj atrasado.
 
 ---
 
