@@ -20,7 +20,7 @@
     </a>
 </div>
 
-{{ include('@SPUI/_partials/barra_lista.html.twig', {filtros: filtros, que: 'avisos', placeholder: 'Buscar por título o detalle'}) }}
+{{ include('@SPUI/_partials/barra_lista.html.twig', {filtros: filtros, que: 'avisos', placeholder: 'Buscar por título o detalle', refrescar: 'push'}) }}
 <div id="spui-table-body" data-spui-refresh="push" data-spui-busqueda-zona>
 <div class="spui-lista">
 {% for aviso in avisos %}
