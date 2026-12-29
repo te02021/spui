@@ -19,7 +19,7 @@ Las pruebas de carga (CP11, CP12) las corre el simulador de `tools/simulador/` y
 | CP07 | Descarga interrumpida o archivo alterado no entra a caché | No | ✅ Versión final: alterado 3 de 3 (06/11/2026), descarga interrumpida 2 de 2 (27/11/2026) |
 | CP08 | Desconexión abrupta visible en el panel | No | ✅ 6 de 6, versión final: 123–166 s (27/11/2026) |
 | CP09 | Solicitud o mensaje sin credenciales, rechazado | No | ✅ 7 vectores × 5 repeticiones, versión final (27/11/2026) |
-| CP10 | Encendido y apagado programado | **Sí** | ✅ Monitor Philips: apagado, encendido y brillo real al 30 % (28/10/2026); falta el Smart TV |
+| CP10 | Encendido y apagado programado | **Sí** | ✅ Monitor Philips: apagado, encendido y brillo real al 30 % (28/10/2026). Smart TV sin CEC: corte de señal, encendido solo y brillo por software (29/12/2026). Falta un TV con CEC |
 | CP11 | Carga con 50 simulados: error < 1 %, API < 500 ms (p95) | No | ✅ Cumple en la VM que ensaya el servidor: 0 %, p95 84 ms (04/12/2026). Antes, en desarrollo (13/10) |
 | CP12 | Alerta simultánea a 100 simulados, < 5 s | No | ✅ Cumple en la VM que ensaya el servidor: el último a 0,05 s (04/12/2026). Antes, en desarrollo (13 y 15/10) |
 | CP13 | Usabilidad: evaluación heurística sin problemas de severidad 3 o 4 sin resolver | — (inspección, sin usuarios) | ✅ 15/12/2026: el único de severidad 3 (H1) se corrigió, y la segunda pasada no encontró ninguno de severidad 3 o 4. `pruebas/2026-12-15_evaluacion_heuristica.md` |
@@ -31,7 +31,7 @@ Todo lo que se podía probar con una Pi, el monitor Philips y la PC ya está hec
 | Pendiente | Qué hace falta | Cómo se corre | Qué se registra |
 |---|---|---|---|
 | ~~**CP02** — segmentación~~ **Hecha el 15/12/2026** con reproductores de prueba (§3, CP02) | — | — | — |
-| **CP10 con TV** — apagado por CEC | El TV del piloto, con HDMI-CEC activado en su menú (Anynet+ en Samsung, Bravia Sync en Sony, SimpLink en LG) | En la instalación del piloto: §5.4, paso 6. Con un TV sin CEC (corte de señal), en la prueba final: §7.7 | Si apagó por CEC o cortando la señal (lo dice el journal), si volvió a encenderse a la hora y cómo se vio el brillo |
+| **CP10 con un TV con CEC** — apagado por CEC (con un TV sin CEC, por corte de señal: hecho el 29/12/2026) | El TV del piloto, con HDMI-CEC activado en su menú (Anynet+ en Samsung, Bravia Sync en Sony, SimpLink en LG) | En la instalación del piloto: §5.4, paso 6. Con un TV sin CEC (corte de señal), en la prueba final: §7.7 | Si apagó por CEC o cortando la señal (lo dice el journal), si volvió a encenderse a la hora y cómo se vio el brillo |
 
 **Lo que queda de diciembre** (etapas 0 a 9 y el cierre del plan), en una sola corrida en la Pi real con la VM: §7.
 
@@ -326,7 +326,7 @@ El último vector manda un mensaje sin `retain` con una marca propia. Si la ACL 
 
 | Fecha | TV (marca y modelo) | Tipo de apagado (`cec` o `senal`) | ¿Se apagó a la hora? | ¿Volvió a encenderse solo? | Cómo se vio el brillo al 30 % | Observaciones |
 |---|---|---|---|---|---|---|
-| | | | | | | |
+| 29/12/2026 | RCA Smart TV Full HD (1920×1080 a 60 Hz, plataforma TCL MT9221), sin HDMI-CEC ni DDC/CI | `senal` | Sí: a las 14:49:01, «sin señal» en el TV | Sí, al volver a horario, sin el control | La Pi oscureció la imagen (el TV no deja bajar su brillo) | En casa, en la prueba final (§7.7) |
 
 ### Complementaria R1 — Arranque con la hora atrasada y sin el CMS (por wifi o por cable)
 
@@ -515,6 +515,37 @@ Análisis de las corridas en la VM, con la comparación con desarrollo: `pruebas
 ## 4. Registro de corridas
 
 Las planillas completas de cada corrida se agregan debajo, con la fecha. La más reciente va primero.
+
+### 29/12/2026 — Prueba final de diciembre (§7), en la VM y con la Pi
+
+**Condiciones.**
+- La VM de ensayo y la Pi del banco, en casa, con un Smart TV RCA Full HD sin HDMI-CEC ni DDC/CI, por Wi-Fi. SSH por Tailscale desde la PC.
+- Se llevó con `Llevar a la VM.cmd`: primero `c5f459f` (`fix/reloj-pi-ntp`), y desde el bloque 5 la rama local `prueba/final`, que junta `fix/reloj-pi-ntp`, `fix/avisos-cantidades`, `fix/video-fragmentado` y `fix/reproductor-trabado` (`ef75446`, también en la Pi) y después `fix/semanal-silenciados` (`b4e4df7`, sólo la VM).
+- Se siguió §7, por bloques.
+
+| Prueba | Resultado |
+|---|---|
+| 7.1 Versión, endurecimiento y nada cortado en el celular | ✅ |
+| 7.2 QR vence con red | ✅ Salió de pantalla a las 10:56:02, a la hora: la Pi sincronizó sola en el momento |
+| 7.2 Corte de red, campana y correo urgente | ✅ Corte 10:57, Desconectado 10:59, correo 11:00. La campana de la PC necesitó recargar esa vez; en los bloques siguientes se actualizó sola, sin errores en la consola |
+| 7.2 QR vence sin red | ✅ «Final sin red» venció a las 11:00:02, sin servidor |
+| 7.2 Historial del corte y CSV | ✅ «Dejó de sincronizar» a las 10:58:07, dentro del minuto; «Volvió a sincronizar, después de 4 min» (la Pi cuenta desde su primer aviso, el CMS desde la última señal: 5 min) |
+| 7.3 Ajustes y página Avisos | ✅ Tipo, edificios, silenciar sin motivo, silenciar, quitar silencio y cierre solo. ⚠️ Los números de los filtros no cambiaban hasta tocarlos: corregido en `fix/avisos-cantidades` y comprobado |
+| 7.4.1 a 7.4.4 Reinicio remoto | ✅ Pedidos 15 a 18: programa 12 s, equipo 44 s (por `spui-reiniciar.service`, `spui` sin `sudo`), sin confirmar, no vuelve (6 min, con su aviso urgente y Entendido) |
+| 7.4.5 Se reinició solo 3 veces | ✅ Tres «Arrancó de nuevo: el programa anterior se cerró por un fallo» y el aviso, silenciado |
+| 7.5.1 a 7.5.4 Avisos de pantalla y reglas | ✅ Se abrieron y cerraron al guardar |
+| 7.5.5 Volumen del contenido | ✅ 30 y 0 % en segundos, sobre el mismo video (con el cable cambiado, ver abajo) |
+| 7.5.6 Alerta que termina y su volumen | ✅ 100 → 30 → 0 % desde la repetición siguiente del tono |
+| 7.6 Correo diario y semanal | ✅ Diario a las 12:45 (una vez por día), semanal a su hora, igual que el Historial; no se repitieron al reiniciar `spui-telemetria`. ⚠️ El semanal mostraba un aviso silenciado en «Siguen abiertos»: corregido en `fix/semanal-silenciados` y comprobado con otro semanal |
+| 7.7 CP10 con el TV sin CEC | ✅ Brillo 30 % por software al guardar; `APAGAR pantalla por senal` a las 14:49:01 y el TV mostró «sin señal»; al volver, imagen y brillo normales, sin tocar el control |
+| 7.8 Reloj de la VM atrasado 12 min | ✅ La Pi siguió con su hora y anotó «difiere 12 min 0 s» una sola vez; «volvió a coincidir» 26 s después de devolverle la hora a la VM. ⚠️ El aviso llegó a los 4 min, no al minuto: ver abajo |
+
+**Lo que se encontró en el camino.**
+- **La reproducción se trabó** (11:56) dentro de una llamada a VLC: la pantalla quedó congelada y el reinicio pedido desde el CMS (comando 14) nunca terminó de cerrar el programa; hubo que desenchufar la Pi. Corregido en `fix/reproductor-trabado` (`spui/trabas.py`: el vigía de la reproducción y el cierre con límite). En los 20 minutos siguientes de uso normal no dio ninguna falsa alarma; una traba no se puede provocar a propósito, así que el arreglo lo prueban `tests/test_trabas.py`.
+- **Un video bajado de YouTube no se podía guardar** («No se pudo determinar cuánto dura el video»): era un MP4 fragmentado, con duración cero en el encabezado. Corregido en `fix/video-fragmentado`; el mismo archivo se guardó con 1 min 20 s.
+- **Sin sonido por HDMI:** el cable micro-HDMI de esa mañana pasaba los datos del TV (EDID) dañados (`EDID 0 bytes`, «checksum is invalid»): sin ellos la Pi manda sólo imagen y el audio falla con el error 524. Con el cable de las pruebas con el monitor: `EDID 256 bytes` y sonido. No es del programa.
+- **Con el reloj de la VM atrasado, el servidor rechazó los heartbeats con 429** hasta devolverle la hora: el límite de pedidos guarda cuándo termina su minuto con la hora del servidor, y al atrasarla queda en el futuro. La diferencia llegó con el sync siguiente (que tiene un límite más alto) y, por esos rechazos, el panel mostró un «Desconectado» de 5 minutos. Se corrige solo con la hora; queda como hecho operativo (`README.md`, hecho 40).
+- Los casos 7.4.1 a 7.4.4 se hicieron recién a la tarde: a la mañana sólo había quedado registrado el 7.4.5. Lo mostró `comando_reproductor`.
 
 ### 23/12/2026 — El correo de avisos (etapas 8 y 9), en la VM y con la Pi
 
@@ -1506,7 +1537,7 @@ Lo que **no** se prueba acá: un TV con el volumen del TV en 0 o muteado sigue m
    sudo date -s "-12 minutes"
    date
    ```
-3. **En el minuto siguiente** (el próximo heartbeat), en el **Historial** de `spui-pi-01`: un evento **Servidor**, de atención, «La hora del servidor difiere 12 min … de la de la Pi, que está sincronizada por internet: se usa la de la Pi. Revisá el reloj del servidor.». Una sola vez, no uno por heartbeat. La hora en vivo del TV (plantilla institucional) sigue coincidiendo con la del celular, no con la de la VM.
+3. **Con el próximo sync** (hasta 5 minutos: mientras el servidor esté atrasado rechaza los heartbeats con 429, ver `README.md`, hecho 40), en el **Historial** de `spui-pi-01`: un evento **Servidor**, de atención, «La hora del servidor difiere 12 min … de la de la Pi, que está sincronizada por internet: se usa la de la Pi. Revisá el reloj del servidor.». Una sola vez, no uno por heartbeat. La hora en vivo del TV (plantilla institucional) sigue coincidiendo con la del celular, no con la de la VM.
 4. **Devolverle la hora a la VM:**
    ```bash
    sudo timedatectl set-ntp true
@@ -1781,7 +1812,7 @@ Cada aviso de esta sección se abre y se cierra **en el momento de guardar**, en
    sudo date -s "-12 minutes"
    date
    ```
-3. **En el minuto siguiente,** en el **Historial** de `spui-pi-01`:
+3. **Con el próximo sync** (hasta 5 minutos: mientras el servidor esté atrasado rechaza los heartbeats con 429, y por eso el panel puede marcarla Desconectada un rato; ver `README.md`, hecho 40), en el **Historial** de `spui-pi-01`:
    - aparece un evento **Servidor**, de atención: «La hora del servidor difiere 12 min … de la de la Pi, que está sincronizada por internet: se usa la de la Pi. Revisá el reloj del servidor.»;
    - aparece **una sola vez**, no uno por cada heartbeat;
    - la hora en vivo del TV, en la plantilla institucional, sigue coincidiendo con la del celular, no con la de la VM.
