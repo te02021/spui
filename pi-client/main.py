@@ -60,6 +60,7 @@ from spui.resolucion import leer as leer_resolucion
 from spui.reproduccion import APAGADO, ESPERA, PLAYLIST, Reproduccion
 from spui.sync import SyncClient, espera_hasta_cambio, intervalo_desde_sync
 from spui.telemetria import TelemetriaPublisher
+from spui import trabas
 
 # Cuántos segundos esperar entre reintentos cuando estamos offline
 _OFFLINE_RETRY_SEG = 30
@@ -195,7 +196,30 @@ def main() -> None:
     sync    = SyncClient(config.API_URL, config.API_KEY, config.MEDIA_DIR, reloj=RELOJ)
     sync.limpiar_parciales()  # descargas a medias de una ejecución anterior
     guardia = GuardiaContenido(config.CACHE_DIR, config.VERSION)
-    player  = Player(config.MEDIA_DIR, sync_client=sync, guardia=guardia, reloj=RELOJ)
+    player  = None   # lo usa _al_trabarse, que se define antes
+
+    def _al_trabarse(segundos: float) -> None:
+        """
+        El hilo de reproducción no avanza (spui/trabas.py): la pantalla quedó
+        congelada. Se anota, se vuelcan las pilas al journal para encontrar la
+        causa y se cierra el proceso: systemd lo levanta a los 10 s. Sin
+        marcar_cierre(): el próximo arranque lo cuenta como un fallo (y la
+        guardia, el contenido que estaba).
+        """
+        titulo = getattr(player, 'titulo_en_curso', None) or 'lo que estaba'
+        logger.error('La reproducción no avanza hace %d s (mostrando «%s»): se reinicia el programa.',
+                     round(segundos), titulo)
+        trabas.volcar_pilas()
+        try:
+            eventos.registrar('reproduccion', 'atencion',
+                              f'La reproducción se trabó mostrando «{titulo}»: se reinició el programa.',
+                              {'contenido': titulo, 'segundos': round(segundos)})
+        except Exception as exc:   # noqa: BLE001 - lo importante es salir
+            logger.warning('No se pudo anotar la traba en el Historial: %s', exc)
+        trabas._salir(1)
+
+    vigia   = trabas.VigiaReproduccion(_al_trabarse)
+    player  = Player(config.MEDIA_DIR, sync_client=sync, guardia=guardia, reloj=RELOJ, vigia=vigia)
     reproduccion = Reproduccion(player, sync_client=sync)
     network = NetworkMonitor(config.API_URL)
     # El brillo de referencia de cada pantalla se guarda en el caché para
@@ -315,6 +339,7 @@ def main() -> None:
         ),
     )
     reproduccion.start()
+    vigia.start()
     mqtt.start()
     telemetria.start()
 
@@ -491,6 +516,17 @@ def main() -> None:
         _esperar_hasta(_hasta_energia(proximo_sync, energia))
 
     # ── Cierre limpio ────────────────────────────────────────────────────────
+    # Con límite: si VLC quedó trabado, detener la reproducción espera para
+    # siempre y systemd nunca vuelve a levantar el programa (29/12/2026: un
+    # reinicio pedido desde el CMS que nunca volvió).
+    vigia.detener()
+
+    def _cierre_forzado() -> None:
+        eventos.registrar('reproduccion', 'atencion',
+                          'El programa tardó en cerrarse (la reproducción no respondía) y se cerró igual.')
+        eventos.marcar_cierre(config.CACHE_DIR)
+
+    limite_cierre = trabas.cerrar_con_limite('Cerrando el programa', _cierre_forzado)
     reproduccion.detener()
     energia.detener()
     heartbeat.detener()
@@ -500,6 +536,7 @@ def main() -> None:
     eventos.marcar_cierre(config.CACHE_DIR)
     registro_eventos.close()
     cache.close()
+    limite_cierre.cancel()
     logger.info('SPUI Client detenido correctamente.')
 
 

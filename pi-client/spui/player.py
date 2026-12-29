@@ -27,6 +27,7 @@ import struct
 import threading
 import time
 import wave
+from contextlib import nullcontext
 from datetime import datetime, timedelta
 from typing import Optional
 
@@ -118,8 +119,13 @@ class Player:
     #   gl/glx  → OpenGL; más rápidas pero dependen de drivers 3D bien configurados
     _VOUT_ALTERNATIVAS = ('xcb_x11', 'xcb_xv', 'gl', 'glx')
 
-    def __init__(self, media_dir: str, sync_client=None, guardia=None, reloj=None):
+    def __init__(self, media_dir: str, sync_client=None, guardia=None, reloj=None, vigia=None):
         self._media_dir = media_dir
+        # Late en cada espera, para que una traba de VLC no deje la pantalla
+        # congelada (spui/trabas.py, 29/12/2026). None en las pruebas.
+        self._vigia = vigia
+        # Lo que se está mostrando, para decirlo si la reproducción se traba.
+        self.titulo_en_curso: Optional[str] = None
         # La hora corregida con la del CMS (spui/reloj.py) para el cronograma y el tema.
         self._reloj = reloj
         # Saltea los contenidos que cerraron el reproductor (spui/guardia.py).
@@ -491,6 +497,8 @@ class Player:
                 self._precargar_siguiente(items[(i + 1) % len(items)], sync_client, duracion)
             if self._guardia is not None:
                 self._guardia.empezar(contenido)
+            self.titulo_en_curso = contenido.get('titulo') or contenido.get('tipo') or 'un contenido'
+            self._latir()
             self._reproducir_item(item, sync_client, duracion)
             if self._guardia is not None:
                 self._guardia.terminar(contenido)
@@ -721,7 +729,8 @@ class Player:
 
         # Verifica el caché (hash incluido) antes de bajar nada: ver _resolver_local.
         try:
-            return self._sync_client.descargar_media(url, alerta.get('contenido_hash')), tipo
+            with self._sin_contar_traba():
+                return self._sync_client.descargar_media(url, alerta.get('contenido_hash')), tipo
         except Exception as exc:
             logger.warning('No se pudo descargar el contenido de la alerta (%s) — se muestra solo el texto.', exc)
             return None, None
@@ -1598,7 +1607,8 @@ class Player:
         # el archivo si falta o no coincide: así un archivo alterado o a medias
         # nunca se reproduce, haya red o no.
         try:
-            return sync_client.descargar_media(url_descarga, contenido.get('hash_archivo'))
+            with self._sin_contar_traba():
+                return sync_client.descargar_media(url_descarga, contenido.get('hash_archivo'))
         except Exception as exc:
             logger.error('No hay una copia válida de %s (%s): se saltea.', nombre, exc)
             return None
@@ -1883,8 +1893,21 @@ class Player:
         """Lo llama el hilo de reproducción mientras espera con algo fijo en pantalla."""
         self._atender_ventana()
 
+    def _latir(self) -> None:
+        """La reproducción sigue avanzando (spui/trabas.py)."""
+        vigia = getattr(self, '_vigia', None)
+        if vigia is not None:
+            vigia.latir()
+
+    def _sin_contar_traba(self):
+        """Una descarga puede tardar minutos con una red lenta: no es una traba."""
+        vigia = getattr(self, '_vigia', None)
+        return vigia.pausa() if vigia is not None else nullcontext()
+
     def _atender_ventana(self) -> None:
         """Mientras se espera: el volumen, avisos de la ventana del TV y el brillo por software."""
+        # Todas las esperas pasan por acá, cada 0,2 a 0,3 s: es el latido.
+        self._latir()
         self._aplicar_volumen()
         ventana = getattr(self, '_ventana', None)
         if ventana is None:
@@ -1999,7 +2022,8 @@ class Player:
         if url:
             if self._sync_client is not None:
                 try:
-                    return self._sync_client.descargar_media(url, alerta.get('sonido_hash'))
+                    with self._sin_contar_traba():
+                        return self._sync_client.descargar_media(url, alerta.get('sonido_hash'))
                 except Exception as exc:
                     logger.warning(
                         'No se pudo obtener el sonido de alerta personalizado (%s) — se usa el tono por defecto.',

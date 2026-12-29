@@ -155,6 +155,8 @@ Verificados contra código. Si algo "deja de andar", empezar por acá.
 
 37. **En el panel nada se corta con «…»** (pedido de Mateo del 18/12/2026; aplicado en todo el panel el 23/12/2026): un texto que no entra va completo, en los renglones que haga falta (`overflow-wrap: anywhere`), o en un bloque propio. **No usar** `text-overflow: ellipsis`, `-webkit-line-clamp` ni recortar en Twig o PHP (`|slice` con «…», `mb_substr` con «…»), y no esconder el resto en un `title`. Los «…» que quedan no esconden nada: «Cargando…», ejemplos dentro de los campos y el hueco de la paginación.
 
+39. **Una pantalla congelada se arregla sola en un minuto y medio** (desde el 29/12/2026): si la reproducción deja de avanzar 90 s (VLC trabado), la Pi lo anota en el Historial y reinicia el programa; un reinicio pedido desde el CMS se cierra igual a los 20 s. Si pasa, la causa está en el journal de la Pi, bajo «Pilas de los hilos»: `journalctl -u spui --no-pager | grep -A40 'Pilas de los hilos'`. Ver `06` §5.
+
 ---
 
 ## 4. Convención de placeholders — no escribir IPs concretas

@@ -176,6 +176,13 @@ Cómo funciona ahora:
 
 **Contenidos que cierran el reproductor** (`spui/guardia.py`). Un archivo que VLC no aguanta puede matar el proceso con un error que Python no puede atrapar. systemd lo reinicia, vuelve a mostrar el mismo contenido y entra en un bucle. Por eso, antes de cada contenido se anota cuál es, en `/dev/shm`: en memoria, para no gastar la SD, y se borra al reiniciar la Pi. Si el proceso muere dos veces seguidas mostrando el mismo contenido, se saltea, y el CMS lo muestra en el diagnóstico del reproductor. Volver a subir el archivo (otro hash) o desplegar otra versión del cliente lo vuelve a intentar.
 
+**Cuando VLC se traba** (`spui/trabas.py`, desde el 29/12/2026). Una llamada a VLC puede no volver nunca: no hay error, la pantalla queda congelada con lo que estaba y el resto del programa sigue (sincroniza, atiende MQTT). El 29/12/2026, además, el reinicio pedido desde el CMS esperó a ese hilo para siempre y hubo que desenchufar la Pi. Dos redes de seguridad, con la misma salida: cerrar el proceso para que systemd lo levante a los 10 s.
+
+- **El vigía de la reproducción:** cada espera del reproductor «late» (todas pasan por `Player._atender_ventana()`, cada 0,2 a 0,3 s). Si pasan 90 s sin latir, anota en el Historial «La reproducción se trabó mostrando «…»: se reinició el programa.» y cierra el proceso. Una descarga no cuenta: puede tardar minutos. Como no hay cierre limpio, el próximo arranque lo cuenta como un fallo, y la guardia, el contenido que estaba: si traba dos veces seguidas, se saltea.
+- **El cierre con límite:** el cierre ordenado tiene 20 s; si algo no responde, se cierra igual (y se anota).
+
+Antes de cerrar por una traba, vuelca en el journal dónde estaba cada hilo (`faulthandler`), bajo «--- Pilas de los hilos (para encontrar la traba) ---»: la causa de fondo está ahí.
+
 ### Cómo muestra cada contenido
 
 **Duración.** La regla vive en un solo lugar, `PlaylistItem::getDuracionEfectiva()`. El CMS la calcula y la manda en `duracion_efectiva_seg`, la Pi la obedece y la ventana de ítems del CMS muestra exactamente eso (`etiquetaDuracion()`; `playlists/items.js` repite la regla para recalcular mientras se arma la lista):
