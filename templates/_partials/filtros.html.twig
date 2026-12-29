@@ -15,8 +15,10 @@
     {% for g in grupos %}
         {% set elegida = g.opciones|filter(o => o.valor == g.actual)|first %}
         <span class="spui-desp">
+            {# data-spui-sync: el refresco en vivo (auto-refresh.js) sigue también
+               la cantidad que lee un lector de pantalla. #}
             <button type="button" class="spui-selector{{ g.actual != '' ? ' is-activo' : '' }}" data-spui-desp
-                    aria-expanded="false" aria-controls="filtro-{{ g.param }}"
+                    data-spui-sync="aria-label" aria-expanded="false" aria-controls="filtro-{{ g.param }}"
                     aria-label="{{ g.etiqueta }}: {{ elegida.etiqueta }}{{ elegida.cuenta is not null ? ' (' ~ elegida.cuenta ~ ')' : '' }}. Cambiar">
                 <span class="spui-selector-etiqueta">{{ g.etiqueta }}</span>
                 <span class="spui-selector-valor">{{ elegida.etiqueta }}</span>

@@ -68,7 +68,7 @@
 </p>
 
 {# ── Línea de tiempo ── #}
-{{ include('@SPUI/_partials/barra_lista.html.twig', {filtros: filtros, que: 'eventos', placeholder: 'Buscar en lo que pasó'}) }}
+{{ include('@SPUI/_partials/barra_lista.html.twig', {filtros: filtros, que: 'eventos', placeholder: 'Buscar en lo que pasó', refrescar: 'push'}) }}
 <div id="spui-table-body" data-spui-busqueda-zona>
 <div id="spui-historial-lista" data-spui-refresh="push">
     {% if dias is empty %}

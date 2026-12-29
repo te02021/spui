@@ -99,6 +99,13 @@
                     var fresh = doc.getElementById('spui-table-body');
                     if (fresh) {
                         tableEl.innerHTML = fresh.innerHTML;
+                        // Y los chips de filtro: sus cantidades cambian con lo
+                        // que se acaba de hacer (silenciar un aviso, eliminar un
+                        // contenido). Sin esto quedaban con el número viejo hasta
+                        // tocar un filtro (29/12/2026).
+                        var chips = document.getElementById('spui-filtros-zona');
+                        var chipsNuevos = doc.getElementById('spui-filtros-zona');
+                        if (chips && chipsNuevos) chips.innerHTML = chipsNuevos.innerHTML;
                         bindTableButtons();
                         // El mismo aviso que el refresco automático: sin él, las
                         // tarjetas nuevas no se acomodaban (lista-acciones.js centra
