@@ -67,6 +67,71 @@ class RelojTest(unittest.TestCase):
             r.registrar_servidor(malo)
         self.assertFalse(r.confiable())
 
+    # ── Con NTP manda la hora de la Pi (opción B, decisión de Mateo del 23/12/2026) ──
+
+    def test_con_ntp_no_sigue_a_un_servidor_atrasado_12_minutos_y_lo_avisa_una_vez(self):
+        avisos = []
+        pi = CMS_EPOCH + 12 * 60 + 5          # la Pi, exacta; el servidor, 12 min 5 s atrás
+        r = Reloj(ahora_sistema=lambda: pi, ntp_sincronizado=lambda: True,
+                  avisar=lambda nivel, texto, datos: avisos.append((nivel, texto, datos)))
+        r.registrar_servidor(CMS_TS)
+        self.assertEqual(r.ahora().replace(microsecond=0), datetime(2026, 11, 2, 15, 12, 5))
+        self.assertAlmostEqual(r.marca(), pi, places=3)
+        self.assertEqual(len(avisos), 1)
+        self.assertEqual(avisos[0][0], 'atencion')
+        self.assertIn('12 min 5 s', avisos[0][1])
+        self.assertIn('se usa la de la Pi', avisos[0][1])
+        self.assertEqual(avisos[0][2], {'diferencia_seg': -725})
+        r.registrar_servidor(CMS_TS)          # el heartbeat siguiente, igual de corrido: no se repite
+        self.assertEqual(len(avisos), 1)
+
+    def test_con_ntp_avisa_cuando_el_servidor_vuelve_a_coincidir(self):
+        avisos = []
+        reloj_pi = [CMS_EPOCH + 600]
+        r = Reloj(ahora_sistema=lambda: reloj_pi[0], ntp_sincronizado=lambda: True,
+                  avisar=lambda nivel, texto, datos: avisos.append((nivel, texto)))
+        r.registrar_servidor(CMS_TS)          # 10 min de diferencia
+        reloj_pi[0] = CMS_EPOCH + 2           # el servidor se corrigió
+        r.registrar_servidor(CMS_TS)
+        self.assertEqual([a[0] for a in avisos], ['atencion', 'info'])
+        self.assertIn('volvió a coincidir', avisos[1][1])
+
+    def test_con_ntp_la_zona_sigue_siendo_la_del_cms(self):
+        r = Reloj(ahora_sistema=lambda: CMS_EPOCH + 30, ntp_sincronizado=lambda: True, avisar=lambda *a: None)
+        r.registrar_servidor(CMS_TS)
+        self.assertEqual((r.ahora().hour, r.ahora().minute), (15, 0))
+
+    def test_sin_ntp_sigue_mandando_el_cms(self):
+        avisos = []
+        r = Reloj(ahora_sistema=lambda: CMS_EPOCH + 725, ntp_sincronizado=lambda: False,
+                  avisar=lambda *a: avisos.append(a))
+        r.registrar_servidor(CMS_TS)
+        self.assertEqual(r.ahora().replace(microsecond=0), datetime(2026, 11, 2, 15, 0))
+        self.assertEqual(avisos, [])          # sin NTP no hay una hora de la Pi para contrastar
+
+    def test_un_aviso_que_falla_no_frena_nada(self):
+        def falla(*a):
+            raise RuntimeError('sin base')
+        r = Reloj(ahora_sistema=lambda: CMS_EPOCH + 900, ntp_sincronizado=lambda: True, avisar=falla)
+        r.registrar_servidor(CMS_TS)
+        self.assertTrue(r.confiable())
+
+    def test_a_systemd_se_le_pregunta_como_mucho_una_vez_por_minuto(self):
+        consultas = []
+        monotonico = [0.0]
+        def ntp():
+            consultas.append(1)
+            return True
+        r = Reloj(ahora_sistema=lambda: CMS_EPOCH, ntp_sincronizado=ntp, avisar=lambda *a: None,
+                  monotonico=lambda: monotonico[0])
+        r.registrar_servidor(CMS_TS)          # con la hora del CMS, cada ahora() necesita saber si hay NTP
+        for _ in range(50):
+            r.ahora()
+        self.assertEqual(len(consultas), 1)
+        monotonico[0] = 61.0
+        r.ahora()
+        self.assertEqual(len(consultas), 2)
+
     def test_el_sync_y_el_heartbeat_le_pasan_la_hora(self):
         from spui.sync import SyncClient
         r = mock.Mock()

@@ -13,6 +13,15 @@ todo lo que depende de la hora (cronograma, tema automático, horario
 energético). El reloj del sistema no se toca: no hace falta root y el cliente
 no cambia la configuración del equipo (decisión de Mateo, 02/11/2026).
 
+Cuál manda (decisión de Mateo, 23/12/2026, §9.3 del plan de notificaciones):
+**si el sistema está sincronizado por NTP, la hora de la Pi**; si no (recién
+arrancada sin internet, o en una red sin salida), la del CMS. El 19/12/2026 la
+VM volvió de estar suspendida con el reloj 12 minutos atrasado y la Pi, que
+tenía la hora exacta por NTP, la reemplazó por la del servidor. Ahora no: si
+con NTP las dos difieren más de un minuto, se avisa en el registro y en el
+Historial (tipo «servidor»), para que el problema del servidor se vea en el
+panel, y se sigue con la de la Pi.
+
 La hora es "confiable" si el CMS ya la confirmó en esta ejecución o si el
 sistema la sincronizó por NTP. Mientras no lo sea, el horario energético no
 apaga la pantalla (spui/energia.py): una pantalla prendida de más es mejor
@@ -33,6 +42,8 @@ logger = logging.getLogger(__name__)
 
 # Una diferencia mayor que esto con el CMS se anota en el registro.
 _AVISAR_DIFERENCIA_SEG = 60
+# Cada cuánto se vuelve a preguntar a systemd si el reloj está sincronizado.
+_REVISAR_NTP_SEG = 60
 
 
 def _ntp_sincronizado_por_defecto() -> bool:
@@ -45,16 +56,46 @@ def _ntp_sincronizado_por_defecto() -> bool:
         return False
 
 
+def _avisar_por_defecto(nivel: str, mensaje: str, datos: dict) -> None:
+    """Al Historial de la Pi. Se importa acá: spui.eventos usa este reloj."""
+    from spui import eventos
+    eventos.registrar('servidor', nivel, mensaje, datos)
+
+
 class Reloj:
     def __init__(self,
                  ahora_sistema: Callable[[], float] = time.time,
-                 ntp_sincronizado: Callable[[], bool] = _ntp_sincronizado_por_defecto):
+                 ntp_sincronizado: Callable[[], bool] = _ntp_sincronizado_por_defecto,
+                 avisar: Callable[[str, str, dict], None] = _avisar_por_defecto,
+                 monotonico: Callable[[], float] = time.monotonic):
         self._sistema = ahora_sistema
         self._ntp = ntp_sincronizado
+        self._avisar = avisar
+        self._monotonico = monotonico
         self._lock = threading.Lock()
         self._diferencia: Optional[float] = None       # segundos a sumarle al reloj de la Pi
         self._zona: Optional[timezone] = None
         self._ntp_ok = False
+        self._ntp_revisado: Optional[float] = None
+
+    def _ntp_sincronizado(self) -> bool:
+        """Si el sistema está sincronizado por NTP. Una consulta local, como mucho una vez por minuto."""
+        ahora = self._monotonico()
+        if self._ntp_revisado is None or ahora - self._ntp_revisado >= _REVISAR_NTP_SEG:
+            self._ntp_revisado = ahora
+            try:
+                self._ntp_ok = bool(self._ntp())
+            except Exception:   # noqa: BLE001 — una consulta que falla no frena nada
+                self._ntp_ok = False
+        return self._ntp_ok
+
+    def _diferencia_a_usar(self) -> float:
+        """Lo que se le suma al reloj de la Pi: nada si está sincronizada por NTP; si no, la diferencia con el CMS."""
+        with self._lock:
+            diferencia = self._diferencia
+        if diferencia is None or self._ntp_sincronizado():
+            return 0.0
+        return diferencia
 
     def registrar_servidor(self, servidor_ts: Optional[str], ida_y_vuelta: float = 0.0) -> None:
         """
@@ -75,16 +116,36 @@ class Reloj:
             anterior = self._diferencia
             self._diferencia = diferencia
             self._zona = timezone(servidor.utcoffset())
-        if abs(diferencia) >= _AVISAR_DIFERENCIA_SEG and (anterior is None or abs(anterior - diferencia) >= _AVISAR_DIFERENCIA_SEG):
+        cambio = anterior is None or abs(anterior - diferencia) >= _AVISAR_DIFERENCIA_SEG
+        if self._ntp_sincronizado():
+            # Manda la de la Pi: si el servidor está corrido, se avisa y nada más.
+            if abs(diferencia) >= _AVISAR_DIFERENCIA_SEG and cambio:
+                texto = ('La hora del servidor difiere ' + _legible(diferencia) + ' de la de la Pi, que está '
+                         'sincronizada por internet: se usa la de la Pi. Revisá el reloj del servidor.')
+                logger.warning(texto)
+                self._avisar_seguro('atencion', texto, {'diferencia_seg': round(diferencia)})
+            elif anterior is not None and abs(anterior) >= _AVISAR_DIFERENCIA_SEG and abs(diferencia) < _AVISAR_DIFERENCIA_SEG:
+                texto = 'La hora del servidor volvió a coincidir con la de la Pi.'
+                logger.info(texto)
+                self._avisar_seguro('info', texto, {'diferencia_seg': round(diferencia)})
+            elif anterior is None:
+                logger.info('Hora de la Pi sincronizada por internet; la del CMS difiere %.1f s.', diferencia)
+        elif abs(diferencia) >= _AVISAR_DIFERENCIA_SEG and cambio:
             logger.warning('El reloj de la Pi difiere %s de la hora del CMS: se usa la del CMS.', _legible(diferencia))
         elif anterior is None:
             logger.info('Hora confirmada con el CMS (diferencia %.1f s).', diferencia)
 
+    def _avisar_seguro(self, nivel: str, texto: str, datos: dict) -> None:
+        try:
+            self._avisar(nivel, texto, datos)
+        except Exception:   # noqa: BLE001 — anotar en el Historial nunca frena el sync
+            logger.debug('No se pudo anotar la diferencia de hora en el Historial.', exc_info=True)
+
     def ahora(self) -> datetime:
-        """La hora local corregida (sin zona, como datetime.now())."""
+        """La hora local (sin zona, como datetime.now()): la de la Pi con NTP; si no, corregida con la del CMS."""
         with self._lock:
-            diferencia, zona = self._diferencia, self._zona
-        t = self._sistema() + (diferencia or 0.0)
+            zona = self._zona
+        t = self._sistema() + self._diferencia_a_usar()
         if zona is None:
             return datetime.fromtimestamp(t)
         return datetime.fromtimestamp(t, zona).replace(tzinfo=None)
@@ -95,19 +156,14 @@ class Reloj:
         comparar con una hora del CMS que trae su zona, sin depender de cuál
         tenga configurada la Pi (el visible_hasta de un ítem, diciembre 2026).
         """
-        with self._lock:
-            diferencia = self._diferencia
-        return self._sistema() + (diferencia or 0.0)
+        return self._sistema() + self._diferencia_a_usar()
 
     def confiable(self) -> bool:
         """Si la hora se puede creer: el CMS la confirmó, o el sistema la sincronizó por NTP."""
         with self._lock:
             if self._diferencia is not None:
                 return True
-        if not self._ntp_ok:
-            # Una consulta local a systemd; una vez que dio que sí, no se repite.
-            self._ntp_ok = self._ntp()
-        return self._ntp_ok
+        return self._ntp_sincronizado()
 
 
 def _legible(segundos: float) -> str:
