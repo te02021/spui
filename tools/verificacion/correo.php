@@ -56,7 +56,16 @@ $ver = function (string $que, bool $ok) use (&$fallas): void {
 };
 $sql = fn(string $q, array $p = []) => $con->executeStatement($q, $p);
 $hace = fn(string $cuanto): string => (new DateTimeImmutable($cuanto))->format('Y-m-d H:i:s');
-$ciclo = function () use ($correo, $em, &$enviados): array { $enviados = []; $em->clear(); $r = $correo->ciclo(); $em->clear(); return $r; };
+// El interruptor «se encendió» hace una hora: lo de antes no se manda. Se pone antes de cada
+// vuelta, no una sola vez: si el spui-telemetria de la PC corre con el correo apagado, borra esa
+// marca cada minuto, y el semanal creía que su hora había pasado antes de encenderse (29/12/2026).
+$encendidoHaceUnaHora = function () use ($cache): void {
+    $cache->delete('spui.correo.encendido_desde');
+    $cache->get('spui.correo.encendido_desde', fn() => (new DateTimeImmutable('-1 hour'))->format('c'));
+};
+$ciclo = function () use ($correo, $em, &$enviados, $encendidoHaceUnaHora): array {
+    $enviados = []; $encendidoHaceUnaHora(); $em->clear(); $r = $correo->ciclo(); $em->clear(); return $r;
+};
 $aviso = function (string $titulo, string $nivel, string $abierto, string $categoria = 'conexion') use ($sql, $hace, $con): int {
     $sql("INSERT INTO aviso (tipo, clave, categoria, nivel, titulo, detalle, ruta, ruta_parametros, abierto_en)
           VALUES ('prueba_correo', ?, ?, ?, ?, 'Detalle de prueba.\nSegundo renglón.', 'spui_cms_reproductores_index', ?, ?)",
@@ -74,9 +83,7 @@ try {
     // El semanal, apagado hasta su parte: un lunes a la mañana saldría en el primer ciclo.
     $sql("INSERT INTO preferencia_notificacion (usuario_id, anticipacion_dias, correo_activo, correo_activo_desde, correo_urgentes, diario_hora, diario_dias, semanal_activo, actualizado_en)
           VALUES (?, 7, 1, ?, 1, ?, 0, 0, NOW())", [$uid, $hace('-10 minutes'), $hora]);
-    // El interruptor «se encendió» hace una hora: lo de antes no se manda.
-    $cache->delete('spui.correo.encendido_desde');
-    $cache->get('spui.correo.encendido_desde', fn() => (new DateTimeImmutable('-1 hour'))->format('c'));
+    $encendidoHaceUnaHora();
 
     // 1. Lo urgente, en el momento.
     $viejo = $aviso('urgente de antes de activar el correo', 'urgente', '-20 minutes');
@@ -147,6 +154,11 @@ try {
     $r = $ciclo();
     $ver('el semanal no sale si hoy no es su día', $r['semanales'] === 0);
     $sql('UPDATE preferencia_notificacion SET semanal_dia = ? WHERE usuario_id = ?', [$hoy, $uid]);
+    // Uno abierto y uno silenciado: lo silenciado sale de los correos (Aviso::silenciar), también
+    // de «Siguen abiertos» del semanal (29/12/2026: aparecía como abierto).
+    $aviso('sigue abierto en la semana', 'atencion', '-1 hour');
+    $silenciado = $aviso('silenciado en la semana', 'atencion', '-1 hour');
+    $sql('UPDATE aviso SET silenciado_en = NOW(), silenciado_por_id = ?, silenciado_motivo = ? WHERE id = ?', [$uid, 'Prueba', $silenciado]);
     $r = $ciclo();
     $m = $enviados[0] ?? null;
     $ver('su día, a su hora, sale el semanal: «' . ($m['asunto'] ?? '') . '»', $r['semanales'] === 1 && str_starts_with($m['asunto'] ?? '', '[SPUI] Resumen semanal: del '));
@@ -154,6 +166,8 @@ try {
         && str_contains($m['html'] ?? '', 'Avisos de la semana') && str_contains($m['html'] ?? '', 'Escaneos de códigos QR'));
     $ver('  la alerta con quién la activó y cuánto duró', str_contains($m['html'] ?? '', MARCA . ' alerta de la semana')
         && str_contains($m['html'] ?? '', 'activada por prueba@spui.test') && str_contains($m['html'] ?? '', 'Se desactivó'));
+    $ver('  «Siguen abiertos» trae lo abierto y no lo silenciado', str_contains($m['html'] ?? '', MARCA . ' sigue abierto en la semana')
+        && !str_contains($m['html'] ?? '', MARCA . ' silenciado en la semana'));
     $ver('  y el escaneo de la semana', !$qrId || preg_match('/>\s*1\s*<\/td>/', $m['html'] ?? '') === 1);
     $r = $ciclo();
     $ver('la misma semana no se repite', $r['semanales'] === 0);

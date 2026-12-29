@@ -210,7 +210,10 @@ final class CorreoAvisosService
         $paraEl = fn(Aviso $a): bool => $this->preferencias->visiblePara($a, $pref) && $pref->verEnCorreo($a->getCategoria());
         $avisos = array_values(array_filter($this->avisos->abiertosDesde($desde), $paraEl));
         $cerrados = array_values(array_filter($avisos, static fn(Aviso $a) => $a->getCerradoEn() !== null));
-        $siguen = array_values(array_filter($avisos, static fn(Aviso $a) => $a->getCerradoEn() === null && $a->getNivel() !== 'informativo'));
+        // Lo silenciado sale de los correos (Aviso::silenciar), también de acá: aparecía
+        // como abierto (29/12/2026). En los números de la semana cuenta igual, porque pasó.
+        $siguen = array_values(array_filter($avisos, static fn(Aviso $a) => $a->getCerradoEn() === null
+            && !$a->estaSilenciado() && $a->getNivel() !== 'informativo'));
         $porNivel = ['urgente' => 0, 'atencion' => 0, 'informativo' => 0];
         foreach ($avisos as $a) {
             $porNivel[$a->getNivel()] = ($porNivel[$a->getNivel()] ?? 0) + 1;
