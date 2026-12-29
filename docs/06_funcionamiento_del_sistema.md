@@ -194,7 +194,7 @@ La duración de un video no la escribe nadie: el CMS la lee del archivo al subir
 **Qué videos se aceptan.** Sólo MP4 o MOV con H.264, hasta 1920×1080 (en cualquier orientación) y hasta 30 cuadros por segundo. Es lo que la Pi 4 reproduce fluido: decodifica H.264 por hardware hasta 1080p. Un 1080p a 24 fps se vio fluido en el equipo el 24/10/2026; un 2560×1440 se trababa y llegaba a congelar la pantalla. El CMS lo controla dos veces:
 
 - **En el navegador**, al elegir el archivo (`video-archivo.js`): resolución y duración, antes de subir nada.
-- **En el servidor**, al guardar (`VideoInspectorService`): además el códec y los cuadros por segundo, leídos de las cajas del MP4 sin ffprobe ni librerías.
+- **En el servidor**, al guardar (`VideoInspectorService`): además el códec y los cuadros por segundo, leídos de las cajas del MP4 sin ffprobe ni librerías. Un MP4 **fragmentado** (el que arman los sitios que bajan videos de YouTube) declara duración cero en su encabezado: ahí la duración y los cuadros por segundo salen de sumar sus partes (`moof`). Antes del 29/12/2026 se rechazaba con «No se pudo determinar cuánto dura el video», aunque el navegador mostrara la duración.
 
 WebM y OGG se dejaron de aceptar: la Pi los decodifica por software. Los casos de prueba están en `tools/verificacion/video.php`, dentro de la suite.
 
