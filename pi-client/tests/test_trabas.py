@@ -73,6 +73,21 @@ class VigiaTest(unittest.TestCase):
         self.assertTrue(self.vigia.revisar())
         self.assertEqual(self.avisos, [100])
 
+    def test_el_proceso_entero_detenido_no_es_una_traba(self):
+        # CP08 «colgado»: SIGSTOP al proceso entero unos minutos. Al volver, ni
+        # la reproducción ni el vigía corrieron: no se avisa, se cuenta de nuevo.
+        self.vigia.latir()
+        self.reloj.t = 5
+        self.assertFalse(self.vigia.revisar())
+        self.reloj.t = 215   # 3,5 min congelado
+        self.assertFalse(self.vigia.revisar())
+        self.assertEqual(self.avisos, [])
+        # Si después la reproducción de verdad no late, se avisa a su tiempo.
+        for t in range(220, 311, 5):
+            self.reloj.t = t
+            self.vigia.revisar()
+        self.assertEqual(self.avisos, [95])
+
     def test_el_hilo_revisa_solo(self):
         avisos = []
         vigia = trabas.VigiaReproduccion(avisos.append, limite=0.2, intervalo=0.05)
