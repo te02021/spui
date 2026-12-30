@@ -2790,6 +2790,12 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
    pantalla ancha quedaba angosta. */
 .spui-notif { --spui-modal-pad-x: 0rem; --spui-modal-pad-y: 0rem; }
 .spui-notif .spui-form-pie { position: static; padding: 1rem 0 0; background: transparent; }
+/* La hora y los días de anticipación no necesitan un tercio de la página a todo el ancho
+   (30/12/2026): su columna se limita a 16rem y el resto (la explicación, los días) toma lo
+   que queda. En celular siguen en su renglón, a todo el ancho, como en los demás formularios. */
+@media (min-width: 576px) {
+    .spui-notif .spui-form-fila-sync { grid-template-columns: minmax(0, 16rem) minmax(0, 1fr); }
+}
 /* Un interruptor que despliega lo que depende de él, en la misma tarjeta (23/12/2026,
    pedido de Mateo para el correo): transición suave y sin JS, con :has(). Estructura:
    .spui-despliega > .spui-despliega-llave (con el input) + .spui-despliega-resto >
