@@ -2790,11 +2790,13 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
    pantalla ancha quedaba angosta. */
 .spui-notif { --spui-modal-pad-x: 0rem; --spui-modal-pad-y: 0rem; }
 .spui-notif .spui-form-pie { position: static; padding: 1rem 0 0; background: transparent; }
-/* La hora y los días de anticipación no necesitan un tercio de la página a todo el ancho
-   (30/12/2026): su columna se limita a 16rem y el resto (la explicación, los días) toma lo
-   que queda. En celular siguen en su renglón, a todo el ancho, como en los demás formularios. */
+/* La hora y los días de anticipación, del ancho de lo que muestran (30/12/2026, pedido de
+   Mateo): «12:30» con su reloj y «− 30 +». Su columna toma ese ancho y el resto de la fila (la
+   explicación, los días) lo que queda. En celular siguen en su renglón, a todo el ancho. */
 @media (min-width: 576px) {
-    .spui-notif .spui-form-fila-sync { grid-template-columns: minmax(0, 16rem) minmax(0, 1fr); }
+    .spui-notif .spui-form-fila-sync { grid-template-columns: max-content minmax(0, 1fr); }
+    .spui-notif .spui-form-fila-sync input[type="time"] { width: 8.5rem; }
+    .spui-notif .spui-form-fila-sync .spui-input-with-addon > .spui-numero { flex: 0 0 8.5rem; }
 }
 /* Un interruptor que despliega lo que depende de él, en la misma tarjeta (23/12/2026,
    pedido de Mateo para el correo): transición suave y sin JS, con :has(). Estructura:
