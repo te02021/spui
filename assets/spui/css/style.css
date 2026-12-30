@@ -480,9 +480,9 @@ textarea.is-invalid,
 
 .spui-chips { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
 .spui-chip {
-    display: inline-flex; align-items: center; gap: .3rem; max-width: 100%;
+    display: inline-flex; align-items: center; justify-content: center; gap: .3rem; max-width: 100%;
     font-size: .78rem; color: #4a5a6b; background: #f4f6f8; border-radius: 6px; padding: .18rem .55rem;
-    white-space: normal; overflow-wrap: anywhere; text-align: left; border: 1px solid transparent;
+    white-space: normal; overflow-wrap: anywhere; text-align: center; border: 1px solid transparent;
 }
 .spui-chip img { width: .85rem; height: .85rem; opacity: .65; flex-shrink: 0; }
 .spui-chip.is-ok { background: #eaf5e5; color: #2f6d1c; }
@@ -2784,7 +2784,7 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
 .spui-notif-ayuda { display: block; color: #6c757d; font-size: .8rem; line-height: 1.35; overflow-wrap: anywhere; }
 .spui-notif-categoria-control { flex: 0 0 auto; min-width: 9rem; }
 /* Fichas de esta página: el nombre completo, nunca recortado; si no entra, baja de renglón. */
-.spui-chip-completo { white-space: normal; overflow: visible; text-overflow: clip; text-align: left; }
+.spui-chip-completo { white-space: normal; overflow: visible; text-overflow: clip; text-align: center; }
 /* Es una página, no un modal: sin el relleno del modal que el pie compensa con márgenes negativos. */
 /* A todo el ancho, como las demás páginas: hasta el 30/12/2026 tenía max-width: 72rem y en una
    pantalla ancha quedaba angosta. */
@@ -2797,6 +2797,9 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
     .spui-notif .spui-form-fila-sync { grid-template-columns: max-content minmax(0, 1fr); }
     .spui-notif .spui-form-fila-sync input[type="time"] { width: 8.5rem; }
     .spui-notif .spui-form-fila-sync .spui-input-with-addon > .spui-numero { flex: 0 0 8.5rem; }
+    /* La hora y los días empiezan a la misma altura: centrada, la hora bajaba cuando los días
+       ocupaban dos renglones. */
+    .spui-notif-correo .spui-form-fila-sync { align-items: start; }
 }
 /* Un interruptor que despliega lo que depende de él, en la misma tarjeta (23/12/2026,
    pedido de Mateo para el correo): transición suave y sin JS, con :has(). Estructura:
@@ -3440,7 +3443,8 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
 .spui-alerta-alcance > [hidden] { display: none; }
 .spui-alerta-alcance .spui-chips { display: flex; flex-wrap: wrap; gap: .5rem; }
 .spui-alerta-alcance .spui-chip {
-    display: inline-flex; align-items: center; gap: .45rem; margin: 0; padding: .5rem 1.05rem;
+    /* Todo lo de la ficha, centrado en los dos sentidos, también en dos renglones (30/12/2026). */
+    display: inline-flex; align-items: center; justify-content: center; text-align: center; gap: .45rem; margin: 0; padding: .5rem 1.05rem;
     font-size: .9rem; font-weight: 600; color: #2b3a4a; background: #fff;
     border: 1px solid #cfd8e1; border-radius: 999px; cursor: pointer; user-select: none;
     transition: background-color .15s ease, border-color .15s ease, color .15s ease;
@@ -3486,6 +3490,9 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
     .spui-alerta-alcance .spui-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .spui-alerta-alcance .spui-chip { justify-content: center; gap: .35rem; padding-inline: .45rem; font-size: .85rem; }
     .spui-alerta-alcance .spui-chip img { width: .95rem; height: .95rem; }
+    /* De a dos por fila, una ficha con ícono no entra en un renglón: el texto tomaba todo el
+       ancho y el ícono quedaba contra el borde. Arriba del texto, todo queda centrado (30/12/2026). */
+    .spui-alerta-alcance .spui-chip:has(> img) { flex-direction: column; gap: .25rem; padding-block: .55rem; }
     .spui-chip-pantalla { flex-basis: 11rem; width: 11rem; }
 }
 
