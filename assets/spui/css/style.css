@@ -2786,7 +2786,9 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
 /* Fichas de esta página: el nombre completo, nunca recortado; si no entra, baja de renglón. */
 .spui-chip-completo { white-space: normal; overflow: visible; text-overflow: clip; text-align: left; }
 /* Es una página, no un modal: sin el relleno del modal que el pie compensa con márgenes negativos. */
-.spui-notif { --spui-modal-pad-x: 0rem; --spui-modal-pad-y: 0rem; max-width: 72rem; }
+/* A todo el ancho, como las demás páginas: hasta el 30/12/2026 tenía max-width: 72rem y en una
+   pantalla ancha quedaba angosta. */
+.spui-notif { --spui-modal-pad-x: 0rem; --spui-modal-pad-y: 0rem; }
 .spui-notif .spui-form-pie { position: static; padding: 1rem 0 0; background: transparent; }
 /* Un interruptor que despliega lo que depende de él, en la misma tarjeta (23/12/2026,
    pedido de Mateo para el correo): transición suave y sin JS, con :has(). Estructura:
@@ -2796,7 +2798,9 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
    valores viajan igual con el formulario. */
 .spui-despliega-resto { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden;
     transition: grid-template-rows .35s ease, opacity .25s ease, visibility 0s linear .35s; }
-.spui-despliega-adentro { min-height: 0; overflow: hidden; }
+/* position: relative para que recorte también lo absoluto de adentro (los input de las fichas):
+   sin esto, plegado, escapaban del recorte y estiraban la página por debajo del pie (30/12/2026). */
+.spui-despliega-adentro { position: relative; min-height: 0; overflow: hidden; }
 .spui-despliega:has(> .spui-despliega-llave input:checked) > .spui-despliega-resto { grid-template-rows: 1fr; opacity: 1; visibility: visible;
     transition: grid-template-rows .35s ease, opacity .3s ease .05s, visibility 0s; }
 .spui-notif-correo > .spui-despliega-resto > .spui-despliega-adentro > :first-child { margin-top: .9rem; }
