@@ -19,6 +19,11 @@ lo vuelve a levantar a los 10 s, `Restart=always`):
 - cerrar_con_limite: el cierre ordenado tiene LIMITE_CIERRE_SEG; si algo no
   responde, se cierra igual.
 
+Si el que no corrió fue el vigía mismo, el que se detuvo fue el proceso entero
+(un SIGSTOP, como el de la prueba CP08 «colgado»), no la reproducción: al
+volver, la cuenta empieza de nuevo en vez de dar una traba que no existió
+(30/12/2026).
+
 Antes de cerrar por una traba se vuelca en el journal dónde estaba cada hilo
 (faulthandler): la causa de fondo está en esa pila, y sin ella no hay forma de
 saber qué llamada a VLC no volvió. La nota de la guardia (spui/guardia.py)
@@ -88,6 +93,7 @@ class VigiaReproduccion(threading.Thread):
         self._pausas = 0
         self._parar = threading.Event()
         self._avisado = False
+        self._ultima_revision: Optional[float] = None
 
     def latir(self) -> None:
         with self._lock:
@@ -114,6 +120,16 @@ class VigiaReproduccion(threading.Thread):
 
     def revisar(self) -> bool:
         """Una revisión. True si encontró la traba (y avisó)."""
+        ahora = self._monotonic()
+        anterior, self._ultima_revision = self._ultima_revision, ahora
+        if anterior is not None and ahora - anterior > self._limite:
+            # El vigía revisa cada INTERVALO_REVISION_SEG: si pasó más que el
+            # límite desde su revisión anterior, no corrió nadie del proceso, y
+            # la reproducción no tuvo cómo latir. No es una traba.
+            logger.info('El programa estuvo detenido %d s (no la reproducción sola): la cuenta del vigía empieza de nuevo.',
+                        round(ahora - anterior))
+            self.latir()
+            return False
         segundos = self.sin_latir()
         if segundos is None or segundos <= self._limite or self._avisado:
             return False
