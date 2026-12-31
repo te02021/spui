@@ -3353,8 +3353,12 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
 .spui-sonido-linea { display: flex; align-items: stretch; gap: .6rem; }
 .spui-form .spui-sonido-linea .spui-sonido-row { flex: 1 1 auto; min-width: 0; min-height: var(--spui-campo-alto); margin: 0; padding: .2rem .35rem .2rem .5rem; background: #fff; border-color: #cfd8e1; }
 .spui-sonido-linea .spui-sonido-row[hidden] { display: none; }
-.spui-sonido-linea .spui-sonido-row audio { height: 2rem; min-width: 7rem; }
-.spui-sonido-linea .spui-sonido-row .spui-sonido-nombre { flex: 0 1 auto; max-width: 40%; }
+/* El nombre del archivo, completo (31/12/2026): al lado del reproductor si entra y, si no,
+   en el renglón de abajo junto al tacho. Se parte sólo si el nombre solo no entra en el
+   bloque (break-word, no anywhere: «sirena.wa» / «v» con un nombre corto). */
+.spui-form .spui-sonido-linea .spui-sonido-row { flex-wrap: wrap; row-gap: .25rem; }
+.spui-sonido-linea .spui-sonido-row audio { height: 2rem; flex: 1 1 9rem; min-width: 7rem; }
+.spui-sonido-linea .spui-sonido-row .spui-sonido-nombre { flex: 0 1 auto; max-width: none; overflow-wrap: break-word; }
 
 /* El botón de elegir sonido: del alto de los campos y con fondo suave, como la zona
    para elegir imágenes y videos de Contenidos. */
@@ -3458,15 +3462,18 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
 .spui-alerta-alcance .spui-chips.is-invalid .spui-chip { border-color: var(--unraf-error, #FF223D); }
 
 .spui-alerta-alcance .spui-alerta-destinos {
-    display: flex; flex-direction: row; flex-wrap: nowrap; align-items: stretch; gap: .5rem; max-height: none; margin: 0;
-    padding: .2rem .15rem .65rem; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain;
-    scroll-snap-type: x proximity; scrollbar-width: thin; background: transparent; border: 0; border-radius: 0;
+    /* En renglones, como el resto del panel (31/12/2026, decisión de Mateo): antes iban en una
+       sola fila con desplazamiento horizontal y la última quedaba cortada al borde. Con muchas,
+       el bloque tiene un alto máximo y se desplaza hacia abajo. */
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); align-items: stretch; gap: .5rem;
+    max-height: 21rem; margin: 0; padding: .2rem .15rem .2rem; overflow-x: hidden; overflow-y: auto;
+    overscroll-behavior-y: contain; scrollbar-width: thin; background: transparent; border: 0; border-radius: 0;
 }
 .spui-chip-pantalla {
-    position: relative; flex: 0 0 13rem; width: 13rem; min-width: 0; margin: 0;
+    position: relative; min-width: 0; margin: 0;
     display: flex; flex-direction: column; justify-content: center; gap: .1rem;
     padding: .55rem .8rem .55rem 2.35rem; background: #fff;
-    border: 1px solid #cfd8e1; border-radius: .6rem; cursor: pointer; user-select: none; scroll-snap-align: start;
+    border: 1px solid #cfd8e1; border-radius: .6rem; cursor: pointer; user-select: none;
     transition: background-color .15s ease, border-color .15s ease;
 }
 .spui-chip-pantalla:hover { border-color: var(--unraf-azul, #446687); }
@@ -3493,7 +3500,7 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
     /* De a dos por fila, una ficha con ícono no entra en un renglón: el texto tomaba todo el
        ancho y el ícono quedaba contra el borde. Arriba del texto, todo queda centrado (30/12/2026). */
     .spui-alerta-alcance .spui-chip:has(> img) { flex-direction: column; gap: .25rem; padding-block: .55rem; }
-    .spui-chip-pantalla { flex-basis: 11rem; width: 11rem; }
+    .spui-alerta-alcance .spui-alerta-destinos { grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); }
 }
 
 /* ---- Confirmación en un modal propio (modal.js, pedirConfirmacion; 15/12/2026) ----
