@@ -10,15 +10,15 @@ Las pruebas de carga (CP11, CP12) las corre el simulador de `tools/simulador/` y
 
 | Caso | Criterio | Necesita ver la pantalla | Estado |
 |---|---|---|---|
-| CP01 | Publicación y sincronización en < 60 s | No | ✅ 10 de 10, versión final: ≤ 2,3 s (05/11/2026) |
+| CP01 | Publicación y sincronización en < 60 s | No | ✅ 10 de 10, versión final: ≤ 2,3 s (05/11/2026). Versión nueva: ≤ 2,54 s (31/12/2026) |
 | CP02 | Segmentación por pantalla, ubicación y edificio | No (necesita 2 reproductores) | Sin ejecutar |
-| CP03 | Orden de prioridad | No | ✅ 2 de 2 vueltas, versión final: 6 pasos correctos (05/11/2026) |
-| CP04 | Alerta global con sonido, < 2 s (p95) | La latencia no; el sonido sí | ✅ 10 de 10, versión final: ≤ 0,3 s (05/11/2026); el sonido, oído el 28/10/2026 en 5 de 5 |
-| CP05 | Corte de red sin interrupción | No (se ve en el log) | ✅ 3 de 3, versión final (06/11/2026) |
-| CP06 | Resincronización tras el corte, < 60 s | No | ✅ 3 de 3, versión final: 3,7–11,1 s (06/11/2026) |
-| CP07 | Descarga interrumpida o archivo alterado no entra a caché | No | ✅ Versión final: alterado 3 de 3 (06/11/2026), descarga interrumpida 2 de 2 (27/11/2026) |
-| CP08 | Desconexión abrupta visible en el panel | No | ✅ 6 de 6, versión final: 123–166 s (27/11/2026) |
-| CP09 | Solicitud o mensaje sin credenciales, rechazado | No | ✅ 7 vectores × 5 repeticiones, versión final (27/11/2026) |
+| CP03 | Orden de prioridad | No | ✅ 2 de 2 vueltas, versión final: 6 pasos correctos (05/11/2026). Versión nueva: igual (31/12/2026) |
+| CP04 | Alerta global con sonido, < 2 s (p95) | La latencia no; el sonido sí | ✅ 10 de 10, versión final: ≤ 0,3 s (05/11/2026); el sonido, oído el 28/10/2026 en 5 de 5. Versión nueva: ≤ 1,0 s, medido con segundos enteros (31/12/2026) |
+| CP05 | Corte de red sin interrupción | No (se ve en el log) | ✅ 3 de 3, versión final (06/11/2026). Versión nueva: 3 de 3 (31/12/2026) |
+| CP06 | Resincronización tras el corte, < 60 s | No | ✅ 3 de 3, versión final: 3,7–11,1 s (06/11/2026). Versión nueva: 5,4–25,2 s (31/12/2026) |
+| CP07 | Descarga interrumpida o archivo alterado no entra a caché | No | ✅ Versión final: alterado 3 de 3 (06/11/2026), descarga interrumpida 2 de 2 (27/11/2026). Versión nueva: igual (31/12/2026) |
+| CP08 | Desconexión abrupta visible en el panel | No | ✅ 6 de 6, versión final: 123–166 s (27/11/2026). Versión nueva: 118–206 s (31/12/2026) |
+| CP09 | Solicitud o mensaje sin credenciales, rechazado | No | ✅ 7 vectores × 5 repeticiones, versión final (27/11/2026). Versión nueva: igual (31/12/2026) |
 | CP10 | Encendido y apagado programado | **Sí** | ✅ Monitor Philips: apagado, encendido y brillo real al 30 % (28/10/2026). Smart TV sin CEC: corte de señal, encendido solo y brillo por software (29/12/2026). Falta un TV con CEC |
 | CP11 | Carga con 50 simulados: error < 1 %, API < 500 ms (p95) | No | ✅ Cumple en la VM que ensaya el servidor: 0 %, p95 84 ms (04/12/2026). Antes, en desarrollo (13/10) |
 | CP12 | Alerta simultánea a 100 simulados, < 5 s | No | ✅ Cumple en la VM que ensaya el servidor: el último a 0,05 s (04/12/2026). Antes, en desarrollo (13 y 15/10) |
@@ -39,7 +39,7 @@ Lo que no es una prueba está en `README.md` §6, ordenado según el Informe.
 
 ### 1.2. Repetición sobre la versión final, por log
 
-Las corridas de §4 son de octubre. En noviembre cambió cómo dibuja el reproductor (`06`, ventana propia), así que hay que repetirlas antes de cerrar el Informe. **Se hace sin mirar la pantalla:** alcanza con SSH por Tailscale y el espejo apagado, que satura la Pi. Cada corrida se anota como "verificado por log" (§2.1).
+Las corridas de §4 son de octubre. En noviembre cambió cómo dibuja el reproductor (`06`, ventana propia), así que hay que repetirlas antes de cerrar el Informe. **Hecho dos veces:** sobre `2714363` en noviembre, con el CMS en la PC, y sobre `a11a8cd` el 30 y 31/12/2026, con la VM (§4), después de los cambios de diciembre en el cliente. **Se hace sin mirar la pantalla:** alcanza con SSH por Tailscale y el espejo apagado, que satura la Pi. Cada corrida se anota como "verificado por log" (§2.1).
 
 | Caso | Cómo | Qué se ve en el log | Qué queda sin ver |
 |---|---|---|---|
@@ -132,6 +132,8 @@ Se corren con `bash` porque `scp` desde Windows no conserva el permiso de ejecuc
 
 **Medida.** Desde `MQTT comando publicado.` en `dev.log` hasta `Sync OK` en la Pi. El aviso se demora a propósito entre 0 y 2 s al azar.
 
+**Con la VM** (producción), el registro del CMS no tiene esa línea: el momento del Guardar sale del registro de acceso de Apache, en segundos enteros (`sudo sh -c "grep -h 'POST /Intranet/public/spui/contenidos/[0-9]*/editar' /var/log/apache2/*access*.log" | tail -12`), y la latencia medida es un tope. **Los 35 s entre uno y otro no son opcionales:** con menos, el límite de 4 sincronizaciones por minuto junta varios cambios en uno y la repetición no vale.
+
 **Variante sin MQTT** (1 repetición, opcional). Detener el listener no es posible sin detener el cliente, así que esta variante se hace cuando corresponda C2: con el broker inaccesible para la Pi, el cambio tiene que llegar en el próximo sync periódico (el intervalo configurado en el reproductor).
 
 | # | Hora Guardar | `MQTT comando publicado` | `Sync OK` en la Pi | Latencia | Contenido nuevo en el log |
@@ -219,6 +221,8 @@ Cada paso es una repetición. Se corre la secuencia completa 2 veces.
 
 **Medida.** Desde `MQTT alerta publicada. {"accion":"activada"…}` en `dev.log` hasta `Alerta de emergencia recibida` en la Pi. El tiempo que tarda Activar en responder se anota aparte.
 
+**Con la VM** (producción), sin esa línea en el registro del CMS: el momento del Activar sale del registro de acceso de Apache (`…/alertas/[0-9]*/activar`), y la Pi anota su propia demora en el Historial (`SELECT ocurrido_en, JSON_EXTRACT(datos,'$.demora_seg') FROM evento_reproductor WHERE tipo = 'alerta' …`), las dos en segundos enteros: es un tope. La Pi manda el Historial antes de cada heartbeat, así que la última demora puede tardar un minuto en aparecer.
+
 **El sonido** (que salga por el HDMI y se escuche) **necesita la pantalla.** Sin ella sólo se comprueba en el log que se intentó reproducir. Va en una columna aparte, que se completa el día que haya monitor.
 
 | # | `alerta publicada` (CMS) | `Alerta recibida` (Pi) | Latencia | Desactivación recibida | Sonido (oído) |
@@ -244,7 +248,7 @@ Cada paso es una repetición. Se corre la secuencia completa 2 veces.
 
 **Qué mira el script:**
 - **CP05 cumple** si después del corte el cliente usó la caché (`Usando caché de sync`), registró reproducciones y no hubo errores (`No hay una copia válida`, `Archivo no cacheado y sin red`, `Traceback`, `Error reproduciendo`).
-- **El jitter:** el reintento sin red es cada 30 ± 10 s más ~3 s del chequeo de red, sin importar qué se esté mostrando: desde el 24/10/2026 el sync corre en su propio hilo y no espera a que termine la vuelta de la playlist. Los intervalos tienen que variar entre ~23 y ~43 s; si son todos iguales, el cliente corre código anterior al 15/10.
+- **El jitter:** el reintento sin red es cada 30 ± 10 s más ~3 s del chequeo de red, sin importar qué se esté mostrando: desde el 24/10/2026 el sync corre en su propio hilo y no espera a que termine la vuelta de la playlist. Los intervalos tienen que variar entre ~23 y ~43 s; si son todos iguales, el cliente corre código anterior al 15/10. Desde el 21/12/2026 el heartbeat, cuando falla, también consulta la caché (para anotar el corte en el Historial) y escribe la misma línea: el script cuenta las dos, y aparecen además intervalos cortos, de pocos segundos. No es un error; lo que importa es que no sean todos iguales.
 - **CP06 cumple** con un `Sync OK` en menos de 60 s desde la restauración. Por diseño es como mucho ~43 s: el próximo reintento más el chequeo.
 
 **Repeticiones:** 3.
@@ -515,6 +519,79 @@ Análisis de las corridas en la VM, con la comparación con desarrollo: `pruebas
 ## 4. Registro de corridas
 
 Las planillas completas de cada corrida se agregan debajo, con la fecha. La más reciente va primero.
+
+### 30 y 31/12/2026 — CP01, CP03 a CP09 y R1 sobre la versión nueva, por log, con la VM
+
+**Condiciones.**
+- **La versión:** `a11a8cd` en la VM de ensayo y en la Pi del banco (`dev`, con los arreglos de diciembre: el reloj de la Pi, el vigía de la reproducción y el que no confunde el programa congelado con una traba). En noviembre se había corrido sobre `2714363`.
+- **Dónde:** la Pi en casa, con un Smart TV y Wi-Fi; la VM y el panel desde la PC, en el trabajo, todo por Tailscale. Sin mirar la pantalla y sin el espejo: «verificado por log» (§2.1). Las latencias de CP01 y CP04 incluyen el túnel.
+- **La preparación:** una playlist `Prueba log` (dos textos de 8 s, una imagen, dos videos y un cronograma) en una regla de prioridad 100 para la pantalla del TV; «Sincronizar cada» en 1 min (para CP05); el horario de energía hasta las 23:59; el correo de avisos apagado para el usuario. Al terminar se dejó todo como estaba.
+- **Cómo se midió CP01 y CP04 en la VM:** la VM corre en producción y su registro del CMS sólo guarda desde `notice`, así que no tiene `MQTT comando publicado` ni `MQTT alerta publicada`. El momento de cada Guardar y cada Activar sale del registro de acceso de Apache (`/var/log/apache2/*access*.log`), que tiene segundos enteros: la latencia medida es un tope (la real es hasta 1 s menor). CP04 suma la demora que anota la propia Pi al recibir la alerta (`datos.demora_seg` del evento `alerta` del Historial), contra `activada_en`, también en segundos enteros.
+
+**CP01 — ✅ 10 de 10.** Una primera corrida no valió: los Guardar se hicieron cada 4 a 23 s, y el límite de 4 sincronizaciones por minuto de cada reproductor juntó varios cambios en uno (aun así, ninguno tardó más de 9 s). Se repitió con 35 s o más entre uno y otro:
+
+| # | Guardar (Apache) | Aviso en la Pi | `Sync OK` | Título nuevo | Guardar → `Sync OK` | Aviso → título |
+|---|---|---|---|---|---|---|
+| 11 | 11:34:50 | 11:34:50,643 | 11:34:52,159 | 11:34:52,436 | ≤ 2,16 s | 1,79 s |
+| 12 | 11:35:33 | 11:35:33,383 | 11:35:35,130 | 11:35:35,220 | ≤ 2,13 s | 1,84 s |
+| 13 | 11:36:17 | 11:36:17,963 | 11:36:18,916 | 11:36:19,073 | ≤ 1,92 s | 1,11 s |
+| 14 | 11:37:05 | 11:37:05,858 | 11:37:07,535 | 11:37:07,699 | ≤ 2,54 s | 1,84 s |
+| 15 | 11:37:50 | 11:37:50,966 | 11:37:52,476 | 11:37:52,554 | ≤ 2,48 s | 1,59 s |
+| 16 | 11:38:36 | 11:38:36,697 | 11:38:38,273 | 11:38:38,368 | ≤ 2,27 s | 1,67 s |
+| 17 | 11:39:23 | 11:39:23,163 | 11:39:25,341 | 11:39:25,490 | ≤ 2,34 s | 2,33 s |
+| 18 | 11:40:09 | 11:40:09,823 | 11:40:10,998 | 11:40:11,162 | ≤ 2,00 s | 1,34 s |
+| 19 | 11:40:59 | 11:40:59,671 | 11:41:00,471 | 11:41:00,684 | ≤ 1,47 s | 1,01 s |
+| 20 | 11:41:57 | 11:41:57,758 | 11:41:59,271 | 11:41:59,293 | ≤ 2,27 s | 1,54 s |
+
+Promedio ≤ 2,16 s, máximo ≤ 2,54 s, contra 60 s. La última columna se mide sólo con el reloj de la Pi (promedio 1,61 s); la mayor parte es la demora al azar de 0 a 2 s del aviso, a propósito.
+
+**CP04 — ✅ 10 de 10.** Alerta para todas las pantallas, sin vencimiento, Activar y Desactivar:
+
+| # | Activar (Apache) | Recibida en la Pi | `ALERTA:` | Demora (Pi) | Desactivación recibida |
+|---|---|---|---|---|---|
+| 1 | 11:44:26 | 11:44:26,810 | 11:44:26,890 | ≤ 0,81 s | ✅ |
+| 2 | 11:44:44 | 11:44:44,150 | 11:44:44,296 | ≤ 0,15 s | ✅ |
+| 3 | 11:45:00 | 11:45:00,908 | 11:45:00,945 | ≤ 0,91 s | ✅ |
+| 4 | 11:45:16 | 11:45:16,745 | 11:45:16,903 | ≤ 0,75 s | ✅ |
+| 5 | 11:45:32 | 11:45:32,155 | 11:45:32,235 | ≤ 0,16 s | ✅ |
+| 6 | 11:45:47 | 11:45:47,998 | 11:45:48,174 | ≤ 1,00 s | ✅ |
+| 7 | 11:46:04 | 11:46:04,547 | 11:46:04,751 | ≤ 0,55 s | ✅ |
+| 8 | 11:46:34 | 11:46:34,971 | 11:46:35,192 | ≤ 0,97 s | ✅ |
+| 9 | 11:50:23 | 11:50:23,691 | 11:50:23,739 | ≤ 0,69 s | ✅ |
+| 10 | 11:50:36 | 11:50:36,896 | 11:50:37,051 | ≤ 0,90 s | ✅ |
+
+Máximo ≤ 1,00 s (con 10 repeticiones, también el p95), contra 2 s. No se compara uno a uno con noviembre (≤ 0,27 s): ese se midió con milésimas en `dev.log`. El sonido no se comprobó (sin mirar ni oír la pantalla); está oído el 28/10 y el 29/12.
+
+**CP05 y CP06 — ✅ 3 de 3** (`cp05_06.sh`, 300 s cada corte):
+
+| # | Corte | Primer uso de la caché | Reproducciones / errores | CP05 | CP06 |
+|---|---|---|---|---|---|
+| 1 | 12:02:31 → 12:07:35 | +11,8 s | 11 / 0 | ✅ | 25,2 s ✅ |
+| 2 | 12:08:12 → 12:13:12 | +29,5 s | 11 / 0 | ✅ | 5,4 s ✅ |
+| 3 | 12:14:09 → 12:19:09 | +11,5 s | 14 / 0 | ✅ | 7,8 s ✅ |
+
+Los intervalos que da el script incluyen algunos de 4 a 8 s: desde el 21/12 también el heartbeat, cuando falla, consulta la caché y escribe la misma línea «Usando caché de sync» (§3, CP05).
+
+**CP07 — ✅ A 3 de 3 y B 2 de 2.** A (alterado, el video de la playlist): descartado a los 7, 15 y 52 s y vuelto a bajar con su hash original. B (descarga interrumpida, un video de 28 MB): las dos veces quedó sólo el `.part` durante el corte, nunca el nombre final, sin excepciones, y bajó entero y con su hash a los 98,6 y 94,5 s de restaurar. El video de 5 MB no sirve para B: baja en menos del segundo que espera el script.
+
+**CP08 — ✅ 6 de 6:**
+
+| # | Variante | Caída | LWT (daemon) | Desconectado en el panel | Demora | Conectado de nuevo |
+|---|---|---|---|---|---|---|
+| 1 | colgado | 13:36:30 | 13:37:24 | 13:39:56 | 205,8 s | 2,9 s |
+| 2 | colgado | 13:40:14 | 13:41:30 | 13:42:29 | 135,7 s | 2,8 s |
+| 3 | colgado | 13:42:36 | 13:44:06 | 13:45:09 | 153,5 s | 4,2 s |
+| 4 | red | 13:45:51 | 13:46:42 | 13:47:49 | 117,6 s | 29,5 s |
+| 5 | red | 13:52:53 | 13:53:42 | 13:55:11 | 137,7 s | 2,8 s |
+| 6 | red | 13:55:17 | 13:56:42 | 13:57:49 | 151,4 s | 27,7 s |
+
+Desde la caída se espera entre 90 y 210 s (150–210 s desde el último heartbeat, que fue hasta 60 s antes); las demoras incluyen cuándo se recargó el panel. En las tres «colgado», la Pi anotó «El programa estuvo detenido 203 / 139 / 155 s (no la reproducción sola): la cuenta del vigía empieza de nuevo» y siguió con el mismo proceso: el arreglo de `#22` funcionó; sin él, cada una habría terminado en un reinicio.
+
+**CP09 — ✅ 7 vectores × 5 repeticiones,** igual que en noviembre (control con la clave real: 200).
+
+**CP03 — ✅ 2 de 2 vueltas, los 6 pasos correctos.** En la segunda, el paso 5 llegó 20 s tarde: los pasos se hicieron seguidos y la quinta sincronización del minuto recibió 429; la Pi reintentó cuando el servidor lo permitió (13:33:50, `programacion=` de A). En la primera, la regla B se cargó primero con la playlist de A y se corrigió en el momento.
+
+**R1 (−2 h) — ✅.** Sin NTP, con la hora 2 h atrás, la VM cortada y el programa arrancado de cero: siguió con la caché y no apagó la pantalla. Al restaurar, en el mismo segundo: «El reloj de la Pi difiere 2 h 0 min de la hora del CMS: se usa la del CMS.» y `Sync OK`. Una primera corrida no lo mostró porque se le devolvió NTP antes del primer reintento: la Pi sincronizó ya con su hora bien.
 
 ### 29/12/2026 — Prueba final de diciembre (§7), en la VM y con la Pi
 
