@@ -228,6 +228,7 @@
 {% block javascripts %}
     <script src="{{ asset('spui/vendor/echarts/echarts.min.js') }}"></script>
     <script src="{{ asset('spui/js/core/graficos-tiempo.js') }}"></script>
-    <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+    {# mqtt.js lo carga base.html.twig (diciembre 2026). La telemetría en vivo
+       sigue con su conexión propia: existe sólo mientras está «En vivo». #}
     <script src="{{ asset('spui/js/reproductores/telemetria.js') }}"></script>
 {% endblock %}

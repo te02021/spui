@@ -19,6 +19,8 @@ import os
 import sqlite3
 from datetime import datetime, timezone
 
+from spui import eventos
+
 logger = logging.getLogger(__name__)
 
 _SCHEMA = """
@@ -34,6 +36,9 @@ class Cache:
     def __init__(self, db_path: str):
         # dirname() devuelve '' si db_path es un nombre suelto (pasa si
         # SPUI_CACHE_DIR quedó vacío en spui.env); makedirs('') es un error.
+        # Si al abrirla estaba dañada y se rehízo: main.py lo anota en el
+        # Historial apenas lo configura (acá todavía no está).
+        self.recreada = False
         directorio = os.path.dirname(os.path.abspath(db_path))
         os.makedirs(directorio, exist_ok=True)
 
@@ -51,6 +56,7 @@ class Cache:
             except Exception:
                 pass
             os.replace(db_path, db_path + '.corrupta')
+            self.recreada = True
             self._conn = sqlite3.connect(db_path, check_same_thread=False)
             self._conn.executescript(_SCHEMA)
             self._conn.commit()
@@ -110,6 +116,8 @@ class Cache:
                 'el próximo sync con red.', exc,
             )
             self._borrar_sync()
+            eventos.registrar('reproduccion', 'atencion',
+                              'La copia guardada de la programación estaba dañada: se descartó hasta el próximo sync.')
             return None
 
         if not isinstance(data, dict):

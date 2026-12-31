@@ -150,7 +150,10 @@ final class QrGeneratorService
      * Si un dispositivo cualquiera de la red puede resolver ese host por su
      * cuenta.
      *
-     * Una IP, sí. Un nombre con dominio (intranet.unraf.edu.ar), sí: sale del
+     * Una IP, sí, salvo la de loopback (127.x, ::1) y las link-local: cada
+     * celular la entiende como él mismo (22/12/2026: un PNG salió con
+     * `127.0.0.1:8099` adentro porque se entró al CMS por un servidor de prueba
+     * local). Un nombre con dominio (intranet.unraf.edu.ar), sí: sale del
      * DNS. Un nombre corto (`intranet`, `localhost`) o de red local (`.local`,
      * `.lan`), no: sale del /etc/hosts o del mDNS del propio equipo, y así es
      * justamente como llegan al CMS tanto el operador como la Pi — pero no el
@@ -159,7 +162,7 @@ final class QrGeneratorService
     private static function hostResolublePorCualquiera(string $host): bool
     {
         if (filter_var(trim($host, '[]'), FILTER_VALIDATE_IP) !== false) {
-            return true;
+            return self::ipUsable($host) !== null;
         }
 
         $host = strtolower($host);

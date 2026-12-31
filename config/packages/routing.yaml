@@ -1,0 +1,11 @@
+# Los enlaces que se arman fuera de un pedido web (diciembre 2026, etapa 8):
+# los correos de avisos salen del proceso spui:mqtt:subscribe, que no tiene un
+# pedido del que sacar la dirección. Con esto, generateUrl(..., ABSOLUTE_URL)
+# y url() en Twig usan la dirección pública del panel. En un pedido web no
+# cambia nada: manda la dirección del pedido.
+#
+#   Producción:   SPUI_URL_PUBLICA=https://intranet.unraf.edu.ar/Intranet/public
+#   VM de ensayo: SPUI_URL_PUBLICA=https://<nombre_vm>.<tailnet>.ts.net/Intranet/public
+framework:
+    router:
+        default_uri: '%env(default:spui_url_publica_default:SPUI_URL_PUBLICA)%'

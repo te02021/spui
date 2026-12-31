@@ -153,6 +153,12 @@ class CodigoQr
 
     public function estaVigente(): bool
     {
-        return $this->activo && ($this->expiraEn === null || $this->expiraEn > new DateTimeImmutable());
+        return $this->estaVigenteEl(new DateTimeImmutable());
+    }
+
+    /** Lo mismo, en un momento dado: el sync decide con su propio "ahora". */
+    public function estaVigenteEl(DateTimeImmutable $momento): bool
+    {
+        return $this->activo && ($this->expiraEn === null || $this->expiraEn > $momento);
     }
 }

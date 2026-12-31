@@ -1,0 +1,10 @@
+# Lo dispara spui-reiniciar.path (ver ahí por qué). Corre como root: borra el
+# pedido y reinicia el equipo. No hace nada más.
+
+[Unit]
+Description=SPUI: reiniciar el equipo (pedido desde el CMS)
+
+[Service]
+Type=oneshot
+ExecStart=/bin/rm -f /run/spui/reiniciar
+ExecStart=/bin/systemctl reboot

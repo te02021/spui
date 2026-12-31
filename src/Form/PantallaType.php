@@ -11,10 +11,12 @@ use SPUI\Entity\Ubicacion;
 use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
+use Symfony\Component\Form\Extension\Core\Type\RangeType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Constraints\Range;
 
 class PantallaType extends AbstractType
 {
@@ -63,7 +65,32 @@ class PantallaType extends AbstractType
             ->add('activa', CheckboxType::class, [
                 'label'    => false,
                 'required' => false,
-            ]);
+            ])
+            // Sonido (diciembre 2026): dos barras como la del brillo de Energía,
+            // de 0 a 100 %, relativas al volumen del TV. range-input.js muestra
+            // el valor al costado mientras se arrastra.
+            ->add('volumenContenido', RangeType::class, $this->volumen('Volumen del contenido (%)', 'del contenido'))
+            ->add('volumenAlertas', RangeType::class, $this->volumen('Volumen de las alertas (%)', 'de las alertas'));
+    }
+
+    /** @return array<string, mixed> */
+    private function volumen(string $etiqueta, string $de): array
+    {
+        return [
+            'label'       => $etiqueta,
+            'label_attr'  => ['class' => 'unraf-form-label'],
+            'attr'        => [
+                'class'           => 'spui-range',
+                'min'             => 0,
+                'max'             => 100,
+                'step'            => 1,
+                'data-spui-range' => '1',
+            ],
+            'constraints' => [
+                new NotBlank(message: "El volumen $de es obligatorio."),
+                new Range(notInRangeMessage: "El volumen $de debe estar entre {{ min }} y {{ max }}.", min: 0, max: 100),
+            ],
+        ];
     }
 
     public function configureOptions(OptionsResolver $resolver): void

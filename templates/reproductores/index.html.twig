@@ -43,6 +43,10 @@
        mantenimiento haya corrido. #}
     {% set est = r.estadoCalculado(spui_umbral_conexion) %}
     {% set clase = {conectado: 'is-ok', desconectado: 'is-grave', sin_registrar: 'is-neutro'}[est.value] %}
+    {# Último reinicio pedido desde el CMS en las últimas 24 h (ReinicioRemotoService). #}
+    {% set reinicio = reinicios[r.id] ?? null %}
+    {# Uno por vez: mientras uno espera a la Pi, los dos botones quedan trabados. #}
+    {% set motivoReinicio = motivo ?: (reinicio and reinicio.enCurso ? 'Ya hay un reinicio en curso: esperá a que vuelva.' : null) %}
     <article class="unraf-card spui-item {{ clase }}">
         <div class="spui-item-cuerpo">
             <div class="spui-item-cab">
@@ -114,6 +118,20 @@
                         </ul>
                     </div>
                 </span>
+                {# El reinicio pedido desde el CMS (20/12/2026, pedido de Mateo): un
+                   chip mientras está en curso, o si terminó con un problema que
+                   nadie marcó como visto. Abre el modal con el detalle, que
+                   avanza solo; si terminó bien, el chip ya no se muestra. #}
+                {% if reinicio and reinicio.chipVisible %}
+                    <button type="button" class="spui-chip spui-chip-btn spui-chip-reinicio {{ reinicio.chipClase }}"
+                            data-spui-form="{{ path('spui_cms_reproductores_reinicio', {id: r.id}) }}"
+                            data-spui-title="Reinicio de {{ r.hostname }}"
+                            aria-label="{{ reinicio.chipEtiqueta }} en {{ r.hostname }}: ver el detalle">
+                        {% if reinicio.enCurso %}<span class="spui-etiqueta-latido"></span>{% endif %}
+                        <img src="{{ asset('unraf-ui/icons/' ~ (reinicio.esEquipo ? 'power.svg' : 'arrow-counter-clockwise.svg')) }}" alt="">
+                        {{ reinicio.chipEtiqueta }}
+                    </button>
+                {% endif %}
             </div>
         </div>
 
@@ -139,6 +157,12 @@
                        title="Histórico de temperatura, RAM y disco">
                         <img src="{{ asset('unraf-ui/icons/chart-line.svg') }}" class="spui-action-icon" alt=""> Telemetría
                     </a>
+                    {# Lo que le pasó al equipo (diciembre 2026): cortes, arranques, pantalla, alertas. #}
+                    <a href="{{ path('spui_cms_reproductores_historial', {id: r.id}) }}"
+                       class="unraf-btn spui-btn-historial unraf-btn-sm"
+                       title="Lo que le pasó al reproductor: arranques, cortes de red, pantalla, alertas">
+                        <img src="{{ asset('unraf-ui/icons/clock-counter-clockwise.svg') }}" class="spui-action-icon" alt=""> Historial
+                    </a>
                     <button type="button"
                             class="unraf-btn spui-btn-sincronizar unraf-btn-sm {{ bloqueo.clase(motivo) }}"
                             data-spui-action="{{ path('spui_cms_reproductores_sincronizar', {id: r.id}) }}"
@@ -148,6 +172,27 @@
                             data-spui-confirm-label="Sincronizar"
                             {% if motivo %}{{ bloqueo.attrs(motivo) }}{% else %}title="Pedir que sincronice ahora con el CMS"{% endif %}>
                         <img src="{{ asset('unraf-ui/icons/arrows-clockwise.svg') }}" class="spui-action-icon" alt=""> Sincronizar
+                    </button>
+                    {# Reinicio remoto (diciembre 2026): sólo con el equipo conectado y de a uno. #}
+                    <button type="button"
+                            class="unraf-btn spui-btn-reiniciar unraf-btn-sm {{ bloqueo.clase(motivoReinicio) }}"
+                            data-spui-action="{{ path('spui_cms_reproductores_reiniciar', {id: r.id, tipo: 'programa'}) }}"
+                            data-spui-title="Reiniciar reproductor"
+                            data-spui-message="¿Reiniciar el programa de «{{ r.hostname }}»? La pantalla queda en negro unos 15 segundos. Resuelve casi todo lo que es de software. Mientras tanto, la tarjeta muestra el chip «Reinicio en curso»: tocalo para ver cómo avanza."
+                            data-spui-variant="reiniciar"
+                            data-spui-confirm-label="Reiniciar"
+                            {% if motivoReinicio %}{{ bloqueo.attrs(motivoReinicio) }}{% else %}title="Reiniciar el programa de la Pi (unos 15 s)"{% endif %}>
+                        <img src="{{ asset('unraf-ui/icons/arrow-counter-clockwise.svg') }}" class="spui-action-icon" alt=""> Reiniciar reproductor
+                    </button>
+                    <button type="button"
+                            class="unraf-btn spui-btn-reiniciar unraf-btn-sm {{ bloqueo.clase(motivoReinicio) }}"
+                            data-spui-action="{{ path('spui_cms_reproductores_reiniciar', {id: r.id, tipo: 'equipo'}) }}"
+                            data-spui-title="Reiniciar equipo"
+                            data-spui-message="¿Reiniciar la Raspberry Pi de «{{ r.hostname }}»? La pantalla queda en negro alrededor de un minuto. Sirve para problemas de red, de la pantalla o del sistema. Mientras tanto, la tarjeta muestra el chip «Reinicio en curso»: tocalo para ver cómo avanza."
+                            data-spui-variant="reiniciar"
+                            data-spui-confirm-label="Reiniciar equipo"
+                            {% if motivoReinicio %}{{ bloqueo.attrs(motivoReinicio) }}{% else %}title="Reiniciar la Raspberry Pi completa (alrededor de 1 min)"{% endif %}>
+                        <img src="{{ asset('unraf-ui/icons/power.svg') }}" class="spui-action-icon" alt=""> Reiniciar equipo
                     </button>
                     <button type="button"
                             class="unraf-btn spui-btn-editar unraf-btn-sm {{ bloqueo.clase(motivo) }}"
@@ -188,4 +233,17 @@
 </div>
 {{ include('@SPUI/_partials/paginacion.html.twig', {pag: paginacion, que: 'reproductores'}) }}
 </div>
+{% endblock %}
+
+{% block javascripts %}
+    {# Además del refresco de 20 s: la tarjeta cambia en el momento cuando un
+       equipo se conecta o se desconecta, y cuando avanza un reinicio pedido
+       ("La Pi lo recibió…", el resultado), con los avisos del Historial
+       (18/12/2026, para no confiar en un reinicio que no se confirmó). #}
+    {{ include('@SPUI/_partials/conexion_vivo.html.twig', {
+        topics: constant('SPUI\\Service\\ConexionPublisherService::TOPIC_TODOS')
+            ~ ' ' ~ constant('SPUI\\Service\\HistorialPublisherService::TOPIC_BASE') ~ '+',
+    }) }}
+    {# "Entendido" del modal del reinicio (20/12/2026). #}
+    <script src="{{ asset('spui/js/core/reinicio.js') }}"></script>
 {% endblock %}

@@ -31,6 +31,30 @@
     </div>
 </section>
 
+<section class="spui-ver-seccion" aria-labelledby="spui-form-sonido">
+    <h5 class="spui-ver-titulo" id="spui-form-sonido">Sonido</h5>
+    {# Las dos barras como la del brillo de Energía: range-input.js busca el addon por el id del input + _val. #}
+    <div class="spui-ver-bloque spui-form-fila spui-form-fila-2">
+        {% for campo in [form.volumenContenido, form.volumenAlertas] %}
+            <div>
+                {{ form_label(campo) }}
+                <div class="spui-input-with-addon">
+                    {{ form_widget(campo) }}
+                    <span class="spui-input-addon" id="{{ campo.vars.id }}_val">{{ campo.vars.value }}%</span>
+                </div>
+                {% for e in campo.vars.errors %}<p class="spui-campo-error">{{ e.message }}</p>{% endfor %}
+                <small class="spui-form-ayuda">
+                    {% if campo.vars.name == 'volumenContenido' %}
+                        Los videos. Relativo al volumen del TV: 100 % deja el del TV, 0 % es silencio.
+                    {% else %}
+                        El sonido y el video de una alerta. Relativo al volumen del TV, igual que el del contenido.
+                    {% endif %}
+                </small>
+            </div>
+        {% endfor %}
+    </div>
+</section>
+
 {{ f.pie(pantalla is defined and pantalla.id ? 'spui-btn-editar' : 'spui-btn-crear') }}
 
 {{ form_end(form) }}

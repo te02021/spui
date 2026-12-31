@@ -68,9 +68,10 @@
                     <div class="spui-fecha-field">
                         <label class="unraf-form-label" for="ed_qr_expira">Vence el (opcional)</label>
                         <input type="datetime-local" id="ed_qr_expira" name="qr_expira_en" class="unraf-form-control{{ err.qr_expira_en is defined ? ' is-invalid' }}"
-                               value="{{ qr and qr.expiraEn ? qr.expiraEn|date('Y-m-d\\TH:i') : '' }}">
+                               value="{{ qr and qr.expiraEn ? qr.expiraEn|date('Y-m-d\\TH:i') : '' }}"
+                               data-spui-avisar-vence="Se va a mostrar hasta el {fecha}. Después pasa a **Vencido**: deja de mostrarse en las pantallas y quien lo escanee ve que venció.">
                         {% if err.qr_expira_en is defined %}<p class="spui-campo-error">{{ err.qr_expira_en }}</p>{% endif %}
-                        <small class="spui-form-ayuda">Después de esa fecha el código deja de redirigir.</small>
+                        <small class="spui-form-ayuda">Después de esa fecha deja de mostrarse en las pantallas y el código deja de redirigir.</small>
                     </div>
                 </div>
                 {% if qr and contenido.rutaArchivo %}
@@ -89,7 +90,7 @@
                         </div>
                         <small class="spui-form-ayuda">
                             Escaneado {{ qr.usosCount }} {{ qr.usosCount == 1 ? 'vez' : 'veces' }}.
-                            {% if not qr.estaVigente %}<span class="text-danger">Vencido: quien lo escanee ve un aviso de no disponible.</span>{% endif %}
+                            {% if not qr.estaVigente %}<span class="text-danger">Vencido: ya no se muestra en las pantallas y quien lo escanee ve un aviso de no disponible.</span>{% endif %}
                         </small>
                     </div>
                 {% endif %}

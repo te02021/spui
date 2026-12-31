@@ -8,9 +8,11 @@ use DateTimeImmutable;
 use Doctrine\Persistence\ManagerRegistry;
 use SPUI\Enum\EstadoConexion;
 use SPUI\Repository\AlertaEmergenciaRepository;
+use SPUI\Repository\EventoReproductorRepository;
 use SPUI\Repository\ReproductorRepository;
 use SPUI\Repository\TelemetriaHoraRepository;
 use SPUI\Repository\TelemetriaRepository;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * Tareas periódicas de mantenimiento de la red de reproductores: reconciliar
@@ -60,6 +62,14 @@ final class MantenimientoService
         private readonly AlertaEmergenciaRepository $alertaRepo,
         private readonly AlertaPublisherService $alertaPublisher,
         private readonly ConexionPublisherService $conexionPublisher,
+        private readonly HistorialReproductorService $historial,
+        private readonly EventoReproductorRepository $eventoRepo,
+        private readonly ReinicioRemotoService $reinicio,
+        private readonly HistorialAlertasService $historialAlertas,
+        // Cuántos días se guarda el Historial de cada reproductor (diciembre
+        // 2026, decisión de Mateo: 90). 0 = no se borra nunca.
+        #[Autowire('%env(int:default:spui_historial_dias_default:SPUI_HISTORIAL_DIAS)%')]
+        private readonly int $historialDias = 90,
     ) {
     }
 
@@ -74,6 +84,9 @@ final class MantenimientoService
      *     caidos: list<array{hostname: string, id: int, ultimo_heartbeat: ?string}>,
      *     telemetria_purgada: int,
      *     telemetria_purga_deshabilitada: bool,
+     *     historial_purgado: int,
+     *     historial_dias: int,
+     *     reinicios_vencidos: int,
      * }
      */
     public function ejecutarGeneral(int $segundosUmbral, int $retencionDias, bool $dryRun = false): array
@@ -100,6 +113,9 @@ final class MantenimientoService
             ];
             if (!$dryRun) {
                 $reproductor->setEstadoConexion(EstadoConexion::Desconectado);
+                // Al Historial con la hora de la última señal: es cuándo se
+                // cortó de verdad, no cuándo lo notó esta revisión.
+                $this->historial->conexion($reproductor, false, $reproductor->getUltimoHeartbeat());
             }
         }
         if (!$dryRun && $caidosInfo !== []) {
@@ -113,6 +129,7 @@ final class MantenimientoService
                 array_column($caidosInfo, 'id'),
                 ConexionPublisherService::DESCONECTADO,
             );
+            $this->historial->avisar(array_column($caidosInfo, 'id'));
         }
 
         // ── Purga de telemetría ──────────────────────────────────────────────
@@ -126,10 +143,25 @@ final class MantenimientoService
             $this->telemetriaHoraRepo->purgarAnterioresA(new DateTimeImmutable(sprintf('-%d days', self::RETENCION_HORA_DIAS)));
         }
 
+        // ── Reinicios pedidos que no volvieron en 5 minutos ─────────────────
+        $reiniciosVencidos = $dryRun ? 0 : $this->reinicio->revisarVencidos();
+
+        // ── Purga del Historial ──────────────────────────────────────────────
+        $historialPurgado = 0;
+        if (!$dryRun && $this->historialDias > 0) {
+            $historialPurgado = $this->eventoRepo->purgarAnterioresA(new DateTimeImmutable(sprintf('-%d days', $this->historialDias)));
+            // Los escaneos de QR con su hora (etapa 9), con la misma retención.
+            $this->doctrine->getConnection('spui')->executeStatement('DELETE FROM escaneo_qr WHERE en < ?',
+                [(new DateTimeImmutable(sprintf('-%d days', $this->historialDias)))->format('Y-m-d H:i:s')]);
+        }
+
         return [
             'caidos'                        => $caidosInfo,
             'telemetria_purgada'             => $telemetriaPurgada,
             'telemetria_purga_deshabilitada' => $purgaDeshabilitada,
+            'historial_purgado'             => $historialPurgado,
+            'historial_dias'                => $this->historialDias,
+            'reinicios_vencidos'            => $reiniciosVencidos,
         ];
     }
 
@@ -160,6 +192,8 @@ final class MantenimientoService
             ];
             if (!$dryRun) {
                 $alerta->desactivar();
+                // Terminó a su hora de vencimiento, no cuando lo notó el mantenimiento.
+                $this->historialAlertas->terminada($alerta, \SPUI\Entity\ActivacionAlerta::VENCIO, $alerta->getExpiraEn());
             }
         }
         if (!$dryRun && $expiradasInfo !== []) {

@@ -13,6 +13,7 @@ use SPUI\Form\AlertaType;
 use SPUI\Repository\AlertaEmergenciaRepository;
 use SPUI\Service\AlcanceReproductorService;
 use SPUI\Service\AlertaPublisherService;
+use SPUI\Service\HistorialAlertasService;
 use SPUI\Service\MediaStorageService;
 use SPUI\Service\UsuarioResolverService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -25,7 +26,6 @@ use Symfony\Component\Routing\Attribute\Route;
 #[Route('/spui/alertas')]
 class AlertaCmsController extends AbstractController
 {
-    use BloqueoOfflineTrait;
     use CsrfProtegidoTrait;
     use LimiteSubidaTrait;
 
@@ -49,6 +49,7 @@ class AlertaCmsController extends AbstractController
         private readonly ManagerRegistry $doctrine,
         private readonly MediaStorageService $media,
         private readonly UsuarioResolverService $usuarios,
+        private readonly HistorialAlertasService $historialAlertas,
     ) {}
 
     private function em()
@@ -60,6 +61,13 @@ class AlertaCmsController extends AbstractController
      * Activa la alerta y la publica a sus pantallas: lo mismo para el botón
      * Activar del listado y para "Guardar y activar" del alta.
      *
+     * Un reproductor desconectado no la frena (31/12/2026, decisión de Mateo):
+     * bloquear sólo conseguía que tampoco la recibieran las pantallas que sí
+     * están conectadas, y en una emergencia eso es lo peor. El que está caído
+     * se pone al día solo al volver, porque su primer sync le dice si hay una
+     * alerta activa o ninguna (pi-client/main.py, alerta_segun_sync). El aviso
+     * nombra esas pantallas: ver avisoDesconectadas().
+     *
      * @return string|null Por qué no se activó, en palabras del operador, o null si se activó.
      */
     private function activarYPublicar(AlertaEmergencia $alerta): ?string
@@ -67,10 +75,9 @@ class AlertaCmsController extends AbstractController
         if ($alerta->haExpirado()) {
             return 'Su fecha de vencimiento ya pasó.';
         }
-        if ($motivo = $this->alcance->bloqueoPara($this->alcance->deAlerta($alerta))) {
-            return $motivo;
-        }
         $alerta->activar();
+        // La historia, para el reporte semanal (etapa 9): quién y desde cuándo.
+        $this->historialAlertas->activada($alerta, $this->getUser()?->getUserIdentifier());
         $this->em()->flush();
         $this->publisher->publicarActivacion($alerta);
         return null;
@@ -84,6 +91,53 @@ class AlertaCmsController extends AbstractController
         }
         $n = $alerta->getPantallas()->count();
         return $n === 1 ? '1 pantalla' : $n . ' pantallas';
+    }
+
+    /**
+     * Aviso de una alerta recién activada: «ya se muestra en …» si todas sus
+     * pantallas están conectadas; si no, en amarillo y con las que la van a
+     * mostrar recién cuando vuelvan.
+     *
+     * @return array{0: string, 1: string} [mensaje, tipo]
+     */
+    private function avisoActivada(AlertaEmergencia $alerta, string $hecho): array
+    {
+        $caidas = $this->avisoDesconectadas($alerta, 'la va a mostrar cuando vuelva', 'la van a mostrar cuando vuelvan');
+        if ($caidas === null) {
+            return ['Alerta «' . $alerta->getTitulo() . '» ' . $hecho . ': ya se muestra en ' . $this->destinoTexto($alerta) . '.', 'success'];
+        }
+        return ['Alerta «' . $alerta->getTitulo() . '» ' . $hecho . ' para ' . $this->destinoTexto($alerta) . '. ' . $caidas, 'warning'];
+    }
+
+    /**
+     * Las pantallas del destino con el reproductor desconectado, completas
+     * («La pantalla «Hall» tiene…», «Las pantallas «Hall» y «Biblioteca» tienen…»),
+     * o null si no hay ninguna.
+     */
+    private function avisoDesconectadas(AlertaEmergencia $alerta, string $queHaceUna, string $queHacenVarias): ?string
+    {
+        $offline = $this->alcance->idsOfflineDeUnaVez();
+        $nombres = [];
+        foreach ($this->alcance->deAlerta($alerta) as $reproductor) {
+            if (!isset($offline[$reproductor->getId()])) {
+                continue;
+            }
+            foreach ($reproductor->getPantallas() as $pantalla) {
+                if ($alerta->esGlobal() || $alerta->getPantallas()->contains($pantalla)) {
+                    $nombres[] = '«' . $pantalla->getNombre() . '»';
+                }
+            }
+        }
+        $nombres = array_values(array_unique($nombres));
+        if ($nombres === []) {
+            return null;
+        }
+        if (count($nombres) === 1) {
+            return 'La pantalla ' . $nombres[0] . ' tiene el reproductor desconectado: ' . $queHaceUna . '.';
+        }
+        $ultima = array_pop($nombres);
+        return 'Las pantallas ' . implode(', ', $nombres) . ' y ' . $ultima
+            . ' tienen el reproductor desconectado: ' . $queHacenVarias . '.';
     }
 
     /**
@@ -208,7 +262,6 @@ class AlertaCmsController extends AbstractController
             'filtros'     => [$estado, $orden],
             'paginacion'  => $paginacion,
             'busqueda'    => $q,
-            'ids_offline' => $this->alcance->idsOfflineDeUnaVez(),
         ]);
     }
 
@@ -245,15 +298,14 @@ class AlertaCmsController extends AbstractController
 
             // "Guardar y activar" (sólo en el alta): primero se guarda, como
             // "Solo guardar", y después se activa igual que con el botón Activar
-            // del listado. Si no se puede activar (un reproductor del destino
-            // desconectado, o la alerta ya vencida), queda guardada e inactiva,
-            // y el aviso lo dice. Evaluación heurística H1, 15/12/2026.
+            // del listado. Si no se puede activar (la alerta ya vencida), queda
+            // guardada e inactiva, y el aviso lo dice. Evaluación heurística H1,
+            // 15/12/2026. Un reproductor desconectado ya no la frena (31/12/2026).
             if ($request->request->getString('accion') === 'activar') {
                 $noActivada = $this->activarYPublicar($alerta);
-                $msg = $noActivada === null
-                    ? 'Alerta «' . $alerta->getTitulo() . '» guardada y activada: ya se muestra en ' . $this->destinoTexto($alerta) . '.'
-                    : 'Alerta «' . $alerta->getTitulo() . '» guardada, pero no se activó. ' . $noActivada;
-                $tipo = $noActivada === null ? 'success' : 'warning';
+                [$msg, $tipo] = $noActivada === null
+                    ? $this->avisoActivada($alerta, 'guardada y activada')
+                    : ['Alerta «' . $alerta->getTitulo() . '» guardada, pero no se activó. ' . $noActivada, 'warning'];
             } else {
                 $msg  = 'Alerta «' . $alerta->getTitulo() . '» guardada. Todavía no se muestra en ninguna pantalla: '
                     . 'activala desde el listado cuando corresponda.';
@@ -391,16 +443,13 @@ class AlertaCmsController extends AbstractController
             return $this->redirectToRoute('spui_cms_alertas_index');
         }
 
-        if ($r = $this->bloquearSiOffline($this->alcance->deAlerta($alerta), $request, 'spui_cms_alertas_index')) {
-            return $r;
-        }
-
+        // Sin bloqueo por reproductor desconectado: ver activarYPublicar().
         $this->activarYPublicar($alerta);
-        $msg = 'Alerta «' . $alerta->getTitulo() . '» activada: ya se muestra en ' . $this->destinoTexto($alerta) . '.';
+        [$msg, $tipo] = $this->avisoActivada($alerta, 'activada');
         if ($request->isXmlHttpRequest()) {
-            return $this->json(['success' => true, 'message' => $msg]);
+            return $this->json(['success' => true, 'message' => $msg, 'type' => $tipo]);
         }
-        $this->addFlash('success', $msg);
+        $this->addFlash($tipo, $msg);
         return $this->redirectToRoute('spui_cms_alertas_index');
     }
 
@@ -420,18 +469,24 @@ class AlertaCmsController extends AbstractController
             return $this->redirectToRoute('spui_cms_alertas_index');
         }
 
-        if ($r = $this->bloquearSiOffline($this->alcance->deAlerta($alerta), $request, 'spui_cms_alertas_index')) {
-            return $r;
-        }
-
+        // Sin bloqueo por reproductor desconectado (31/12/2026): una alerta en
+        // curso tiene que poder apagarse siempre. El que está caído la deja de
+        // mostrar al volver, con su primer sync (ver activarYPublicar()).
         $alerta->desactivar();
+        $this->historialAlertas->terminada($alerta, \SPUI\Entity\ActivacionAlerta::DESACTIVADA);
         $this->em()->flush();
         $this->publisher->publicarDesactivacion($alerta);
-        $msg = 'Alerta «' . $alerta->getTitulo() . '» desactivada.';
-        if ($request->isXmlHttpRequest()) {
-            return $this->json(['success' => true, 'message' => $msg]);
+        $msg  = 'Alerta «' . $alerta->getTitulo() . '» desactivada.';
+        $tipo = 'success';
+        $caidas = $this->avisoDesconectadas($alerta, 'la va a dejar de mostrar cuando vuelva', 'la van a dejar de mostrar cuando vuelvan');
+        if ($caidas !== null) {
+            $msg .= ' ' . $caidas;
+            $tipo = 'warning';
         }
-        $this->addFlash('success', $msg);
+        if ($request->isXmlHttpRequest()) {
+            return $this->json(['success' => true, 'message' => $msg, 'type' => $tipo]);
+        }
+        $this->addFlash($tipo, $msg);
         return $this->redirectToRoute('spui_cms_alertas_index');
     }
 

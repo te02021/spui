@@ -22,6 +22,9 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * Requiere que el controlador tenga una propiedad $alcance con un
  * AlcanceReproductorService.
+ *
+ * Las alertas no lo usan (31/12/2026): activar y desactivar tienen que andar
+ * siempre, ver AlertaCmsController::activarYPublicar().
  */
 trait BloqueoOfflineTrait
 {
@@ -29,7 +32,7 @@ trait BloqueoOfflineTrait
      * Devuelve la respuesta de bloqueo, o null si la acción puede continuar.
      *
      * Uso:
-     *     if ($r = $this->bloquearSiOffline($this->alcance->deAlerta($a), $request, 'spui_cms_alertas_index')) {
+     *     if ($r = $this->bloquearSiOffline($this->alcance->dePantalla($p), $request, 'spui_cms_pantallas_index')) {
      *         return $r;
      *     }
      *

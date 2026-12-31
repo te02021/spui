@@ -23,6 +23,8 @@ import logging
 import os
 from typing import Optional
 
+from spui import eventos
+
 logger = logging.getLogger(__name__)
 
 # Muertes seguidas mostrando el mismo contenido antes de saltearlo. Con una
@@ -97,9 +99,13 @@ class GuardiaContenido:
         muertes = self._datos['muertes'].get(clave, 0) + 1
         self._datos['muertes'][clave] = muertes
         logger.warning('El reproductor se cerró mostrando «%s» (%d vez/veces seguidas).', titulo, muertes)
+        eventos.registrar('reproduccion', 'atencion', f'El programa se cerró mostrando «{titulo}».', {'contenido': titulo, 'veces': muertes})
         if muertes >= MUERTES_PARA_SALTEAR:
             self._datos['salteados'][clave] = titulo
             logger.error('«%s» se saltea: cerró el reproductor %d veces seguidas.', titulo, muertes)
+            eventos.registrar('reproduccion', 'urgente',
+                              f'«{titulo}» se saltea: cerró el reproductor {muertes} veces seguidas. Volvé a subir el archivo.',
+                              {'contenido': titulo, 'veces': muertes})
         self._guardar()
 
     def _guardar(self) -> None:

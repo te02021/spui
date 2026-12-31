@@ -9,6 +9,8 @@
 {% set q = busqueda|default('') %}
 {% set con_filtros = filtros|default([])|filter(g => g.actual != '' and g.opciones[0].cuenta is not null)|length > 0 %}
 {% set ruta = app.request.attributes.get('_route') %}
+{# Los de la ruta (el id en el Historial de un reproductor) van siempre. #}
+{% set ruta_params = app.request.attributes.get('_route_params') %}
 <div class="unraf-card spui-vacio" role="status">
     {% if q or con_filtros %}
         <span class="spui-vacio-icono" aria-hidden="true"><img src="{{ asset('unraf-ui/icons/magnifying-glass.svg') }}" alt=""></span>
@@ -21,10 +23,10 @@
         {% if q %}<p class="spui-vacio-ayuda">Revisá cómo está escrito o probá con una parte del nombre.</p>{% endif %}
         <div class="spui-vacio-acciones">
             {% if q %}
-                <a class="unraf-btn unraf-btn-sm spui-btn-ver" href="{{ path(ruta, app.request.query.all|filter((v, k) => k not in ['q', 'pagina'])) }}">Limpiar búsqueda</a>
+                <a class="unraf-btn unraf-btn-sm spui-btn-ver" href="{{ path(ruta, ruta_params|merge(app.request.query.all|filter((v, k) => k not in ['q', 'pagina']))) }}">Limpiar búsqueda</a>
             {% endif %}
             {% if con_filtros %}
-                <a class="unraf-btn unraf-btn-sm spui-btn-desactivar" href="{{ path(ruta, q ? {q: q} : {}) }}">Quitar filtros</a>
+                <a class="unraf-btn unraf-btn-sm spui-btn-desactivar" href="{{ path(ruta, ruta_params|merge(q ? {q: q} : {})) }}">Quitar filtros</a>
             {% endif %}
         </div>
     {% else %}

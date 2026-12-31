@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace SPUI\Service;
 
 use DateTimeImmutable;
+use SPUI\Entity\PlaylistItem;
 use SPUI\Entity\Programacion;
 
 /**
@@ -71,16 +72,26 @@ final class HorarioProgramacionService
 
     /**
      * Cuándo puede cambiar lo que corresponde mostrar: el próximo inicio o fin,
-     * hoy, de alguna de estas reglas, o si no hay, la medianoche (cambian el día
-     * de la semana y las fechas de vigencia).
+     * hoy, de alguna de estas reglas; el vencimiento de alguno de los ítems que
+     * se están mostrando (un QR con "Vence el", diciembre 2026); o si no hay,
+     * la medianoche (cambian el día de la semana y las fechas de vigencia, y
+     * con ellas los cronogramas que empiezan o terminan).
      *
-     * @param iterable<Programacion> $progs las que rigen hoy (activas y vigentes)
+     * @param iterable<Programacion>  $progs las que rigen hoy (activas y vigentes)
+     * @param iterable<PlaylistItem>  $items los de la playlist que va a mostrar la pantalla
      */
-    public function proximoCambio(iterable $progs, DateTimeImmutable $ahora): DateTimeImmutable
+    public function proximoCambio(iterable $progs, DateTimeImmutable $ahora, iterable $items = []): DateTimeImmutable
     {
         $medianoche = $ahora->setTime(0, 0)->modify('+1 day');
         $proximo    = $medianoche;
         $m          = $this->minutos($ahora);
+
+        foreach ($items as $item) {
+            $vence = $item->getContenido()->visibleHasta();
+            if ($vence !== null && $vence > $ahora && $vence < $proximo) {
+                $proximo = $vence;
+            }
+        }
 
         foreach ($progs as $prog) {
             $rango = $this->rango($prog);

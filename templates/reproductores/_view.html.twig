@@ -86,6 +86,16 @@
         </div>
     </section>
 
+    {# El último reinicio pedido desde el CMS (diciembre 2026). El detalle de
+       cada uno, en el Historial. #}
+    {% if reinicio|default(null) %}
+        <section class="spui-ver-seccion" aria-labelledby="spui-ver-reinicio">
+            <h5 class="spui-ver-titulo" id="spui-ver-reinicio">Último reinicio pedido</h5>
+            {# El mismo aviso que la tarjeta: qué, cuándo, quién y el resultado completo. #}
+            {{ include('@SPUI/reproductores/_reinicio.html.twig', {reinicio: reinicio, fallos: fallos_seguidos|default(0)}) }}
+        </section>
+    {% endif %}
+
     <section class="spui-ver-seccion" aria-labelledby="spui-ver-pantallas">
         <h5 class="spui-ver-titulo" id="spui-ver-pantallas">Pantallas asignadas · {{ reproductor.pantallas|length }}</h5>
         {% if reproductor.pantallas|length > 0 %}

@@ -50,6 +50,7 @@ final class ConexionPublisherService
     public const DESCONECTADO = 'desconectado';
 
     public function __construct(
+        private readonly AvisosService $avisos,
         private readonly LoggerInterface $logger,
         private readonly MqttConnectionFactory $mqttConnection,
         #[Autowire('%env(string:MQTT_HOST)%')]
@@ -72,6 +73,21 @@ final class ConexionPublisherService
         if ($reproductorIds === []) {
             return;
         }
+        $this->publicar($reproductorIds, $estado);
+
+        // La campana va junto con la tarjeta (22/12/2026): el aviso de
+        // desconectado se abre o se cierra en este mismo momento, no en la
+        // próxima revisión de los avisos (una por minuto). Ya está grabado.
+        try {
+            $this->avisos->revisar(null, [Avisos\ReproductorDesconectadoRevisor::TIPO]);
+        } catch (\Throwable $e) {
+            $this->logger->warning('SPUI: no se pudo revisar el aviso de desconectado: {msg}', ['msg' => $e->getMessage()]);
+        }
+    }
+
+    /** @param list<int> $reproductorIds */
+    private function publicar(array $reproductorIds, string $estado): void
+    {
 
         try {
             $client = new MqttClient($this->mqttHost, $this->mqttPort, 'spui-cms-conexion-' . bin2hex(random_bytes(4)));

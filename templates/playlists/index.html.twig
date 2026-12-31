@@ -51,7 +51,7 @@
                                        cronograma, en su detalle. #}
                                     {% set c = it.contenido %}
                                     <li class="spui-desp-item">
-                                        <span class="spui-desp-item-texto"><strong>{{ c.titulo }}</strong><small>{{ c.tipo.etiqueta }} · {{ it.etiquetaDuracion }}</small></span>
+                                        <span class="spui-desp-item-texto"><strong>{{ c.titulo }}</strong><small>{{ c.tipo.etiqueta }} · {% if c.etiquetaNoSeMuestra %}{{ c.etiquetaNoSeMuestra }} · {% endif %}{{ it.etiquetaDuracion }}</small></span>
                                         {% if c.rutaArchivo and c.tipo.value in ['imagen', 'video', 'qr'] %}
                                             <button type="button" class="spui-desp-ver" title="Ver" aria-label="Ver «{{ c.titulo }}»"
                                                     data-spui-preview-url="{{ path('spui_cms_contenidos_archivo_preview', {id: c.id}) }}"

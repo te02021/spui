@@ -1,0 +1,82 @@
+{% import '@SPUI/_macros/ver.html.twig' as ver %}
+{# El detalle del último reinicio pedido (20/12/2026). Es el contenido del
+   modal que abre el chip de la tarjeta; ReproductorCmsController::reinicio()
+   lo devuelve solo con ?parcial=1 y conexion-vivo.js lo reemplaza con cada
+   aviso del Historial, así los pasos avanzan sin cerrar el modal.
+
+   Todo va completo, en los renglones que haga falta: nada se recorta con "…".
+   Las tres listas siguen el criterio de Mateo (20/12/2026): sólo un problema
+   NUEVO pone el resultado en ámbar; los que ya estaban se listan aparte. #}
+<div class="spui-ver">
+{% if not reinicio %}
+    {{ ver.vacio('Todavía no se pidió ningún reinicio para este reproductor.') }}
+{% else %}
+    {# El aviso: título, pasos mientras espera y el resultado con su color. #}
+    {{ include('@SPUI/reproductores/_reinicio.html.twig', {reinicio: reinicio, fallos: fallos_seguidos|default(0)}) }}
+
+    <section class="spui-ver-seccion" aria-labelledby="spui-reinicio-pedido">
+        <h5 class="spui-ver-titulo" id="spui-reinicio-pedido">El pedido</h5>
+        <dl class="spui-ver-datos spui-ver-bloque">
+            <div><dt>Qué</dt><dd>{{ reinicio.esEquipo ? 'Reiniciar el equipo' : 'Reiniciar el programa' }}</dd></div>
+            <div><dt>Pedido</dt><dd>{{ reinicio.pedidoEn|date('d/m/Y H:i:s') }}</dd></div>
+            {% if reinicio.pedidoPor %}<div class="spui-ver-dato-largo"><dt>Lo pidió</dt><dd>{{ reinicio.pedidoPor }}</dd></div>{% endif %}
+            {% if reinicio.recibidoEn %}<div><dt>La Pi lo recibió</dt><dd>{{ reinicio.recibidoEn|date('H:i:s') }}</dd></div>{% endif %}
+            {% if reinicio.volvioEn %}<div><dt>Volvió</dt><dd>{{ reinicio.volvioEn|date('H:i:s') }}{% if reinicio.tardoTexto %} · en {{ reinicio.tardoTexto }}{% endif %}</dd></div>{% endif %}
+        </dl>
+    </section>
+
+    {% set nuevos = reinicio.problemasNuevos %}
+    {% set siguen = reinicio.problemasQueSiguen %}
+    {% set resueltos = reinicio.problemasResueltos %}
+
+    {% if reinicio.problemasDespues is null %}
+        {# Todavía no se comparó: lo que informaba al pedirlo, para tenerlo a mano. #}
+        {% if reinicio.problemasAntes|length %}
+            <section class="spui-ver-seccion" aria-labelledby="spui-reinicio-antes">
+                <h5 class="spui-ver-titulo" id="spui-reinicio-antes">Informaba al pedirlo · {{ reinicio.problemasAntes|length }}</h5>
+                <div class="spui-ver-bloque"><ul class="spui-reinicio-lista">
+                    {% for p in reinicio.problemasAntes %}<li>{{ p }}</li>{% endfor %}
+                </ul></div>
+            </section>
+        {% endif %}
+    {% else %}
+        {% if nuevos|length %}
+            <section class="spui-ver-seccion" aria-labelledby="spui-reinicio-nuevos">
+                <h5 class="spui-ver-titulo" id="spui-reinicio-nuevos">Problemas nuevos · {{ nuevos|length }}</h5>
+                <div class="spui-ver-bloque"><ul class="spui-reinicio-lista is-aviso">
+                    {% for p in nuevos %}<li>{{ p }}</li>{% endfor %}
+                </ul></div>
+            </section>
+        {% endif %}
+        {% if siguen|length %}
+            <section class="spui-ver-seccion" aria-labelledby="spui-reinicio-siguen">
+                <h5 class="spui-ver-titulo" id="spui-reinicio-siguen">Seguían de antes del pedido · {{ siguen|length }}</h5>
+                <div class="spui-ver-bloque">
+                    <ul class="spui-reinicio-lista">
+                        {% for p in siguen %}<li>{{ p }}</li>{% endfor %}
+                    </ul>
+                    <p class="spui-ver-nota">No los causó el reinicio: no cuentan para el resultado.</p>
+                </div>
+            </section>
+        {% endif %}
+        {% if resueltos|length %}
+            <section class="spui-ver-seccion" aria-labelledby="spui-reinicio-resueltos">
+                <h5 class="spui-ver-titulo" id="spui-reinicio-resueltos">Se resolvieron · {{ resueltos|length }}</h5>
+                <div class="spui-ver-bloque"><ul class="spui-reinicio-lista is-ok">
+                    {% for p in resueltos %}<li>{{ p }}</li>{% endfor %}
+                </ul></div>
+            </section>
+        {% endif %}
+    {% endif %}
+
+    {% if reinicio.puedeMarcarVisto %}
+        <div class="spui-reinicio-visto">
+            <p class="spui-ver-nota">El aviso queda en la tarjeta hasta que alguien lo marque como visto. Sigue en el Historial.</p>
+            <button type="button" class="unraf-btn unraf-btn-institucion"
+                    data-spui-visto="{{ path('spui_cms_reproductores_reinicio_visto', {id: reproductor.id, comando: reinicio.id}) }}">Entendido</button>
+        </div>
+    {% elseif reinicio.vistoEn %}
+        <p class="spui-ver-nota">Marcado como visto el {{ reinicio.vistoEn|date('d/m/Y H:i') }}{% if reinicio.vistoPor %} por {{ reinicio.vistoPor }}{% endif %}.</p>
+    {% endif %}
+{% endif %}
+</div>

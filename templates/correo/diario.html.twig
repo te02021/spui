@@ -1,0 +1,63 @@
+{% extends '@SPUI/correo/_base.html.twig' %}
+{#
+  El reporte diario (etapa 8): sale aunque no haya nada, diciendo que está
+  todo en orden (decisión de Mateo, 23/12/2026). Lo abierto que requiere
+  atención, lo que vence, lo que pasó en las últimas 24 horas y el estado de
+  los reproductores, filtrado por sus tipos y edificios.
+#}
+{% block titulo %}Reporte diario — SPUI{% endblock %}
+{% macro seccion(titulo, color) %}
+    <h2 style="margin:18px 0 8px;font-size:15px;color:{{ color }};text-transform:uppercase;letter-spacing:.04em;">{{ titulo }}</h2>
+{% endmacro %}
+{% block cuerpo %}
+    <h1 style="margin:0 0 4px;font-size:19px;color:#2f4b70;">Reporte del {{ fecha }}</h1>
+    {% if todo_en_orden %}
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:10px 0 4px;background:#eaf5e5;border-left:4px solid #4A9930;border-radius:4px;">
+            <tr><td style="padding:12px;font-size:15px;color:#2f6d1c;line-height:1.45;">
+                <strong>Todo en orden.</strong> No hay avisos abiertos que requieran atención ni vencimientos próximos.
+            </td></tr>
+        </table>
+    {% else %}
+        <p style="margin:0 0 6px;font-size:14px;color:#3c4652;">Lo que requiere atención, de los tipos y edificios que elegiste.</p>
+    {% endif %}
+
+    {% if urgentes %}
+        {{ _self.seccion('Urgente · ' ~ urgentes|length, '#c8102e') }}
+        {% for a in urgentes %}{{ include('@SPUI/correo/_aviso.html.twig') }}{% endfor %}
+    {% endif %}
+    {% if atencion %}
+        {{ _self.seccion('Para revisar · ' ~ atencion|length, '#8a5806') }}
+        {% for a in atencion %}{{ include('@SPUI/correo/_aviso.html.twig') }}{% endfor %}
+    {% endif %}
+    {% if vence %}
+        {{ _self.seccion('Lo que vence · ' ~ vence|length, '#8a5806') }}
+        {% for a in vence %}{{ include('@SPUI/correo/_aviso.html.twig') }}{% endfor %}
+    {% endif %}
+
+    {{ _self.seccion('Reproductores', '#2f4b70') }}
+    <p style="margin:0 0 6px;font-size:14px;line-height:1.5;">
+        {% set total = conectados|length + desconectados|length %}
+        {% if total == 0 %}
+            No hay reproductores en los edificios que elegiste.
+        {% elseif desconectados is empty %}
+            {{ total == 1 ? 'El reproductor está conectado.' : 'Los ' ~ total ~ ' reproductores están conectados.' }}
+        {% else %}
+            {{ conectados|length }} de {{ total }} conectados. Sin conexión:
+        {% endif %}
+    </p>
+    {% for d in desconectados %}
+        <div style="font-size:14px;line-height:1.5;color:#c8102e;">
+            · <strong>{{ d.nombre }}</strong>{% if d.desde %}: sin señal desde el {{ d.desde|date('d/m') }} a las {{ d.desde|date('H:i') }}{% else %}: nunca dio señal{% endif %}
+        </div>
+    {% endfor %}
+
+    {% if pasado %}
+        {{ _self.seccion('Lo que pasó en las últimas 24 horas · ' ~ pasado|length, '#5f6b7a') }}
+        <p style="margin:0 0 8px;font-size:13px;color:#5f6b7a;">Avisos que ya se resolvieron.</p>
+        {% for a in pasado %}{{ include('@SPUI/correo/_aviso.html.twig') }}{% endfor %}
+    {% endif %}
+
+    <p style="margin:18px 0 0;">
+        <a href="{{ url_avisos }}" style="display:inline-block;background:#FEAA20;color:#1f2933;font-weight:bold;font-size:14px;text-decoration:none;padding:10px 16px;border-radius:6px;">Ver todos los avisos</a>
+    </p>
+{% endblock %}

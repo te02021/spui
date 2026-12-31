@@ -83,6 +83,8 @@ final class AlertaPublisherService
             'mensaje'        => $alerta->getMensaje(),
             'prioridad'      => $alerta->getPrioridad(),
             'expira_en'      => $alerta->getExpiraEn()?->format('c'),
+            // Para que la Pi anote en su Historial cuánto tardó en llegarle (diciembre 2026).
+            'activada_en'    => $alerta->getActivadaEn()?->format('c'),
             'sonido_url'     => $this->media->urlDescarga($alerta->getSonidoArchivo()),
             'sonido_hash'    => $alerta->getSonidoHashArchivo(),
             'contenido_tipo' => $contenido?->getTipo()->value,

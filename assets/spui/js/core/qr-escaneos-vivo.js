@@ -6,24 +6,20 @@
 // ninguna consulta periódica: entre escaneo y escaneo esta página no manda un
 // solo byte, que es justo el punto — un QR puede no escanearse en todo el día.
 //
-// La conexión se abre SÓLO mientras el modal Ver de un contenido QR está
-// abierto, y se cierra al cerrarlo: ninguna pestaña queda con un socket vivo
-// dando vueltas. Las credenciales llegan en los data-* del propio fragmento
-// (ver contenidos/_view.html.twig) y son de sólo lectura sobre spui/qr/#.
+// La suscripción existe SÓLO mientras el modal Ver de un contenido QR está
+// abierto, y se cancela al cerrarlo. Va por la conexión única de la pestaña
+// (core/mqtt-panel.js, diciembre 2026), con el usuario web de sólo lectura.
 (function () {
     'use strict';
 
     var SELECTOR = '[data-spui-qr-escaneos][data-spui-mqtt-topic]';
 
-    var cliente     = null;
+    var cancelar    = null;
     var topicActual = null;
 
     function desconectar() {
-        if (!cliente) return;
-        // force=true: no esperar el DISCONNECT limpio. El modal ya se cerró y
-        // no hay nada que confirmar.
-        try { cliente.end(true); } catch (e) { /* ya estaba cerrado */ }
-        cliente     = null;
+        if (cancelar) cancelar();
+        cancelar    = null;
         topicActual = null;
     }
 
@@ -45,35 +41,16 @@
 
     function conectar(el) {
         var topic = el.dataset.spuiMqttTopic;
-        var url   = el.dataset.spuiMqttUrl;
-        if (!topic || !url) return;
+        var mq = window.spui && window.spui.mqtt;
+        if (!topic || !mq) return;
 
-        cliente = mqtt.connect(url, {
-            username: el.dataset.spuiMqttUsuario,
-            password: el.dataset.spuiMqttPassword,
-            // Sufijo aleatorio: dos pestañas del CMS con el mismo id se
-            // desconectarían entre sí.
-            clientId: 'spui-web-' + Math.random().toString(16).slice(2, 10),
-            clean: true,
-            connectTimeout: 5000,
-            reconnectPeriod: 5000
-        });
         topicActual = topic;
-
-        cliente.on('connect', function () { cliente.subscribe(topic); });
-
-        cliente.on('message', function (t, payload) {
-            if (t !== topic) return;
+        cancelar = mq.suscribir(topic, function (t, texto) {
             try {
-                var datos = JSON.parse(payload.toString());
+                var datos = JSON.parse(texto);
                 if (typeof datos.usos === 'number') pintar(datos.usos);
             } catch (e) { /* payload ajeno o cortado: se ignora */ }
         });
-
-        // Sin manejador, mqtt.js emite el error como excepción no capturada y
-        // ensucia la consola en cada reintento con el broker caído. Que el
-        // contador no se mueva ya es toda la señal que necesita el operador.
-        cliente.on('error', function () {});
     }
 
     // El modal reemplaza el contenido de #spuiAbmBody al abrir y lo vacía al
@@ -83,10 +60,10 @@
         var el = document.querySelector(SELECTOR);
 
         if (!el) { desconectar(); return; }
-        if (cliente && el.dataset.spuiMqttTopic === topicActual) return;
+        if (cancelar && el.dataset.spuiMqttTopic === topicActual) return;
 
         desconectar();
-        if (typeof mqtt !== 'undefined') conectar(el);
+        conectar(el);
     }
 
     document.addEventListener('DOMContentLoaded', function () {
@@ -96,8 +73,4 @@
         new MutationObserver(sincronizar).observe(cuerpo, { childList: true, subtree: true });
         sincronizar();
     });
-
-    // Cerrar la pestaña con el modal abierto dejaba al broker esperando el
-    // keepalive del cliente hasta que venciera.
-    window.addEventListener('pagehide', desconectar);
 })();

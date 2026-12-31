@@ -17,15 +17,22 @@
    rearma desde ahí al restaurar una lista confirmada, incluso si el contenido
    ya no figura en el catálogo (se archivó).
 
-   Un contenido archivado sigue en la lista, marcado: no se muestra en
-   pantalla (SyncController sólo manda los disponibles) pero vuelve solo a su
-   lugar al desarchivarlo. No cuenta para las duraciones.
+   Un contenido archivado, vencido o que todavía no rige sigue en la lista,
+   marcado: no se muestra en pantalla (SyncController manda sólo lo que
+   Contenido::motivoNoSeMuestra deja pasar) pero vuelve solo a su lugar al
+   desarchivarlo o al correrle la fecha. No cuenta para las duraciones.
 
    Modo readonly = true (desde "Ver playlist"): sólo el listado de arriba, sin
    controles. #}
 {% set ro = readonly|default(false) %}
 {% set esAlta = playlist is null %}
 {% set lista = items|default([]) %}
+{# Por qué un ítem no está en pantalla (Contenido::motivoNoSeMuestra). items.js usa el mismo texto. #}
+{% set AYUDA_OCULTO = {
+    archivado: 'No se muestra en pantalla hasta desarchivarlo',
+    vencido: 'Venció: ya no se muestra en pantalla',
+    por_empezar: 'Todavía no rige: se muestra desde esa fecha',
+} %}
 
 {# Zona donde el nivel 2 pinta sus confirmaciones (no puede abrir otro modal). #}
 <div data-spui-confirm-host></div>
@@ -54,13 +61,16 @@
         {% if not lista|length %}hidden{% endif %}>
     {% for item in lista %}
         {% set c = item.contenido %}
+        {% set oculto = c.etiquetaNoSeMuestra %}
         <li class="sortable-item d-flex align-items-center gap-2 p-3 border-bottom"
             data-contenido-id="{{ c.id }}"
             data-titulo="{{ c.titulo }}"
             data-tipo="{{ c.tipo.etiqueta }}"
             data-duracion-seg="{{ c.duracionSegundos ?? '' }}"
             data-es-video="{{ c.esVideo ? '1' : '0' }}"
-            data-archivado="{{ c.estaArchivado ? '1' : '0' }}">
+            data-es-cronograma="{{ c.esCronograma ? '1' : '0' }}"
+            data-no-se-muestra="{{ c.motivoNoSeMuestra ?? '' }}"
+            data-etiqueta-oculto="{{ oculto ?? '' }}">
             {% if not ro %}
                 <span class="item-drag-handle">
                     <img src="{{ asset('unraf-ui/icons/dots-six-vertical.svg') }}" class="unraf-icon-svg" alt="">
@@ -70,7 +80,7 @@
             <div class="flex-grow-1">
                 <strong>{{ c.titulo }}</strong>
                 <small class="text-muted ms-2">{{ c.tipo.etiqueta }}</small>
-                {% if c.estaArchivado %}<span class="spui-badge-archivado ms-2" title="No se muestra en pantalla hasta desarchivarlo">Archivado</span>{% endif %}
+                {% if oculto %}<span class="spui-badge-archivado ms-2" title="{{ AYUDA_OCULTO[c.motivoNoSeMuestra] }}">{{ oculto }}</span>{% endif %}
             </div>
             {# Lo que va a durar en pantalla en ESTA playlist (PlaylistItem::etiquetaDuracion);
                items.js lo recalcula al agregar o quitar ítems. #}
@@ -108,16 +118,21 @@
             {% else %}
                 <ul class="list-unstyled mb-0 spui-disponibles-lista" id="spui-disponibles" data-spui-disponibles>
                 {% for c in disponibles %}
+                    {% set oculto = c.etiquetaNoSeMuestra %}
                     <li class="d-flex align-items-center gap-2 p-3 border-bottom"
                         data-contenido-id="{{ c.id }}"
                         data-titulo="{{ c.titulo }}"
                         data-tipo="{{ c.tipo.etiqueta }}"
                         data-duracion-seg="{{ c.duracionSegundos ?? '' }}"
                         data-es-video="{{ c.esVideo ? '1' : '0' }}"
+                        data-es-cronograma="{{ c.esCronograma ? '1' : '0' }}"
+                        data-no-se-muestra="{{ c.motivoNoSeMuestra ?? '' }}"
+                        data-etiqueta-oculto="{{ oculto ?? '' }}"
                         data-filter-text="{{ (c.titulo ~ ' ' ~ c.tipo.etiqueta)|lower }}">
                         <div class="flex-grow-1">
                             <strong>{{ c.titulo }}</strong>
                             <small class="text-muted ms-2">{{ c.tipo.etiqueta }}</small>
+                            {% if oculto %}<span class="spui-badge-archivado ms-2" title="{{ AYUDA_OCULTO[c.motivoNoSeMuestra] }}">{{ oculto }}</span>{% endif %}
                             <small class="spui-items-en-lista ms-2" data-spui-en-lista hidden></small>
                         </div>
                         {# La duración propia del contenido; en la lista de arriba se ve la que tendría en esta playlist. #}

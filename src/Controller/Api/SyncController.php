@@ -20,9 +20,11 @@ use SPUI\Enum\TipoContenido;
 use SPUI\Repository\AlertaEmergenciaRepository;
 use SPUI\Repository\CronogramaItemRepository;
 use SPUI\Repository\ProgramacionEnergeticaRepository;
-use SPUI\Repository\ProgramacionRepository;
 use SPUI\Service\ConexionPublisherService;
+use SPUI\Service\ContenidoPantallaService;
+use SPUI\Service\HistorialReproductorService;
 use SPUI\Service\HorarioProgramacionService;
+use SPUI\Service\ReinicioRemotoService;
 use SPUI\Service\MediaStorageService;
 use SPUI\Service\PantallaTvService;
 use SPUI\Service\MqttSecurityService;
@@ -44,7 +46,6 @@ class SyncController extends AbstractController
 {
     public function __construct(
         private readonly ReproductorAuthService $authService,
-        private readonly ProgramacionRepository $progRepo,
         private readonly AlertaEmergenciaRepository $alertaRepo,
         private readonly CronogramaItemRepository $cronogramaItemRepo,
         private readonly ProgramacionEnergeticaRepository $energiaRepo,
@@ -57,6 +58,10 @@ class SyncController extends AbstractController
         private readonly MqttSecurityService $mqttSeguridad,
         private readonly PantallaTvService $tv,
         private readonly HorarioProgramacionService $horario,
+        private readonly HistorialReproductorService $historial,
+        private readonly RateLimiterFactory $spuiReproductorEventosLimiter,
+        private readonly ReinicioRemotoService $reinicio,
+        private readonly ContenidoPantallaService $contenido,
         #[Autowire('%env(int:default:spui_umbral_conexion_default:SPUI_UMBRAL_CONEXION_SEG)%')]
         private readonly int $umbralConexionSeg,
     ) {}
@@ -116,21 +121,17 @@ class SyncController extends AbstractController
         $pantallasData = [];
         $proximoCambio = null;
         foreach ($reproductor->getPantallas() as $pantalla) {
-            $vigentes     = $this->progRepo->findVigentesParaPantalla($pantalla);
-            $progActiva   = $this->resolverProgramacionActiva($vigentes, $ahora);
-            $cambio       = $this->horario->proximoCambio($vigentes, $ahora);
-            $proximoCambio = $proximoCambio === null || $cambio < $proximoCambio ? $cambio : $proximoCambio;
-            $playlistData = null;
+            // Regla en horario, o la playlist de respaldo si la regla no tiene
+            // nada vigente: ContenidoPantallaService, el mismo criterio que el
+            // aviso «pantalla sin contenido» (diciembre 2026).
+            ['vigentes' => $vigentes, 'regla' => $progActiva, 'playlist' => $playlist] = $this->contenido->resolver($pantalla, $ahora);
+            $playlistData = $playlist !== null ? $this->serializePlaylist($playlist, $request, $ahora) : null;
 
-            if ($progActiva !== null) {
-                $playlistData = $this->serializePlaylist($progActiva->getPlaylist(), $request, $ahora);
-            }
-            // Si la playlist de la regla no tiene nada que mostrar (todos sus
-            // contenidos archivados), la pantalla cae a su playlist de
-            // respaldo, como si no hubiera regla, y no a la pantalla de espera.
-            if (($playlistData === null || $playlistData['items'] === []) && $pantalla->getPlaylistFallback() !== null) {
-                $playlistData = $this->serializePlaylist($pantalla->getPlaylistFallback(), $request, $ahora);
-            }
+            // El próximo cambio también es el vencimiento de un ítem de lo que
+            // se va a mostrar (un QR con "Vence el"): la Pi vuelve a preguntar
+            // a esa hora y el ítem deja de viajar (diciembre 2026).
+            $cambio        = $this->horario->proximoCambio($vigentes, $ahora, $playlist?->getItemsVigentes($ahora) ?? []);
+            $proximoCambio = $proximoCambio === null || $cambio < $proximoCambio ? $cambio : $proximoCambio;
 
             $pantallasData[] = [
                 'id'                  => $pantalla->getId(),
@@ -142,6 +143,13 @@ class SyncController extends AbstractController
                 // CU-11: horario energético semanal. Lista vacía = sin gestión de
                 // energía; el nodo deja la pantalla siempre encendida.
                 'energia'             => $this->serializeEnergia($pantalla),
+                // Volumen por pantalla, de 0 a 100, relativo al del TV
+                // (diciembre 2026): la Pi lo aplica a los videos y, el de
+                // alertas, al sonido y al video de una alerta.
+                'audio'               => [
+                    'contenido' => $pantalla->getVolumenContenido(),
+                    'alertas'   => $pantalla->getVolumenAlertas(),
+                ],
             ];
         }
 
@@ -194,6 +202,10 @@ class SyncController extends AbstractController
         // es la vuelta: hay que avisarle al panel. Se mira ANTES de registrar,
         // con el mismo cálculo que usa el bloqueo de acciones.
         $volvio = $reproductor->estadoCalculado($this->umbralConexionSeg) !== EstadoConexion::Conectado;
+        if ($volvio) {
+            // Al Historial, con cuánto estuvo sin señal (se mira antes de pisarla).
+            $this->historial->conexion($reproductor, true, $reproductor->getUltimoHeartbeat());
+        }
 
         $reproductor->registrarHeartbeat();
 
@@ -226,12 +238,21 @@ class SyncController extends AbstractController
             }
         }
 
+        // Un reinicio que volvió hace un minuto: con este diagnóstico se
+        // compara antes y después (ReinicioRemotoService).
+        $reinicioCerrado = $this->reinicio->alHeartbeat($reproductor);
+
         $this->doctrine->getManager('SPUI')->flush();
+
+        if ($reinicioCerrado) {
+            $this->historial->avisar([$reproductor->getId()]);
+        }
 
         // Después del flush, no antes: el aviso hace que el navegador vuelva a
         // pedir la tabla, y tiene que encontrar el heartbeat ya grabado.
         if ($volvio) {
             $this->conexionPublisher->avisar([$reproductor->getId()], ConexionPublisherService::CONECTADO);
+            $this->historial->avisar([$reproductor->getId()]);
         }
 
         return $this->json([
@@ -240,20 +261,51 @@ class SyncController extends AbstractController
         ]);
     }
 
-    // -------------------------------------------------------------------------
-
-    /** @param Programacion[] $vigentes las de findVigentesParaPantalla(), ya ordenadas por prioridad */
-    private function resolverProgramacionActiva(array $vigentes, DateTimeImmutable $ahora): ?Programacion
+    /**
+     * Lo que le pasó a la Pi, para su Historial (diciembre 2026): un lote de
+     * eventos que anotó por su cuenta (spui/eventos.py) y que manda con el
+     * hilo del heartbeat, también los que juntó mientras no tenía red. Va acá,
+     * junto a sync y heartbeat, para no sumar otro controller de API.
+     *
+     * Recibe {"eventos": [{uid, tipo, nivel, mensaje, datos, ocurrido_en,
+     * hora_aproximada}, ...]} y responde {"recibidos": [uid, ...]}: los que
+     * la Pi puede borrar (HistorialReproductorService::recibir()).
+     */
+    #[Route('/eventos', name: 'spui_reproductores_eventos', methods: ['POST'])]
+    public function eventos(Request $request): JsonResponse
     {
-        // Gana la primera que está en horario.
-        foreach ($vigentes as $prog) {
-            if ($this->horario->dentroDelHorario($prog, $ahora)) {
-                return $prog;
-            }
+        $reproductor = $this->authService->autenticar($request);
+        if ($reproductor === null) {
+            return $this->json(['error' => 'Autenticación requerida. Enviá X-Api-Key en el header.'], Response::HTTP_UNAUTHORIZED);
         }
 
-        return null;
+        $limit = $this->spuiReproductorEventosLimiter->create('reproductor_eventos_' . $reproductor->getId())->consume();
+        if (!$limit->isAccepted()) {
+            return $this->json(
+                ['error' => 'Demasiados envíos de eventos. Esperá antes de volver a mandar.'],
+                Response::HTTP_TOO_MANY_REQUESTS,
+                ['Retry-After' => $limit->getRetryAfter()->getTimestamp() - time()],
+            );
+        }
+
+        $body = json_decode($request->getContent() ?: '[]', true);
+        if (!is_array($body) || !isset($body['eventos']) || !is_array($body['eventos'])) {
+            return $this->json(['error' => 'Se esperaba {"eventos": [...]}.'], Response::HTTP_BAD_REQUEST);
+        }
+
+        $resultado = $this->historial->recibir($reproductor, $body['eventos']);
+        // Un reinicio pedido desde el CMS: "recibido", "fallo" o el arranque que lo cierra.
+        if ($this->reinicio->alRecibirEventos($reproductor, $resultado['eventos'])) {
+            $this->doctrine->getManager('SPUI')->flush();
+            // Otra vez, ya con el reinicio grabado: el aviso de recibir() salió
+            // antes, y la tarjeta de Reproductores podía pedirse con el estado viejo.
+            $this->historial->avisar([$reproductor->getId()]);
+        }
+
+        return $this->json(['ok' => true, 'recibidos' => $resultado['recibidos'], 'nuevos' => $resultado['nuevos']]);
     }
+
+    // -------------------------------------------------------------------------
 
     /**
      * Horario energético de la pantalla, un elemento por día configurado.
@@ -320,10 +372,10 @@ class SyncController extends AbstractController
         return [
             'id'     => $playlist->getId(),
             'nombre' => $playlist->getNombre(),
-            // Sin los archivados: archivar saca el contenido de las pantallas.
+            // Sin los archivados ni los vencidos: los dos salen de las pantallas.
             'items'  => array_map(
                 fn(PlaylistItem $item) => $this->serializeItem($item, $request, $ahora),
-                $playlist->getItemsVigentes(),
+                $playlist->getItemsVigentes($ahora),
             ),
         ];
     }
@@ -356,7 +408,11 @@ class SyncController extends AbstractController
 
         return [
             'orden'                 => $item->getOrden(),
-            'duracion_efectiva_seg' => $item->getDuracionEfectiva(),
+            'duracion_efectiva_seg' => $item->getDuracionEfectiva($ahora),
+            // Hasta cuándo se muestra (un QR que vence, un cronograma con
+            // "Hasta"), o null. La Pi lo saltea pasada esa hora aunque esté
+            // sin red y no pueda volver a preguntar (diciembre 2026).
+            'visible_hasta'         => $c->visibleHasta()?->format('c'),
             'contenido'             => [
                 'id'               => $c->getId(),
                 'titulo'           => $c->getTitulo(),
@@ -385,6 +441,8 @@ class SyncController extends AbstractController
             'mensaje'   => $alerta->getMensaje(),
             'prioridad' => $alerta->getPrioridad(),
             'expira_en' => $alerta->getExpiraEn()?->format('c'),
+            // Para el Historial de la Pi: cuánto tardó en llegarle (diciembre 2026).
+            'activada_en' => $alerta->getActivadaEn()?->format('c'),
             'sonido_url'  => $this->media->urlDescarga($alerta->getSonidoArchivo()),
             'sonido_hash' => $alerta->getSonidoHashArchivo(),
             // Mismas claves planas que publica AlertaPublisherService por MQTT

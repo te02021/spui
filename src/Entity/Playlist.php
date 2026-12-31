@@ -74,17 +74,23 @@ class Playlist
     public function getItems(): Collection { return $this->items; }
 
     /**
-     * Los ítems que se muestran en pantalla: sin los de contenidos archivados.
-     * Archivar un contenido lo saca de todas sus playlists en el acto sin
-     * borrar el ítem, así que al desarchivarlo vuelve solo a donde estaba.
+     * Los ítems que se muestran en pantalla en ese momento: sin los archivados
+     * ni los vencidos o por empezar (Contenido::motivoNoSeMuestra, diciembre
+     * 2026). Ninguno de los dos borra el ítem: un contenido que se desarchiva,
+     * o un QR al que se le corre el vencimiento, vuelve solo a donde estaba.
+     *
+     * Lo usan el sync (lo que recibe la Pi) y la duración de cada ítem
+     * (PlaylistItem::getDuracionEfectiva, que depende de cuántos se ven).
      *
      * @return PlaylistItem[]
      */
-    public function getItemsVigentes(): array
+    public function getItemsVigentes(?DateTimeImmutable $ahora = null): array
     {
+        $ahora ??= new DateTimeImmutable();
+
         return array_values(array_filter(
             $this->items->toArray(),
-            fn(PlaylistItem $i) => !$i->getContenido()->estaArchivado(),
+            fn(PlaylistItem $i) => $i->getContenido()->seMuestraEl($ahora),
         ));
     }
 

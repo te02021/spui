@@ -151,5 +151,119 @@ class TextoComoImagenTest(unittest.TestCase):
         self.p._vlc.media_new.assert_not_called()
 
 
+class RelojFalso:
+    """La hora corregida (spui/reloj.py), fija en un instante."""
+
+    def __init__(self, ts: float, confiable: bool = True):
+        self.ts = ts
+        self._confiable = confiable
+
+    def marca(self) -> float:
+        return self.ts
+
+    def confiable(self) -> bool:
+        return self._confiable
+
+    def ahora(self):
+        from datetime import datetime
+        return datetime.fromtimestamp(self.ts)
+
+
+# 20/12/2026 18:00 en Argentina (UTC-3), como lo manda el CMS ('c' de PHP).
+_VENCE = '2026-12-20T18:00:00-03:00'
+_VENCE_TS = 1797800400.0   # el mismo instante en segundos desde 1970
+
+
+def _item_que_vence(cid: int, duracion=10, hasta=_VENCE, tipo='qr'):
+    return {'duracion_efectiva_seg': duracion, 'visible_hasta': hasta,
+            'contenido': {'id': cid, 'tipo': tipo, 'titulo': f'QR {cid}'}}
+
+
+class VencidoTest(unittest.TestCase):
+    """
+    Lo vencido deja de mostrarse solo (diciembre 2026). Con red, el CMS ya no
+    lo manda; sin red, la Pi lo saltea mirando su reloj (visible_hasta).
+    """
+
+    def _p(self, ts: float, confiable: bool = True) -> Player:
+        p = _player()
+        p._reloj = RelojFalso(ts, confiable)
+        p._firma_actual = None
+        p._mostrando_fallback = False
+        p._momento_actual = ''
+        p._simulacion = False
+        p._reproducir_item = mock.Mock()
+        p._precargar_siguiente = mock.Mock()
+        p.mostrar_fallback = mock.Mock()
+        return p
+
+    def test_el_instante_de_prueba_es_el_correcto(self):
+        from datetime import datetime
+        self.assertEqual(datetime.fromisoformat(_VENCE).timestamp(), _VENCE_TS)
+
+    def test_antes_de_la_hora_se_muestra_y_despues_no(self):
+        self.assertFalse(self._p(_VENCE_TS - 1)._vencido(_item_que_vence(1)))
+        self.assertTrue(self._p(_VENCE_TS)._vencido(_item_que_vence(1)))
+        self.assertTrue(self._p(_VENCE_TS + 3600)._vencido(_item_que_vence(1)))
+
+    def test_sin_dato_o_ilegible_no_saca_nada(self):
+        p = self._p(_VENCE_TS + 3600)
+        self.assertFalse(p._vencido(_item_que_vence(1, hasta=None)))
+        self.assertFalse(p._vencido({'duracion_efectiva_seg': 10, 'contenido': {'id': 1}}))   # CMS viejo
+        self.assertFalse(p._vencido(_item_que_vence(1, hasta='mañana')))
+
+    def test_con_la_hora_sin_confirmar_no_saca_nada(self):
+        self.assertFalse(self._p(_VENCE_TS + 3600, confiable=False)._vencido(_item_que_vence(1)))
+
+    def test_no_depende_de_la_zona_de_la_pi(self):
+        """El mismo instante escrito en UTC vence igual."""
+        p = self._p(_VENCE_TS)
+        self.assertTrue(p._vencido(_item_que_vence(1, hasta='2026-12-20T21:00:00+00:00')))
+        self.assertFalse(self._p(_VENCE_TS - 1)._vencido(_item_que_vence(1, hasta='2026-12-20T21:00:00+00:00')))
+
+    def test_la_vuelta_saltea_el_vencido_y_muestra_los_demas(self):
+        p = self._p(_VENCE_TS + 60)
+        items = [_item_que_vence(1), _item_que_vence(2, hasta=None, tipo='imagen')]
+        self.assertTrue(p.reproducir_playlist(items))
+        mostrados = [c.args[0]['contenido']['id'] for c in p._reproducir_item.call_args_list]
+        self.assertEqual(mostrados, [2])
+        p.mostrar_fallback.assert_not_called()
+
+    def test_antes_de_vencer_se_muestran_todos(self):
+        p = self._p(_VENCE_TS - 60)
+        p.reproducir_playlist([_item_que_vence(1), _item_que_vence(2, hasta=None, tipo='imagen')])
+        self.assertEqual(p._reproducir_item.call_count, 2)
+
+    def test_si_vencieron_todos_queda_la_pantalla_de_espera(self):
+        p = self._p(_VENCE_TS + 60)
+        self.assertFalse(p.reproducir_playlist([_item_que_vence(1), _item_que_vence(2)]))
+        p._reproducir_item.assert_not_called()
+        p.mostrar_fallback.assert_called_once()
+
+    def test_un_permanente_fijo_en_pantalla_se_va_al_vencer(self):
+        """
+        Un único QR permanente queda fijo y las vueltas siguientes no lo
+        vuelven a cargar. Al vencer, aunque la playlist sea la misma (sin red,
+        sin sync nuevo), tiene que irse.
+        """
+        p = self._p(_VENCE_TS - 60)
+        p._momento_tv = mock.Mock(return_value='')
+        items = [_item_que_vence(1, duracion=None)]
+        self.assertFalse(p.reproducir_playlist(items))   # queda fijo
+        self.assertEqual(p._reproducir_item.call_count, 1)
+        self.assertFalse(p.reproducir_playlist(items))   # sigue fijo, no se recarga
+        self.assertEqual(p._reproducir_item.call_count, 1)
+        p._reloj.ts = _VENCE_TS + 1
+        self.assertFalse(p.reproducir_playlist(items))
+        self.assertEqual(p._reproducir_item.call_count, 1)
+        p.mostrar_fallback.assert_called_once()
+
+    def test_correr_el_vencimiento_cambia_la_firma(self):
+        """Si no, la playlist que ya gira seguiría salteándolo con la hora vieja."""
+        a = Player._firma_playlist([_item_que_vence(1)])
+        b = Player._firma_playlist([_item_que_vence(1, hasta='2026-12-27T18:00:00-03:00')])
+        self.assertNotEqual(a, b)
+
+
 if __name__ == '__main__':
     unittest.main()

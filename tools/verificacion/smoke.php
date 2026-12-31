@@ -27,6 +27,8 @@ $con    = $kernel->getContainer()->get('doctrine')->getConnection('spui');
 $uno = fn(string $sql): ?int => ($v = $con->fetchOne($sql)) === false ? null : (int) $v;
 $ids = [
     'alertas'        => $uno('SELECT id FROM alerta_emergencia ORDER BY id DESC LIMIT 1'),
+    // Silenciar (etapa 6a) sólo abre su modal con un aviso abierto y sin silenciar.
+    'avisos'         => $uno('SELECT id FROM aviso WHERE cerrado_en IS NULL AND silenciado_en IS NULL ORDER BY id DESC LIMIT 1'),
     'alerta_sonido'  => $uno('SELECT id FROM alerta_emergencia WHERE sonido_archivo IS NOT NULL ORDER BY id DESC LIMIT 1'),
     'contenidos'     => $uno("SELECT id FROM contenido WHERE tipo <> 'cronograma' ORDER BY id DESC LIMIT 1"),
     'contenido_arch' => $uno('SELECT id FROM contenido WHERE ruta_archivo IS NOT NULL ORDER BY id DESC LIMIT 1'),
@@ -85,7 +87,7 @@ function resolverParametros(string $path, array $ids): ?array
 }
 
 /** Rutas que no son pantallas ni modales: archivos binarios o sólo navegación. */
-const NO_HTML = ['spui_cms_alertas_sonido_preview', 'spui_cms_contenidos_archivo_preview', 'spui_cms_reproductores_telemetria_exportar'];
+const NO_HTML = ['spui_cms_alertas_sonido_preview', 'spui_cms_contenidos_archivo_preview', 'spui_cms_reproductores_telemetria_exportar', 'spui_cms_reproductores_historial_exportar'];
 
 $router  = $kernel->getContainer()->get('router');
 $fallos  = [];
@@ -103,7 +105,7 @@ foreach ($router->getRouteCollection()->all() as $nombre => $ruta) {
 
     // Las páginas se piden como navegación; las acciones que existen para un
     // modal (ver, nuevo, editar, ítems, energía) se piden también como XHR.
-    $esModal = (bool) preg_match('#/(ver|nuevo|nueva|nueva-regla|editar|items|cronograma|energia|agregar|pantalla|importar)(/|$)#', $ruta->getPath())
+    $esModal = (bool) preg_match('#/(ver|nuevo|nueva|nueva-regla|editar|items|cronograma|energia|agregar|pantalla|importar|reinicio|silenciar)(/|$)#', $ruta->getPath())
         || str_contains($nombre, '_items') || str_contains($nombre, '_energia_') || str_contains($nombre, '_cronograma_');
 
     foreach ($esModal ? [true] : [false] as $xhr) {
@@ -118,10 +120,14 @@ foreach ($router->getRouteCollection()->all() as $nombre => $ruta) {
     }
 }
 
-// La API de la Pi tiene que rechazar un pedido sin credenciales (CP09).
-$r = spuiHttp('POST', $base . '/api/spui/reproductores/sync', null, false);
-if ($r['status'] !== 401) { $fallos[] = "POST /api/spui/reproductores/sync sin X-Api-Key → {$r['status']} (se esperaba 401)"; }
-else { $ok++; echo "  OK    API sin X-Api-Key → 401\n"; }
+// La API de la Pi tiene que rechazar un pedido sin credenciales (CP09). Los
+// eventos del Historial también (diciembre 2026): son públicos en
+// security.yaml y se autentican con la clave en el controller.
+foreach (['sync', 'eventos'] as $api) {
+    $r = spuiHttp('POST', $base . '/api/spui/reproductores/' . $api, null, false);
+    if ($r['status'] !== 401) { $fallos[] = "POST /api/spui/reproductores/$api sin X-Api-Key → {$r['status']} (se esperaba 401)"; }
+    else { $ok++; echo "  OK    API $api sin X-Api-Key → 401\n"; }
+}
 
 foreach ($omitidas as $o) echo "  OMITE $o\n";
 printf("\nSmoke: %d OK, %d fallas, %d omitidas.\n", $ok, count($fallos), count($omitidas));

@@ -47,6 +47,8 @@ class ImportadorCronogramaService
     private const RE_ANIO = '/^\s*\d\s*(?:ero|ro|do|to|er|°|º)?(?:\s*(?:\/|y|-|,)\s*\d\s*(?:ero|ro|do|to|er|°|º)?)*\s*$/iu';
     private const RE_HORA = '(\d{1,2})(?:\s*[:.,]\s*(\d{2}))?\s*(?:hs?\.?)?';
     private const MAX = ['nombre' => 200, 'aula' => 100, 'carrera' => 60, 'anio' => 40, 'docente' => 255];
+    /** Cómo se nombra cada campo en un error: el error ya dice la fila, y el texto no se repite recortado. */
+    private const NOMBRE_CAMPO = ['nombre' => 'El nombre', 'aula' => 'El aula', 'carrera' => 'La carrera', 'anio' => 'El año', 'docente' => 'El docente'];
 
     public function __construct(
         private readonly ManagerRegistry $doctrine,
@@ -590,7 +592,9 @@ class ImportadorCronogramaService
     {
         foreach (self::MAX as $campo => $max) {
             if ($item[$campo] !== null && mb_strlen($item[$campo]) > $max) {
-                return sprintf('«%s» es demasiado largo (hasta %d caracteres).', mb_substr($item[$campo], 0, 40) . '…', $max);
+                // Sin repetir el texto cortado con «…» (cierre del 23/12/2026): la fila
+                // ya va en el error; acá, qué campo y cuánto se pasa.
+                return sprintf('%s tiene %d caracteres: el máximo es %d.', self::NOMBRE_CAMPO[$campo], mb_strlen($item[$campo]), $max);
             }
         }
         return null;

@@ -27,7 +27,11 @@ Ahora:
 import logging
 import threading
 import time
+from datetime import datetime
 from typing import Optional
+
+from spui import eventos
+from spui.reloj import RELOJ
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +46,26 @@ _VUELTA_MINIMA_SEG = 0.5
 # Un sync sin alerta no saca una alerta que llegó por MQTT hace menos que esto:
 # el sync pudo haberse calculado antes de que se activara.
 _GRACIA_ALERTA_SEG = 10.0
+
+
+def _anotar_alerta(alerta: dict) -> None:
+    """
+    Al Historial: qué alerta llegó y cuánto tardó desde que se activó en el
+    CMS (activada_en, desde diciembre 2026; un CMS anterior no lo manda). Con
+    la hora de la Pi sin confirmar no se dice la demora: podría ser cualquiera.
+    """
+    titulo = alerta.get('titulo') or 'sin título'
+    demora = None
+    try:
+        activada = datetime.fromisoformat(str(alerta.get('activada_en')))
+        if activada.tzinfo is not None and RELOJ.confiable():
+            demora = max(0.0, RELOJ.marca() - activada.timestamp())
+    except (TypeError, ValueError):
+        pass
+    texto = f'Recibió la alerta «{titulo}»'
+    if demora is not None:
+        texto += f', {eventos.duracion(demora)} después de activarse' if demora >= 1 else ', en menos de un segundo'
+    eventos.registrar('alerta', 'info', texto + '.', {'alerta_id': alerta.get('id'), 'demora_seg': demora})
 
 
 class Reproduccion(threading.Thread):
@@ -88,6 +112,7 @@ class Reproduccion(threading.Thread):
                 return
             self._alerta = alerta
             self._alta_alerta = time.monotonic()
+        _anotar_alerta(alerta)
         self._player.marcar_alerta(alerta)
         self._cambio.set()
 
@@ -98,6 +123,7 @@ class Reproduccion(threading.Thread):
             self._alerta = None
             self._baja_alerta = time.monotonic()
         if hubo:
+            eventos.registrar('alerta', 'info', 'Se quitó la alerta de la pantalla.')
             self._player.desactivar_alerta()
             self._cambio.set()
 

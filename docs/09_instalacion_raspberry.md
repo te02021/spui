@@ -166,17 +166,26 @@ Por defecto, `journalctl` en esta instalación **solo guarda en RAM**: un corte 
 desaparece con el equipo (ver §14.2 — así se perdió el log de un incidente real). Activarlo
 ahora es gratis y no tiene contras:
 
+**Crear la carpeta no alcanza:** Raspberry Pi OS (Bookworm) trae una configuración propia con
+`Storage=volatile`, que fuerza el journal en memoria aunque exista `/var/log/journal`. Pasó el
+16/12/2026 con la Pi del piloto: la carpeta estaba creada y el journal seguía sin guardarse. Hay
+que pisar esa configuración con un archivo propio, que se lee después:
+
 ```bash
-sudo mkdir -p /var/log/journal
+sudo mkdir -p /var/log/journal /etc/systemd/journald.conf.d
+echo -e "[Journal]\nStorage=persistent" | sudo tee /etc/systemd/journald.conf.d/90-spui-persistente.conf
 sudo systemctl restart systemd-journald
+sudo journalctl --flush          # pasa a disco lo que ya estaba en memoria
 ```
 
 Verificar que quedó activo:
 ```bash
-journalctl --list-boots
+ls /var/log/journal              # una carpeta con un nombre largo (letras y números)
+systemd-analyze cat-config systemd/journald.conf | grep -i storage
+                                 # Storage=volatile arriba y Storage=persistent abajo: gana la de abajo
+journalctl --list-boots          # después de un par de reinicios, más de un BOOT ID
 ```
-Después de un par de reinicios tiene que listar más de un `BOOT ID` — si siempre aparece uno
-solo, no está persistiendo.
+Si `ls` sale vacío o `--list-boots` muestra siempre un solo arranque, no está persistiendo.
 
 ### 6.2. Sobre la IP de la Pi
 
@@ -192,10 +201,21 @@ La Pi guarda varias redes y se conecta sola a la que tenga al alcance. Se puede 
 # Pide la clave sin mostrarla ni dejarla en el historial
 read -rsp "Clave de la red: " CLAVE; echo
 sudo nmcli connection add type wifi ifname wlan0 con-name "<nombre_red>" ssid "<nombre_red>" \
-  wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$CLAVE" connection.autoconnect yes connection.autoconnect-priority 10
+  wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$CLAVE" connection.autoconnect yes connection.autoconnect-priority 10 \
+  802-11-wireless.powersave 2
 unset CLAVE
 nmcli -f NAME,AUTOCONNECT,AUTOCONNECT-PRIORITY connection show   # tiene que aparecer junto a la de ahora
 ```
+
+**`802-11-wireless.powersave 2` desactiva el ahorro de energía del Wi-Fi** en esa red, y es obligatorio. Con el ahorro activado (lo que trae Raspberry Pi OS), la radio se duerme entre paquetes y, con señal floja, la Pi se desconecta al rato de arrancar: pasó el 16/12/2026 en la UNRaf, con señal del 47 %, a los 10 minutos (`11_mantenimiento.md`, bitácora). Para una red que ya estaba cargada:
+
+```bash
+sudo nmcli connection modify "<nombre_red>" 802-11-wireless.powersave 2   # queda guardado
+sudo iw dev wlan0 set power_save off                                      # lo apaga ya, sin reiniciar
+/usr/sbin/iw dev wlan0 get power_save                                     # tiene que decir: Power save: off
+```
+
+Para ver la calidad de la señal: `nmcli -f IN-USE,SSID,SIGNAL,CHAN device wifi list` (la marcada con `*` es la actual). Menos de 50 % es floja: si se puede, acercar la Pi al punto de acceso o usar cable.
 
 - No hace falta estar en esa red para cargarla. Con prioridad 10, si alcanza las dos, elige esa.
 - Las redes del campus relevadas (clave fija, sin portal) están en `08_pendientes_vm.md` §2. Con un portal de usuario y contraseña esto no alcanza.
@@ -542,6 +562,12 @@ SPUI_ALERTA_SONIDO_INTERVALO_SEG=2
 Sin esta variable, la pausa es 0 (repite pegado). El nombre de la variable quedó igual por
 compatibilidad, pero **ahora cuenta desde que el sonido termina, no desde que empieza**.
 
+**El volumen del TV, al instalar** (desde el 18/12/2026): dejarlo en un nivel cómodo para el
+lugar, con un video y una alerta de prueba, y **no tocarlo más**. El volumen de cada pantalla se
+ajusta desde el CMS (Pantallas → Editar → Sonido, `07` §2.3), de 0 a 100 % **por debajo** de ese
+nivel: el CMS puede bajar el sonido, no subirlo más allá del TV. `SPUI_ALERTA_SONIDO_VOLUMEN`
+en `spui.env` ya no hace falta: sólo se usa si el CMS no manda el volumen (un CMS anterior).
+
 #### 8.6.1. Troubleshooting de audio
 
 | Síntoma | Causa | Solución |
@@ -603,6 +629,7 @@ El script:
 3. Copia el cliente a `/opt/spui`, dejándolo igual a la carpeta copiada: borra lo que ya no existe (salvo el `venv`), el caché de desarrollo `cache/` y los `__pycache__`
 4. Crea `/etc/spui/spui.env` con placeholders
 5. Instala y habilita el servicio `spui.service`
+6. Instala y habilita `spui-reiniciar.path` y `spui-reiniciar.service` (desde el 18/12/2026), para que el CMS pueda reiniciar el equipo sin darle `sudo` al reproductor: el reproductor deja un archivo en `/run/spui` (que systemd le crea con `RuntimeDirectory=spui` en `spui.service`) y esa unidad, de root, reinicia. Para ver que está escuchando: `systemctl status spui-reiniciar.path` tiene que decir `active (waiting)`. Ver `07` §2.4, «Reiniciar reproductor» y «Reiniciar equipo».
 
 ---
 
@@ -907,6 +934,7 @@ HDMI en pleno funcionamiento — el patrón de un hotplug intermitente, no un ar
 | `/opt/spui/hardening/endurecer.sh` | Endurecimiento del reproductor (§18) |
 | `/var/lib/spui-endurecer/` | Qué pasos de §18 se aplicaron, sus respaldos y la vuelta atrás pendiente |
 | `/etc/spui/cortafuegos.nft`, `/usr/local/sbin/spui-endurecer` | El cortafuegos de §18 y la copia del script que lo mantiene al arrancar |
+| `/var/lib/spui-endurecer/cortafuegos-servidor.nft` | Las direcciones del servidor del último refresco del cortafuegos, para el próximo arranque (§18.5) |
 | `/var/log/spui-actualizaciones.log` | Cada revisión de actualizaciones de §18.3 |
 | `/opt/spui/pruebas/` | Scripts de las pruebas de `10_pruebas.md` (CP05 a CP09, R1); necesitan `nftables` |
 | `/opt/spui/remoto/espejo.sh` | Espejo remoto de la pantalla, sólo desarrollo (§16.3) |
@@ -1063,7 +1091,7 @@ Lo que tiene aplicado la Pi de pruebas, además de lo que deja `install.sh`. Es 
 |---|---|---|
 | Usuario de servicio sin `sudo` | El reproductor corre con el usuario `spui`: sin contraseña, sin `sudo` y sin SSH. Es el único que lee `spui.env`. El administrador sigue siendo `<tu_usuario>` | `usuario` |
 | `sudo` con contraseña | Se quita el `sudo` sin contraseña que trae Raspberry Pi OS | `sudo-clave` |
-| Cortafuegos | **Entra** sólo el SSH de gestión, desde la red local (y Tailscale, si está). **Sale** sólo hacia el servidor del CMS (443 y 8883), más DNS, DHCP y NTP | `cortafuegos` |
+| Cortafuegos | **Entra** sólo el SSH de gestión, desde la red local (y Tailscale, si está). **Sale** sólo hacia el servidor del CMS (443 y 8883), más DNS, DHCP y NTP. Las direcciones del servidor quedan guardadas para el arranque (§18.5) | `cortafuegos` |
 | SSH sólo con llave pública | La contraseña deja de servir para entrar por SSH | `ssh-llave` |
 | Servicios que no se usan, apagados | Bluetooth, `avahi` (anuncia la Pi en la red), `ModemManager`, `triggerhappy` | `servicios` |
 | Actualizaciones de seguridad | **A mano**, con una rutina mensual (§18.3): no se aplican solas, para no dejar una pantalla sin servicio sin que nadie lo note | `actualizaciones` |
@@ -1137,3 +1165,35 @@ Después, el checklist de §13. **Con varias Pi, actualizar primero una**, mirar
 ### 18.4. En una Pi nueva
 
 Después de §13, con todo andando, se aplican los mismos seis pasos de §18.2. Si después se reinstala el cliente (`install.sh` o `deploy.ps1`), el endurecimiento se conserva.
+
+### 18.5. Las direcciones del servidor en el cortafuegos
+
+El cortafuegos deja salir sólo hacia las direcciones del servidor, y las saca de resolver los nombres de `spui.env` (`SPUI_API_URL` y `MQTT_HOST`):
+
+- **Cada 5 minutos** las pone al día `spui-cortafuegos-servidor.timer`. Si el servidor cambia de dirección, la Pi lo toma sola en ese plazo. Para que sea al instante: `sudo bash /opt/spui/hardening/endurecer.sh cortafuegos-refrescar`.
+- **Si el nombre no se resuelve**, reintenta cada 15 s durante 4 minutos, sin borrar las que tenía.
+- **Cada vez que cambian, las guarda** en `/var/lib/spui-endurecer/cortafuegos-servidor.nft`, y al arrancar se cargan junto con el cortafuegos. Así la Pi llega al servidor desde el primer momento, aunque el nombre tarde en resolverse. Con Tailscale tarda más de 20 s.
+
+**Por qué (19/12/2026):** antes, el cortafuegos arrancaba con la lista vacía y la completaba recién a los 20 s. Si en ese momento el nombre no se resolvía, la Pi quedaba hasta 5 minutos sin servidor después de cada encendido, y el panel la mostraba **Desconectado** aunque respondiera por SSH. Además, el refresco terminaba en error cuando el servidor no tenía dirección IPv6, que es lo normal: cargaba las direcciones, pero no lo anotaba y quedaba como `failed`.
+
+**Para llevarlo a una Pi que ya tiene el cortafuegos** (las unidades de systemd cambiaron, así que no alcanza con `deploy.ps1`):
+
+1. Desde la PC, `deploy.ps1` (`11_mantenimiento.md` §3).
+2. En la Pi, con la vuelta atrás de §18.1:
+   ```bash
+   sudo bash /opt/spui/hardening/endurecer.sh cortafuegos
+   ```
+   Tiene que mostrar «Servidor: … → <ip_del_servidor>», la API en **401** y otro sitio **bloqueado**.
+3. En una **sesión SSH nueva**: `sudo bash /opt/spui/hardening/endurecer.sh confirmar`.
+4. Comprobar:
+   ```bash
+   sudo cat /var/lib/spui-endurecer/cortafuegos-servidor.nft
+   sudo systemctl start spui-cortafuegos-servidor.service; systemctl is-failed spui-cortafuegos-servidor.service
+   journalctl -u spui-cortafuegos-servidor -n 3 --no-pager -o cat
+   ```
+   Lo esperado: una línea `add element inet spui_fw servidor4 { <ip_del_servidor> }`, después `inactive` (terminó bien, ya no `failed`) y «Servidor: … → <ip_del_servidor>».
+5. **El arranque:** `sudo reboot`. Cuando vuelva:
+   ```bash
+   journalctl -b -u spui -u spui-cortafuegos-servidor --no-pager -o short-precise | grep -E 'Started spui.service|Servidor:|No se pudo resolver|MQTT listener conectado|Sync OK' | head -6
+   ```
+   `MQTT listener conectado` y el primer `Sync OK` tienen que aparecer **alrededor de un minuto** después de `Started spui.service`, aunque haya un «No se pudo resolver» en el medio. Antes de esta corrección, en ese caso tardaban hasta 5 minutos más.

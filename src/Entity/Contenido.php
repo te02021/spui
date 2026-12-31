@@ -213,6 +213,86 @@ class Contenido
             && ($this->vigenciaHasta === null || $this->vigenciaHasta->format('Y-m-d') >= $d);
     }
 
+    public const NO_SE_MUESTRA_ARCHIVADO   = 'archivado';
+    public const NO_SE_MUESTRA_VENCIDO     = 'vencido';
+    public const NO_SE_MUESTRA_POR_EMPEZAR = 'por_empezar';
+
+    /**
+     * Hasta cuándo se muestra en las pantallas, o null si no vence (diciembre
+     * 2026): lo vencido deja de mostrarse solo. Un QR, hasta que vence su
+     * código; un cronograma con vigencia, hasta el final de su día "Hasta".
+     *
+     * La vigencia cuenta sólo en un cronograma: es el único tipo que la carga
+     * en el formulario, y otro puede arrastrar una de un cambio de tipo.
+     *
+     * El sync se lo manda a la Pi en cada ítem (visible_hasta), para que lo
+     * saltee aunque esté sin red, y vuelve a sincronizar a esa hora
+     * (proximo_cambio_seg).
+     */
+    public function visibleHasta(): ?DateTimeImmutable
+    {
+        $fin = null;
+        if ($this->esCronograma() && $this->vigenciaHasta !== null) {
+            $fin = $this->vigenciaHasta->setTime(0, 0)->modify('+1 day');
+        }
+        $qr = $this->tipo === TipoContenido::Qr ? $this->codigoQr?->getExpiraEn() : null;
+        if ($qr !== null && ($fin === null || $qr < $fin)) {
+            $fin = $qr;
+        }
+
+        return $fin;
+    }
+
+    /**
+     * Por qué no está en las pantallas en ese momento, o null si se muestra:
+     * archivado, vencido (un QR que venció o se desactivó, un cronograma
+     * pasado su "Hasta") o por empezar (un cronograma antes de su "Vigente
+     * desde"). Es el único criterio: lo usan el sync (Playlist::getItemsVigentes),
+     * la ventana de ítems y las etiquetas del panel.
+     */
+    public function motivoNoSeMuestra(?DateTimeImmutable $ahora = null): ?string
+    {
+        if ($this->estaArchivado()) {
+            return self::NO_SE_MUESTRA_ARCHIVADO;
+        }
+        $ahora ??= new DateTimeImmutable();
+        if ($this->tipo === TipoContenido::Qr && $this->codigoQr !== null && !$this->codigoQr->estaVigenteEl($ahora)) {
+            return self::NO_SE_MUESTRA_VENCIDO;
+        }
+        if ($this->esCronograma()) {
+            $hoy = $ahora->format('Y-m-d');
+            if ($this->vigenciaHasta !== null && $this->vigenciaHasta->format('Y-m-d') < $hoy) {
+                return self::NO_SE_MUESTRA_VENCIDO;
+            }
+            if ($this->vigenciaDesde !== null && $this->vigenciaDesde->format('Y-m-d') > $hoy) {
+                return self::NO_SE_MUESTRA_POR_EMPEZAR;
+            }
+        }
+
+        return null;
+    }
+
+    public function seMuestraEl(?DateTimeImmutable $ahora = null): bool
+    {
+        return $this->motivoNoSeMuestra($ahora) === null;
+    }
+
+    public function estaVencido(?DateTimeImmutable $ahora = null): bool
+    {
+        return $this->motivoNoSeMuestra($ahora) === self::NO_SE_MUESTRA_VENCIDO;
+    }
+
+    /** La etiqueta del panel cuando no se muestra: "Archivado", "Vencido" o "Desde el 20/12". */
+    public function etiquetaNoSeMuestra(?DateTimeImmutable $ahora = null): ?string
+    {
+        return match ($this->motivoNoSeMuestra($ahora)) {
+            self::NO_SE_MUESTRA_ARCHIVADO   => 'Archivado',
+            self::NO_SE_MUESTRA_VENCIDO     => 'Vencido',
+            self::NO_SE_MUESTRA_POR_EMPEZAR => 'Desde el ' . $this->vigenciaDesde->format('d/m'),
+            default                         => null,
+        };
+    }
+
     public function getHashArchivo(): ?string { return $this->hashArchivo; }
     public function setHashArchivo(?string $hashArchivo): static { $this->hashArchivo = $hashArchivo; return $this; }
 

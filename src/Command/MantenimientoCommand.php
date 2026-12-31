@@ -119,6 +119,13 @@ class MantenimientoCommand extends Command
             ));
         }
 
+        // ── 2b. Purga del Historial de los reproductores ─────────────────────
+        if ($general['historial_dias'] === 0) {
+            $io->text('Historial: purga deshabilitada (SPUI_HISTORIAL_DIAS=0).');
+        } elseif (!$dryRun) {
+            $io->text(sprintf('Historial: %d evento(s) de más de %d días purgado(s).', $general['historial_purgado'], $general['historial_dias']));
+        }
+
         // ── 3. Alertas vencidas ──────────────────────────────────────────────
         if ($expiradas === []) {
             $io->text('Alertas: ninguna activa venció.');

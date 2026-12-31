@@ -12,10 +12,12 @@
    búsqueda, y la lista). Sin JS es un formulario GET común: Enter busca. Los
    campos ocultos conservan los chips elegidos.
    refrescar: los chips también entran en el refresco automático (Reproductores,
-   donde las cantidades cambian solas). #}
+   donde las cantidades cambian solas). Con 'push', sólo cuando llega un aviso
+   por MQTT, como la lista (Avisos e Historial, 29/12/2026). Después de una
+   acción de un modal, modal.js los vuelve a pedir siempre. #}
 {% set q = busqueda|default('') %}
 <div class="spui-barra-lista">
-    <form class="spui-buscador" role="search" method="get" action="{{ path(app.request.attributes.get('_route')) }}" data-spui-busqueda>
+    <form class="spui-buscador" role="search" method="get" action="{{ path(app.request.attributes.get('_route'), app.request.attributes.get('_route_params')) }}" data-spui-busqueda>
         {% for k, v in app.request.query.all|filter((v, k) => k not in ['q', 'pagina'] and v is not iterable) %}
             <input type="hidden" name="{{ k }}" value="{{ v }}">
         {% endfor %}
@@ -25,7 +27,7 @@
                placeholder="{{ placeholder }}" maxlength="100" autocomplete="off" spellcheck="false" enterkeyhint="search">
         <button type="button" class="spui-buscador-limpiar" data-spui-busqueda-limpiar aria-label="Limpiar búsqueda" title="Limpiar"{{ q ? '' : ' hidden' }}>×</button>
     </form>
-    <div id="spui-filtros-zona" class="spui-barra-filtros" data-spui-busqueda-zona{{ refrescar|default(false) ? ' data-spui-refresh' : '' }}>
+    <div id="spui-filtros-zona" class="spui-barra-filtros" data-spui-busqueda-zona{{ refrescar|default(false) is same as('push') ? ' data-spui-refresh="push"' : (refrescar|default(false) ? ' data-spui-refresh' : '') }}>
         {%- if filtros|length %}{{ include('@SPUI/_partials/filtros.html.twig', {grupos: filtros, que: que}) }}{% endif -%}
     </div>
 </div>

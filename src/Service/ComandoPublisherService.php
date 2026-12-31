@@ -7,6 +7,7 @@ namespace SPUI\Service;
 use PhpMqtt\Client\ConnectionSettings;
 use PhpMqtt\Client\MqttClient;
 use Psr\Log\LoggerInterface;
+use SPUI\Entity\ComandoReproductor;
 use SPUI\Entity\Reproductor;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
@@ -79,6 +80,40 @@ final class ComandoPublisherService
             self::MQTT_TOPIC_REPRODUCTOR . $reproductor->getId(),
             ['accion' => 'telemetria_vivo', 'segundos' => $segundos],
         );
+    }
+
+    /**
+     * Pide reiniciar el programa o el equipo (diciembre 2026, etapa 2):
+     * {"accion": "reiniciar", "tipo": "programa"|"equipo", "comando_id": N}.
+     *
+     * Con QoS 1 y esperando la confirmación del broker, a diferencia de
+     * sync_ahora: si este aviso se pierde no hay sync periódico que lo
+     * reemplace, y el operador quedaría esperando un reinicio que nunca
+     * pidió nadie. Devuelve si el broker lo aceptó.
+     */
+    public function pedirReinicio(ComandoReproductor $comando): bool
+    {
+        $topic = self::MQTT_TOPIC_REPRODUCTOR . $comando->getReproductor()->getId();
+        $payload = json_encode([
+            'accion'     => 'reiniciar',
+            'tipo'       => $comando->esEquipo() ? 'equipo' : 'programa',
+            'comando_id' => $comando->getId(),
+        ]);
+        try {
+            $client = new MqttClient($this->mqttHost, $this->mqttPort, 'spui-cms-comando-' . bin2hex(random_bytes(4)));
+            $client->connect($this->conexion(), useCleanSession: true);
+            $client->publish($topic, $payload, MqttClient::QOS_AT_LEAST_ONCE, false);
+            // Hasta que el broker confirme (PUBACK), como mucho 5 s.
+            $client->loop(true, true, 5);
+            $client->disconnect();
+            $this->logger->info('MQTT reinicio pedido.', ['topic' => $topic, 'comando' => $comando->getId()]);
+            return true;
+        } catch (\Throwable $e) {
+            $this->logger->warning('MQTT pedido de reinicio falló (¿Mosquitto corriendo en {host}:{port}?): {msg}', [
+                'host' => $this->mqttHost, 'port' => $this->mqttPort, 'msg' => $e->getMessage(), 'topic' => $topic,
+            ]);
+            return false;
+        }
     }
 
     // -------------------------------------------------------------------------

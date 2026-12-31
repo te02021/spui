@@ -19,8 +19,6 @@ use SPUI\Repository\AlertaEmergenciaRepository;
 use SPUI\Repository\ReproductorRepository;
 use SPUI\Repository\TelemetriaHoraRepository;
 use SPUI\Repository\TelemetriaRepository;
-use SPUI\Service\ReproductorAuthService;
-use SPUI\Service\TelemetriaRollupService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -36,8 +34,6 @@ class DashboardController extends AbstractController
         private readonly AlertaEmergenciaRepository $alertaRepo,
         private readonly TelemetriaRepository $telemetriaRepo,
         private readonly TelemetriaHoraRepository $telemetriaHoraRepo,
-        private readonly ReproductorAuthService $authService,
-        private readonly TelemetriaRollupService $rollupService,
         private readonly ManagerRegistry $doctrine,
         #[Autowire('%env(float:default:spui_temp_alerta_default:SPUI_TEMP_ALERTA_CELSIUS)%')]
         private readonly float $tempAlertaCelsius,
@@ -85,17 +81,9 @@ class DashboardController extends AbstractController
             fn($r) => $r->estadoCalculado($this->umbralConexionSeg) === EstadoConexion::Desconectado,
         );
 
-        // Nodos con temperatura sobre el umbral: es la "alerta visual" que pide CU-08.
-        $sobrecalentados = [];
-        foreach ($telemetria as $repId => $t) {
-            if ($t !== null && $t->getTemperaturaSocCelsius() >= $this->tempAlertaCelsius) {
-                $sobrecalentados[$repId] = $t->getTemperaturaSocCelsius();
-            }
-        }
-
-        // CPU alta sostenida (03/11/2026): el promedio de los últimos 10
-        // minutos, no una lectura suelta (abrir un video la sube un instante).
-        $cpuAltos = $this->telemetriaRepo->findCpuAlta($reproductores, new DateTimeImmutable('-10 minutes'), $this->cpuAlertaPorcentaje);
+        // Los avisos (temperatura alta, CPU alta, clave inválida, tareas
+        // detenidas…) ya no se calculan acá: el 21/12/2026 la campana del
+        // encabezado reemplazó al botón «Avisos» (AvisosService y sus revisores).
 
         $datos = [
             'reproductores'      => $reproductores,
@@ -104,21 +92,7 @@ class DashboardController extends AbstractController
             'conteo'             => $conteo,
             'sin_actividad'      => count($sinActividad),
             'temp_umbral'        => $this->tempAlertaCelsius,
-            'sobrecalentados'    => $sobrecalentados,
-            'cpu_altos'          => $cpuAltos,
             'cpu_umbral'         => $this->cpuAlertaPorcentaje,
-            // Tarea 1.4: intentos de auth con API key inválida en la última
-            // hora, para que un problema de credenciales se vea en el panel
-            // en vez de descubrirse por SSH horas después.
-            'intentos_fallidos'  => $intentosFallidos = $this->authService->intentosFallidosUltimaHora(),
-            'hostnames_clave_vieja' => array_values(array_unique(array_filter(
-                array_map(fn(array $i) => $i['reproductor_clave_vieja'], $intentosFallidos),
-            ))),
-            // Red de seguridad: si el scheduler interno del demonio
-            // (mantenimiento/rollup, tareas 1.5/1.7) se cayó, que se vea acá
-            // en vez de descubrirse semanas después con la tabla de
-            // telemetría desbordada.
-            'scheduler_desactualizado' => $this->rollupService->estaDesactualizado(),
             // Lavada de cara del 29/10/2026: el resto de la red de un vistazo
             // y la temperatura de cada equipo en las últimas 24 h.
             'resumen_red'        => $this->resumenRed(),

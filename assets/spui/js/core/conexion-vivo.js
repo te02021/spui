@@ -16,7 +16,8 @@
 // El mensaje no se interpreta: sólo dispara el pedido. Lo que se muestra, y qué
 // queda bloqueado, lo decide el servidor al responder, igual que al cargar la
 // página. La conexión y las credenciales (sólo lectura) llegan en los data-*
-// que emite _partials/conexion_vivo.html.twig.
+// que emite _partials/conexion_vivo.html.twig; la conexión es la única de la
+// pestaña (core/mqtt-panel.js).
 (function () {
     'use strict';
 
@@ -28,7 +29,28 @@
     var espera    = null;
     var pendiente = false;
 
+    // Un modal abierto con [data-spui-vivo-url] (el del reinicio, 20/12/2026)
+    // se actualiza con el mismo aviso: se vuelve a pedir su contenido y se
+    // reemplaza, sin cerrarlo. La tabla de atrás sigue esperando a que se
+    // cierre, como siempre.
+    function refrescarModalVivo() {
+        var zonas = document.querySelectorAll('.is-open [data-spui-vivo-url]');
+        Array.prototype.forEach.call(zonas, function (zona) {
+            fetch(zona.dataset.spuiVivoUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, cache: 'no-store' })
+                .then(function (r) {
+                    if (!r.ok) throw new Error('HTTP ' + r.status);
+                    return r.text();
+                })
+                .then(function (html) {
+                    if (document.body.contains(zona)) zona.innerHTML = html;
+                })
+                // Si falla, queda lo que se veía: el próximo aviso lo intenta de nuevo.
+                .catch(function () {});
+        });
+    }
+
     function refrescar() {
+        refrescarModalVivo();
         var ar = window.spui && window.spui.autoRefresh;
         if (!ar) return;
 
@@ -49,42 +71,23 @@
         espera = setTimeout(function () { espera = null; refrescar(); }, ESPERA_MS);
     }
 
+    // Por la conexión MQTT única de la pestaña (core/mqtt-panel.js, diciembre
+    // 2026): con la campana en todas las páginas, una conexión propia acá
+    // duplicaba la de cada pestaña.
     function conectar(el) {
-        if (typeof mqtt === 'undefined') return;
+        var mq = window.spui && window.spui.mqtt;
+        if (!mq) return;
 
-        var topic = el.dataset.spuiMqttTopic;
-        var cliente = mqtt.connect(el.dataset.spuiMqttUrl, {
-            username: el.dataset.spuiMqttUsuario,
-            password: el.dataset.spuiMqttPassword,
-            // Sufijo aleatorio: dos pestañas con el mismo id se echarían entre
-            // sí del broker.
-            clientId: 'spui-web-cx-' + Math.random().toString(16).slice(2, 10),
-            clean: true,
-            connectTimeout: 5000,
-            reconnectPeriod: 5000
+        // Uno o varios, separados por espacio (el Historial escucha dos).
+        (el.dataset.spuiMqttTopic || '').split(/\s+/).filter(Boolean).forEach(function (topic) {
+            mq.suscribir(topic, function () { programar(); });
         });
 
-        var yaConecto = false;
-        cliente.on('connect', function () {
-            cliente.subscribe(topic);
-            // Si el socket se cortó y volvió, pudo haberse perdido un aviso en
-            // el medio (se publican sin retain): una vuelta a pedir la tabla
-            // lo cubre. La primera conexión no lo necesita, la página es nueva.
-            if (yaConecto) programar();
-            yaConecto = true;
-        });
-
-        cliente.on('message', function () { programar(); });
-
-        // Sin manejador, mqtt.js tira cada reintento como excepción no
-        // capturada. Si el broker no está, la página funciona igual: sólo deja
-        // de actualizarse sola.
-        cliente.on('error', function () {});
-
-        // Cerrar prolijo al irse de la página, para no dejar sesiones colgadas
-        // en el broker hasta que venza el keepalive.
-        window.addEventListener('pagehide', function () {
-            try { cliente.end(true); } catch (e) { /* ya estaba cerrado */ }
+        // Si el socket se cortó y volvió, pudo haberse perdido un aviso en el
+        // medio (se publican sin retain): una vuelta a pedir la tabla lo
+        // cubre. La primera conexión no lo necesita, la página es nueva.
+        mq.onEstado(function (conectado, volvio) {
+            if (conectado && volvio) programar();
         });
     }
 

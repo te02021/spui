@@ -360,6 +360,26 @@
         }
     }, true);
 
+    // Un formulario de página (no de modal) que volvió del servidor con errores
+    // —por ejemplo Notificaciones—: se abre en el primer error, no arriba de
+    // todo, que se confundía con un guardado correcto (pedido de Mateo,
+    // 22/12/2026). Después de los demás DOMContentLoaded, porque
+    // alcance-campo.js recién ahí muestra el bloque que tiene el error.
+    document.addEventListener('DOMContentLoaded', function () {
+        setTimeout(function () {
+            var errores = document.querySelectorAll('form .spui-campo-error');
+            for (var i = 0; i < errores.length; i++) {
+                var err = errores[i];
+                if (err.closest('.modal') || err.offsetParent === null) continue;   // en un modal o no visible
+                var campo = err.closest('[data-spui-campo]');
+                var control = campo && campo.querySelector('input:not([type="hidden"]), select, textarea, button');
+                err.scrollIntoView({ block: 'center' });
+                if (control) { try { control.focus({ preventScroll: true }); } catch (e) { /* no enfocable */ } }
+                return;
+            }
+        }, 0);
+    });
+
     window.spui = window.spui || {};
     window.spui.formatearTamano = formatear;
     // Para reglas que se resuelven fuera de este archivo (video-archivo.js):

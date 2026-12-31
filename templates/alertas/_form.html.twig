@@ -21,7 +21,11 @@
                 {{ f.campo(form.prioridad) }}
                 <small class="spui-form-ayuda">Más alto, más prioridad.</small>
             </div>
-            <div class="spui-fecha-field">{{ f.campo(form.expiraEn) }}</div>
+            {# Al guardar con fecha, se avisa qué va a pasar (modal.js); con "Guardar y activar", en la misma confirmación. #}
+            <div class="spui-fecha-field">{{ f.campo(form.expiraEn, form.expiraEn.vars.attr|merge({
+                'data-spui-avisar-vence': 'Se desactiva sola el {fecha}.',
+                'data-spui-avisar-pasada': 'El {fecha} ya pasó: la alerta queda **vencida** y no se muestra.',
+            })) }}</div>
         </div>
         <div class="spui-form-separado">{{ f.campo(form.mensaje) }}</div>
     </div>
@@ -30,8 +34,9 @@
 <section class="spui-ver-seccion" aria-labelledby="spui-form-destino">
     <h5 class="spui-ver-titulo" id="spui-form-destino">¿A qué pantallas llega?</h5>
     {# Fichas (15/12/2026, pedido de Mateo): el alcance en dos fichas y, con "Elegir
-       pantallas", una ficha de ancho fijo por pantalla, una al lado de la otra, con
-       desplazamiento horizontal cuando no entran. Antes era una lista estirada a todo
+       pantallas", una ficha por pantalla, en renglones (31/12/2026: antes iban en una
+       sola fila con desplazamiento horizontal y la última quedaba cortada); con muchas,
+       el bloque se desplaza hacia abajo. Antes del 15/12 era una lista estirada a todo
        el ancho. Las casillas y los radios son los reales del form (los que viajan),
        ocultos; la ficha es su <label>. validacion-vivo.js pide una opción de cada
        grupo antes de enviar (data-spui-requiere-alguno), con los textos del servidor

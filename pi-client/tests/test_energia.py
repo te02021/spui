@@ -112,6 +112,25 @@ class MonitorSinCecTest(unittest.TestCase):
         self.assertTrue(g.esta_apagada())
         self.assertIn(['--output', 'HDMI-1', '--off'], p.xrandr_args())
 
+    def test_proximo_cambio_despierta_a_la_hora_del_horario(self):
+        # 16/12/2026: el horario se aplicaba recién en el próximo sync (hasta
+        # 5 min tarde). El ciclo despierta a la hora del próximo borde.
+        g = gestor(_Pantalla(cec=False))
+        self.assertIsNone(g.segundos_hasta_proximo_cambio(DENTRO), 'sin horario no hay nada que esperar')
+        g.actualizar_reglas(regla())                      # lunes de 08:00 a 20:00
+        lunes = lambda h, m=0: datetime(2026, 10, 12, h, m)
+        self.assertEqual(g.segundos_hasta_proximo_cambio(lunes(7)), 3600 + 1)          # al encendido
+        self.assertEqual(g.segundos_hasta_proximo_cambio(lunes(19, 55)), 5 * 60 + 1)   # al apagado
+        self.assertEqual(g.segundos_hasta_proximo_cambio(lunes(21)), 3 * 3600 + 1)     # a la medianoche
+        # Un día sin regla (martes): sólo la medianoche.
+        martes = datetime(2026, 10, 13, 10, 0)
+        self.assertEqual(g.segundos_hasta_proximo_cambio(martes), 14 * 3600 + 1)
+
+    def test_proximo_cambio_apagada_todo_el_dia_espera_la_medianoche(self):
+        g = gestor(_Pantalla(cec=False))
+        g.actualizar_reglas([{'dia_semana': 1, 'hora_encendido': '00:00', 'hora_apagado': '00:00', 'nivel_brillo': 100}])
+        self.assertEqual(g.segundos_hasta_proximo_cambio(datetime(2026, 10, 12, 12, 0)), 12 * 3600 + 1)
+
     def test_apagada_todo_el_dia(self):
         # "Apagada todo el día" del CMS (15/12/2026) llega como 00:00 a 00:00:
         # apagada a cualquier hora de ese día, también a la medianoche.

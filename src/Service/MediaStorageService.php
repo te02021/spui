@@ -276,20 +276,38 @@ final class MediaStorageService
             return $recurso === false ? null : ['recurso' => $recurso, 'tamanio' => (int) filesize($ruta), 'parcial' => null];
         }
 
-        try {
-            $url = $this->s3->getPresignedUrl(self::S3_PREFIX . $clave, 60);
-            $http = ['timeout' => 30];
-            if ($rango !== null && preg_match('/^bytes=\d*-\d*$/', $rango) === 1) {
-                $http['header'] = 'Range: ' . $rango . "\r\n";
+        $http = ['timeout' => 30];
+        if ($rango !== null && preg_match('/^bytes=\d*-\d*$/', $rango) === 1) {
+            $http['header'] = 'Range: ' . $rango . "\r\n";
+        }
+        // Dos intentos: el 22/12/2026, S3 negó cuatro lecturas sueltas de un
+        // archivo que estaba (el smoke de verificar.ps1 dio 404), y al repetir
+        // anduvo. El motivo va al log: con @fopen se perdía.
+        $recurso = false;
+        $motivo = '';
+        for ($intento = 1; $intento <= 2 && $recurso === false; $intento++) {
+            if ($intento > 1) {
+                usleep(300_000);
             }
-            $recurso = @fopen($url, 'rb', false, stream_context_create(['http' => $http]));
-        } catch (\Throwable $e) {
-            $this->logger->warning('SPUI: no se pudo leer de S3: {msg}', ['msg' => $e->getMessage(), 'archivo' => $clave]);
-            return null;
+            try {
+                $url = $this->s3->getPresignedUrl(self::S3_PREFIX . $clave, 60);
+                error_clear_last();
+                $recurso = @fopen($url, 'rb', false, stream_context_create(['http' => $http]));
+            } catch (\Throwable $e) {
+                $recurso = false;
+                $motivo = $e->getMessage();
+                continue;
+            }
+            if ($recurso === false) {
+                $motivo = (http_get_last_response_headers()[0] ?? null) ?: (error_get_last()['message'] ?? 'sin detalle');
+            }
         }
         if ($recurso === false) {
-            $this->logger->warning('SPUI: no se pudo abrir el archivo en S3.', ['archivo' => $clave]);
+            $this->logger->warning('SPUI: no se pudo abrir el archivo en S3: {motivo}', ['archivo' => $clave, 'motivo' => $motivo]);
             return null;
+        }
+        if ($motivo !== '') {
+            $this->logger->notice('SPUI: S3 abrió el archivo al segundo intento (el primero: {motivo}).', ['archivo' => $clave, 'motivo' => $motivo]);
         }
 
         $tamanio = $parcial = null;

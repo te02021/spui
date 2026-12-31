@@ -55,9 +55,10 @@ import subprocess
 import threading
 import time as _time
 from dataclasses import dataclass
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from typing import Callable, Optional
 
+from spui import eventos
 from spui.brillo import ControlBrillo
 from spui import resolucion as _resolucion
 from spui.cec import ClienteCec
@@ -211,6 +212,33 @@ class GestorEnergia:
             logger.info('Horario energético actualizado: %d día(s) configurado(s).', len(nuevas))
             self._reglas = nuevas
 
+    def segundos_hasta_proximo_cambio(self, ahora: datetime) -> Optional[float]:
+        """
+        Cuánto falta para el próximo encendido o apagado del horario de hoy, o
+        para la medianoche (cambia el día y con él la regla). None sin horario.
+
+        El ciclo principal duerme hasta el próximo sync; sin esto, el horario se
+        aplicaba recién en ese sync y el apagado podía llegar hasta un intervalo
+        tarde (16/12/2026: con sync cada 5 min, una regla de las 13:20 apagó a
+        las 13:23). El horario ya está en la Pi: no hace falta preguntarle nada
+        al CMS, sólo despertar a esa hora. Un segundo de margen, para que al
+        despertar ya esté del otro lado del borde.
+        """
+        if not self._reglas:
+            return None
+        # La hora local, sin zona: RELOJ.ahora() puede traerla y las comparaciones
+        # de abajo son contra horas sin zona (como en _dentro_de_horario).
+        ahora = ahora.replace(tzinfo=None)
+        medianoche = datetime.combine(ahora.date() + timedelta(days=1), time(0, 0))
+        proximo = medianoche
+        regla = self._regla_de_hoy(ahora)
+        if regla is not None:
+            for clave, defecto in (('hora_encendido', time(0, 0)), ('hora_apagado', time(23, 59))):
+                borde = datetime.combine(ahora.date(), self._parse_hora(regla.get(clave), defecto))
+                if ahora < borde < proximo:
+                    proximo = borde
+        return (proximo - ahora).total_seconds() + 1
+
     def aplicar(self, ahora: Optional[datetime] = None, hay_alerta: bool = False,
                 verificar_brillo: bool = False, hora_confiable: bool = True) -> None:
         """
@@ -236,6 +264,7 @@ class GestorEnergia:
             # Una emergencia enciende aunque lo hayan apagado con el control.
             if self._apagado_manual is not None:
                 logger.info('Alerta: se enciende el TV aunque lo habían apagado con el control.')
+                eventos.registrar('energia', 'info', 'Se encendió el TV por una alerta, aunque lo habían apagado con el control.')
                 self._apagado_manual = None
                 self._encendida = None
             self._asegurar_encendida(True)
@@ -288,6 +317,17 @@ class GestorEnergia:
             'Pantalla: apagado por %s, brillo por %s (CEC instalado=%s, responde=%s, salida=%s%s).',
             cap.metodo_apagado, metodo_brillo, cap.cec_instalado, cap.cec_responde, cap.salida_hdmi,
             f', sin control de brillo: {self.brillo.motivo_sin_control}' if self.brillo.motivo_sin_control else '',
+        )
+        # Al Historial sólo si cambió algo: detectar() se repite cada tanto
+        # mientras la pantalla no deja controlarse.
+        apagado = {'cec': 'HDMI-CEC', 'senal': 'corte de señal', 'vcgencmd': 'vcgencmd', 'ninguno': 'ninguno (no se puede apagar)'}
+        eventos.registrar(
+            'pantalla', 'info' if cap.metodo_apagado != 'ninguno' else 'atencion',
+            f'Pantalla detectada: salida {cap.salida_hdmi or "no informada"}, CEC '
+            f'{"responde" if cap.cec_responde else ("no responde" if cap.cec_instalado else "no instalado")}, '
+            f'apagado por {apagado.get(cap.metodo_apagado, cap.metodo_apagado)}, brillo por {metodo_brillo}.',
+            {'salida': cap.salida_hdmi, 'cec': cap.cec_responde, 'apagado': cap.metodo_apagado, 'brillo': metodo_brillo},
+            clave='pantalla',
         )
         if self._detectado_en is not None and cap.metodo_apagado != self.capacidades.metodo_apagado:
             # Cambió la pantalla o su conexión: el próximo aplicar() vuelve a actuar.
@@ -407,9 +447,11 @@ class GestorEnergia:
                 self._apagado_manual = (self._ultima_hora or datetime.now()).strftime('%H:%M')
                 self._cancelar_reintentos.set()
                 logger.info('El TV se apagó con su control: queda apagado hasta el próximo encendido del horario.')
+                eventos.registrar('energia', 'info', 'Apagaron el TV con su control: queda apagado hasta el próximo encendido del horario.')
             elif estado == 'on' and self._apagado_manual is not None:
                 self._apagado_manual = None
                 logger.info('El TV se volvió a encender: se retoma el horario energético normal.')
+                eventos.registrar('energia', 'info', 'Volvieron a encender el TV con su control: sigue el horario energético.')
 
     # ── Detección ─────────────────────────────────────────────────────────
 
@@ -504,8 +546,12 @@ class GestorEnergia:
         if error:
             logger.warning('No se pudo %s la pantalla: %s', accion.lower(), error)
             self._fallas['apagado'] = f'No se pudo {accion.lower()} la pantalla por {_NOMBRES[metodo]}: {error}.'
+            eventos.registrar('energia', 'atencion', self._fallas['apagado'], {'encendida': encendida, 'metodo': metodo})
         else:
             self._fallas.pop('apagado', None)
+            eventos.registrar('energia', 'info',
+                              f'{"Encendió" if encendida else "Apagó"} la pantalla por {_NOMBRES[metodo]}.',
+                              {'encendida': encendida, 'metodo': metodo})
         # Se registra igual el estado buscado: el player tiene que dejar de
         # reproducir en horario de apagado aunque el apagado haya fallado.
         self._encendida = encendida

@@ -108,6 +108,13 @@ class CodigoQrController extends AbstractController
         // contados. El UPDATE de MySQL no tiene esa ventana.
         $usos = $this->repo->incrementarUsosAtomico($qr->getId());
         $qr->setUsosCount($usos);
+        // Con su hora, para contar los de la semana en el reporte semanal
+        // (etapa 9). Un INSERT suelto, como el UPDATE: nunca demora el redirect.
+        try {
+            $this->repo->registrarEscaneo($qr->getId());
+        } catch (\Throwable) {
+            // El escaneo ya quedó contado en usosCount: no se frena a quien escanea.
+        }
 
         // Después del UPDATE: el panel tiene que enterarse del número que
         // quedó guardado, no de uno que todavía podría no persistirse. El

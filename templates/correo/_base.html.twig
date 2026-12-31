@@ -1,0 +1,35 @@
+{#
+  Base de los correos de avisos (diciembre 2026, etapa 8). Tablas y estilos en
+  cada etiqueta: es lo que respetan Gmail (también en el celular) y Outlook.
+  Sin imágenes: muchos clientes las bloquean, y el texto alcanza.
+#}
+{% set colores = {urgente: '#c8102e', atencion: '#8a5806', informativo: '#1d5fb3'} %}
+{% set fondos = {urgente: '#fff1f3', atencion: '#fff7e6', informativo: '#eef5fe'} %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block titulo %}SPUI{% endblock %}</title>
+</head>
+<body style="margin:0;padding:0;background:#f1f3f6;font-family:Arial,Helvetica,sans-serif;color:#1f2933;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f3f6;">
+    <tr><td align="center" style="padding:16px 8px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border-radius:8px;overflow:hidden;">
+            <tr><td style="background:#2f4b70;padding:16px 20px;border-bottom:4px solid #FEAA20;">
+                <span style="font-size:20px;font-weight:bold;color:#ffffff;">SPUI</span>
+                <span style="font-size:12px;color:#d6e0ee;">&nbsp;·&nbsp;Sistema de Pantallas Informativas · UNRaf</span>
+            </td></tr>
+            <tr><td style="padding:20px;">
+                {% block cuerpo %}{% endblock %}
+            </td></tr>
+            <tr><td style="padding:14px 20px;background:#f7f8fa;font-size:12px;color:#5f6b7a;line-height:1.5;">
+                Te llega porque elegiste recibir correos de avisos de SPUI.
+                Para cambiar qué te llega, a qué hora o dejar de recibirlos:
+                <a href="{{ url_ajustes }}" style="color:#2f4b70;">Ajustes de notificaciones</a>.
+            </td></tr>
+        </table>
+    </td></tr>
+</table>
+</body>
+</html>

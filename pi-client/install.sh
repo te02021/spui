@@ -226,6 +226,14 @@ sudo systemctl daemon-reload
 sudo systemctl disable spui 2>/dev/null || true
 sudo systemctl enable spui
 
+# Reinicio del equipo pedido desde el CMS (diciembre 2026): una unidad de root
+# que escucha el pedido que deja el reproductor en /run/spui y reinicia. Así
+# el reproductor no necesita sudo (ver sistema/spui-reiniciar.path).
+echo "Instalando el reinicio remoto (spui-reiniciar)..."
+sudo cp "$(dirname "$0")/sistema/spui-reiniciar.path" "$(dirname "$0")/sistema/spui-reiniciar.service" /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now spui-reiniciar.path
+
 # 6. Verificación: que el intérprete del servicio tenga todas las dependencias.
 # Sin esto, un error de dependencias recién aparecería como un restart-loop de
 # systemd, que es mucho más difícil de diagnosticar.
