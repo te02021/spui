@@ -504,7 +504,7 @@ El listado muestra arriba cuántas hay activas, listas para activar y expiradas,
 - **Crear:** título, mensaje, prioridad, vencimiento opcional, contenido multimedia opcional para acompañar, y **sonido de alerta opcional** (MP3 o WAV, hasta 5 MB) — se puede escuchar antes de guardar con el reproductor que aparece al elegir el archivo, en la misma fila que el contenido adjunto y el botón (que pasa a decir **Cambiar**). **¿A qué pantallas llega?** se elige con dos fichas, **Todas las pantallas** o **Elegir pantallas** (desde el 15/12/2026). Con la segunda aparece una ficha por pantalla, con su nombre y su edificio, todas del mismo ancho y una al lado de la otra. Si no entran, la fila se desplaza de costado. Se marcan tocándolas.
 - **Editar:** solo si está inactiva. Una alerta activa no se puede editar — hay que desactivarla primero, porque el aviso que ya salió a las pantallas no coincidiría con lo que muestra el panel. Desde acá también se reemplaza o se quita el sonido personalizado (casilla "Quitar sonido personalizado").
 - **Al crear, tres botones** (desde el 15/12/2026):
-  - **Guardar y activar** (violeta, con el rayo): primero revisa el formulario, y si falta algo lo dice debajo de cada campo sin preguntar nada. Con todo completo, abre una confirmación encima del formulario, con el fondo desenfocado, que nombra a qué pantallas va a llegar. Al confirmar, la deja en las pantallas en el momento. El aviso dice a cuántas llega; si alguna tiene el reproductor desconectado o el vencimiento ya pasó, la alerta queda guardada pero inactiva, y el aviso (amarillo) dice por qué.
+  - **Guardar y activar** (violeta, con el rayo): primero revisa el formulario, y si falta algo lo dice debajo de cada campo sin preguntar nada. Con todo completo, abre una confirmación encima del formulario, con el fondo desenfocado, que nombra a qué pantallas va a llegar. Al confirmar, la deja en las pantallas en el momento. El aviso dice a cuántas llega. Si el vencimiento ya pasó, la alerta queda guardada pero inactiva, y el aviso (amarillo) lo dice. Si alguna pantalla tiene el reproductor desconectado, se activa igual: el aviso (amarillo) la nombra, porque la va a mostrar recién cuando vuelva.
   - **Solo guardar** (lo que hace Enter): la deja lista para activar desde el listado. El aviso aclara que todavía no se muestra en ninguna pantalla.
   - **Con vencimiento** (desde el 16/12/2026), los dos botones confirman antes: «Se desactiva sola el **miércoles 16/12 a las 23:45**.» Con **Guardar y activar**, ese texto va en la misma confirmación que nombra las pantallas: nunca se piden dos confirmaciones seguidas.
   - **Cancelar**.
@@ -514,7 +514,7 @@ El listado muestra arriba cuántas hay activas, listas para activar y expiradas,
 - **Desactivar:** los reproductores vuelven a su programación normal (y el sonido se corta al instante).
 - **Eliminar:** solo alertas inactivas.
 - **En la tarjeta,** **Activar** (o **Desactivar**, si está en curso) queda a la vista junto a **Ver**, fuera de **Más** (desde el 15/12/2026). Una alerta en curso no tiene **Más**: no se edita ni se borra mientras está en las pantallas.
-- **Activar** y **Desactivar** quedan bloqueados si alguna pantalla a la que va la alerta tiene su reproductor desconectado (ver 6).
+- **Activar** y **Desactivar** nunca se bloquean (desde el 31/12/2026), aunque alguna pantalla tenga el reproductor desconectado: en una emergencia, las demás tienen que recibirla igual. El aviso (amarillo) nombra las pantallas caídas: la muestran, o la dejan de mostrar, recién cuando vuelven, solas, sin que haya que hacer nada.
 
 **Un reproductor que estaba apagado recibe la alerta apenas se enciende** — el broker guarda el último aviso. Y si MQTT no está disponible, llega igual en la próxima sincronización (tarda más, pero no se pierde).
 
@@ -593,9 +593,10 @@ Los datos se agrupan por hora: con una lectura por minuto, 7 días serían unos 
 - Contenidos: editar, archivar, desarchivar, eliminar y los ítems de un cronograma.
 - Playlists: editar (incluidos sus ítems) y eliminar.
 - Programación: crear, editar, pausar y eliminar reglas.
-- Alertas: activar y desactivar.
 
-El bloqueo lo decide el servidor, no sólo el botón: si el equipo se cae entre que se abrió la página y el clic, la acción se rechaza igual y aparece el aviso. Los botones se habilitan solos cuando el reproductor vuelve a dar señal, y se atenúan solos cuando se cae, sin recargar la página: en **Reproductores** y **Alertas** porque esos listados se actualizan cada 20 segundos, y en **Pantallas, Contenidos, Playlists y Programación** porque el sistema avisa en el momento en que un equipo cambia de estado. Si el aviso no llega (broker MQTT caído), recargar la página muestra el estado real; y si el botón quedó habilitado por error, el servidor rechaza la acción igual.
+Las **alertas** son la excepción (desde el 31/12/2026): se activan y se desactivan aunque haya pantallas caídas, ver 5.
+
+El bloqueo lo decide el servidor, no sólo el botón: si el equipo se cae entre que se abrió la página y el clic, la acción se rechaza igual y aparece el aviso. Los botones se habilitan solos cuando el reproductor vuelve a dar señal, y se atenúan solos cuando se cae, sin recargar la página: en **Reproductores** porque ese listado se actualiza cada 20 segundos, y en **Pantallas, Contenidos, Playlists y Programación** porque el sistema avisa en el momento en que un equipo cambia de estado. Si el aviso no llega (broker MQTT caído), recargar la página muestra el estado real; y si el botón quedó habilitado por error, el servidor rechaza la acción igual.
 
 > Al caerse un equipo, el botón tarda en atenuarse lo que el sistema tarda en darlo por desconectado: hasta unos 3 minutos sin señal (el umbral de 150 s más la revisión que corre cada minuto).
 
