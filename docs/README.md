@@ -161,6 +161,8 @@ Verificados contra código. Si algo "deja de andar", empezar por acá.
 
 40. **Si el reloj del servidor retrocede, los heartbeats de las Pis dan 429 hasta que se corrige** (visto el 29/12/2026, en la prueba final): el límite de pedidos (`config/packages/rate_limiter.yaml`) guarda cuándo termina su minuto con la hora del servidor; al atrasarla, ese minuto queda en el futuro y, pasados unos pocos pedidos, rechaza todo. El sync, con un límite más alto, sigue pasando. Mientras tanto el panel puede marcar Desconectada a una Pi que anda. Se arregla solo cuando la hora del servidor vuelve a la de antes, o en el momento si NTP la corrige (`timedatectl`). Es lo que pasa cuando la VM vuelve de estar suspendida con el reloj atrasado.
 
+41. **Las alertas no se bloquean por un reproductor caído** (desde el 31/12/2026, decisión de Mateo): Activar, Desactivar y «Guardar y activar» andan siempre, y el aviso amarillo nombra las pantallas desconectadas. Es la única excepción al bloqueo de `06` §6.2 que cambia lo que muestra una pantalla: no volver a sumarles `bloquearSiOffline()`. La Pi caída se pone al día con su primer sync al volver. Ver `06` §6.2.
+
 ---
 
 ## 4. Convención de placeholders — no escribir IPs concretas

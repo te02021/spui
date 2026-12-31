@@ -1,5 +1,4 @@
 {% extends '@SPUI/base.html.twig' %}
-{% import '@SPUI/_macros/bloqueo.html.twig' as bloqueo %}
 {% import '@SPUI/_macros/texto.html.twig' as texto %}
 {% block title %}Alertas — SPUI{% endblock %}
 
@@ -24,7 +23,6 @@
 <div id="spui-table-body" data-spui-refresh data-spui-busqueda-zona>
 <div class="spui-lista">
 {% for alerta in alertas %}
-    {% set motivo = spui_alcance.motivoParaEntidad(alerta, ids_offline|default({})) %}
     {% set estado = alerta.activa ? 'grave' : (alerta.haExpirado ? 'apagado' : 'neutro') %}
     <div class="unraf-card spui-item is-{{ estado }}">
         <div class="spui-item-cuerpo">
@@ -76,25 +74,25 @@
                son la acción principal de la sección. Editar y Eliminar quedan en el menú ⋮,
                que sólo aparece si le queda alguna acción (una alerta activa no tiene ninguna). #}
             {% if not alerta.activa and not alerta.haExpirado %}
-                <button type="button" class="unraf-btn spui-btn-activar unraf-btn-sm {{ bloqueo.clase(motivo) }}"
+                <button type="button" class="unraf-btn spui-btn-activar unraf-btn-sm"
                         data-spui-action="{{ path('spui_cms_alertas_activar', {id: alerta.id}) }}"
                         data-spui-title="Activar alerta"
                         data-spui-message="¿Activar «{{ alerta.titulo }}»? Se publicará {% if alerta.esGlobal %}a TODAS las pantallas{% else %}a {{ texto.plural(alerta.pantallas|length, 'pantalla', 'pantallas') }}{% endif %} inmediatamente."
                         data-spui-variant="activar"
                         data-spui-confirm-label="Activar"
-                        {% if motivo %}{{ bloqueo.attrs(motivo) }}{% else %}title="Activar"{% endif %}>
+                        title="Activar">
                     <img src="{{ asset('unraf-ui/icons/lightning.svg') }}" class="spui-action-icon" alt=""> Activar
                 </button>
             {% endif %}
 
             {% if alerta.activa %}
-                <button type="button" class="unraf-btn spui-btn-desactivar unraf-btn-sm {{ bloqueo.clase(motivo) }}"
+                <button type="button" class="unraf-btn spui-btn-desactivar unraf-btn-sm"
                         data-spui-action="{{ path('spui_cms_alertas_desactivar', {id: alerta.id}) }}"
                         data-spui-title="Desactivar alerta"
                         data-spui-message="¿Desactivar «{{ alerta.titulo }}»? Los reproductores dejarán de mostrarla."
                         data-spui-variant="desactivar"
                         data-spui-confirm-label="Desactivar"
-                        {% if motivo %}{{ bloqueo.attrs(motivo) }}{% else %}title="Desactivar"{% endif %}>
+                        title="Desactivar">
                     <img src="{{ asset('unraf-ui/icons/hand-palm.svg') }}" class="spui-action-icon" alt=""> Desactivar
                 </button>
             {% endif %}
