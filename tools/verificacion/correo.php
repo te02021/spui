@@ -169,6 +169,17 @@ try {
     $ver('  «Siguen abiertos» trae lo abierto y no lo silenciado', str_contains($m['html'] ?? '', MARCA . ' sigue abierto en la semana')
         && !str_contains($m['html'] ?? '', MARCA . ' silenciado en la semana'));
     $ver('  y el escaneo de la semana', !$qrId || preg_match('/>\s*1\s*<\/td>/', $m['html'] ?? '') === 1);
+    // El porcentaje con coma decimal, como el panel (31/12/2026: salía «99.8 %»). Con la
+    // plantilla y un reproductor fijo al 99,8 %: el de la base suele dar un número redondo.
+    $pref = $em->getRepository(SPUI\Entity\PreferenciaNotificacion::class)->findOneBy(['usuarioId' => $uid]);
+    $datos = $correo->contenidoSemanal($pref, new DateTimeImmutable());
+    $datos['reproductores'] = [['nombre' => 'prueba', 'conectado_ahora' => true, 'con_datos' => true, 'porcentaje' => 99.8,
+        'conectado_texto' => '6 días 23 h', 'cortes' => 0, 'corte_mas_largo_texto' => '', 'reinicios_pedidos' => 0,
+        'reinicios_ordenados' => 0, 'reinicios_inesperados' => 0, 'problemas_abiertos' => 0]];
+    $twig = (new ReflectionProperty(Symfony\Bundle\FrameworkBundle\Controller\AbstractController::class, 'container'))
+        ->getValue($ctrl)->get('twig');
+    $ver('  el porcentaje con coma decimal («99,8 %»)',
+        str_contains($twig->render('@SPUI/correo/semanal.html.twig', $datos), '99,8 % del tiempo conectado'));
     $r = $ciclo();
     $ver('la misma semana no se repite', $r['semanales'] === 0);
     $sql('UPDATE preferencia_notificacion SET semanal_activo = 0 WHERE usuario_id = ?', [$uid]);

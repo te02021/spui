@@ -31,7 +31,7 @@
                 </div>
                 {% if r.con_datos %}
                     <div style="font-size:14px;margin-top:4px;line-height:1.5;">
-                        <strong style="color:{{ color }};">{{ r.porcentaje }} % del tiempo conectado</strong> ({{ r.conectado_texto }}).
+                        <strong style="color:{{ color }};">{{ r.porcentaje|number_format(1, ',', '.') }} % del tiempo conectado</strong> ({{ r.conectado_texto }}).
                         {% if r.cortes == 0 %}Sin cortes.{% else %}{{ r.cortes }} {{ r.cortes == 1 ? 'corte' : 'cortes' }}, el más largo de {{ r.corte_mas_largo_texto }}.{% endif %}
                     </div>
                     {% set reinicios = r.reinicios_pedidos + r.reinicios_ordenados + r.reinicios_inesperados %}
