@@ -20,8 +20,8 @@ Las pruebas de carga (CP11, CP12) las corre el simulador de `tools/simulador/` y
 | CP08 | Desconexión abrupta visible en el panel | No | ✅ 6 de 6, versión final: 123–166 s (27/11/2026). Versión nueva: 118–206 s (31/12/2026) |
 | CP09 | Solicitud o mensaje sin credenciales, rechazado | No | ✅ 7 vectores × 5 repeticiones, versión final (27/11/2026). Versión nueva: igual (31/12/2026) |
 | CP10 | Encendido y apagado programado | **Sí** | ✅ Monitor Philips: apagado, encendido y brillo real al 30 % (28/10/2026). Smart TV sin CEC: corte de señal, encendido solo y brillo por software (29/12/2026). Falta un TV con CEC |
-| CP11 | Carga con 50 simulados: error < 1 %, API < 500 ms (p95) | No | ✅ Cumple en la VM que ensaya el servidor: 0 %, p95 84 ms (04/12/2026). Antes, en desarrollo (13/10) |
-| CP12 | Alerta simultánea a 100 simulados, < 5 s | No | ✅ Cumple en la VM que ensaya el servidor: el último a 0,05 s (04/12/2026). Antes, en desarrollo (13 y 15/10) |
+| CP11 | Carga con 50 simulados: error < 1 %, API < 500 ms (p95) | No | ✅ Cumple en la VM que ensaya el servidor: 0 %, p95 84 ms (04/12/2026). Versión de cierre: 0 %, p95 64 ms (02/01/2027). Antes, en desarrollo (13/10) |
+| CP12 | Alerta simultánea a 100 simulados, < 5 s | No | ✅ Cumple en la VM que ensaya el servidor: el último a 0,05 s (04/12/2026). Versión de cierre: 0,04 s (02/01/2027). Antes, en desarrollo (13 y 15/10) |
 | CP13 | Usabilidad: evaluación heurística sin problemas de severidad 3 o 4 sin resolver | — (inspección, sin usuarios) | ✅ 15/12/2026: el único de severidad 3 (H1) se corrigió, y la segunda pasada no encontró ninguno de severidad 3 o 4. `pruebas/2026-12-15_evaluacion_heuristica.md` |
 
 ### 1.1. Lo que falta y de qué depende
@@ -492,9 +492,11 @@ Los corre el simulador (`tools/simulador/simulador.py carga` y `alerta`), y cada
 | CP12, 15/10/2026, 100 × 10 rondas, después de las mejoras | Último reproductor a 0,29 s ✅ | `pruebas/2026-10-15_1314_alerta.md` |
 | **CP11, 04/12/2026, VM local (2 núcleos, 3,8 GB, HTTPS, `prod`), 50 × 10 min** | 0 % de error, p95 84 ms ✅ | `pruebas/2026-12-04_1433_carga.md` |
 | **CP12, 04/12/2026, VM local, 100 × 10 rondas** | Último reproductor a 0,05 s, 1000 de 1000 ✅ | `pruebas/2026-12-04_1443_alerta.md` |
+| **CP11, 02/01/2027, VM local, versión de cierre (`3d50f42`), 50 × 10 min** | 0 % de error, p95 64 ms ✅ | `pruebas/2027-01-02_1345_carga.md` |
+| **CP12, 02/01/2027, VM local, versión de cierre, 100 × 10 rondas** | Último reproductor a 0,04 s, 1000 de 1000 ✅ | `pruebas/2027-01-02_1355_alerta.md` |
 | Ráfagas, 04/12/2026, VM local, 10 / 25 / 50 / 100 simultáneos | 0 errores; el último a 0,23 / 0,58 / 0,97 / 1,76 s | `pruebas/2026-12-04_14{46,48,51,53}_rafaga.md` |
 
-Análisis de las corridas en la VM, con la comparación con desarrollo: `pruebas/2026-12-04_analisis.md`. **No se repiten en la VM real** (decisión de Mateo, 15/12/2026): la VM local se armó igual a propósito. Que la real comparta la CPU con otras apps queda como limitación.
+Análisis de las corridas en la VM, con la comparación con desarrollo: `pruebas/2026-12-04_analisis.md`. La repetición sobre la versión de cierre, comparada con el 04/12: `pruebas/2027-01-02_analisis.md` (la respuesta del sync fue más chica porque la playlist que copian los simulados tenía 1 ítem). **No se repiten en la VM real** (decisión de Mateo, 15/12/2026): la VM local se armó igual a propósito. Que la real comparta la CPU con otras apps queda como limitación.
 
 ### CP13 — Usabilidad (evaluación heurística)
 
@@ -519,6 +521,43 @@ Análisis de las corridas en la VM, con la comparación con desarrollo: `pruebas
 ## 4. Registro de corridas
 
 Las planillas completas de cada corrida se agregan debajo, con la fecha. La más reciente va primero.
+
+### 02/01/2027 — Pruebas de cierre para el Informe, en la VM y con la Pi
+
+**Condiciones.** La VM de ensayo y la Pi del banco, con un Smart TV, y la PC del panel, todo en el mismo lugar; la VM por Tailscale. Versión `3d50f42` en la VM y en la Pi, el mismo código que `main` en `50cf324`. Los cortes de red, con la función `cortar drop` de `/opt/spui/pruebas/red.sh`: una regla de nftables en la Pi que descarta lo que sale hacia la VM por 80, 443, 1883 y 8883, con el SSH andando. Las horas de Activar y Desactivar, del registro de acceso de Apache (segundos enteros); las de la Pi, de `journalctl -u spui`.
+
+**1. El Historial después de un corte de más de una hora (el arreglo de `#29`) — ✅.**
+- Corte de 12:05:18 a 13:15:06: 1 h 9 min 48 s.
+- La Pi sincronizó a las 13:15:27, 21 s después, y no anotó «rechazó los eventos».
+- En `var/log/spui/` de la VM, ningún `UniqueConstraintViolation` ni `CRITICAL` después del de las 09:45:30, anterior al arreglo.
+- En el Historial, los cuatro eventos del corte, una vez cada uno:
+
+  | Hora | Evento | Lo anotó |
+  |---|---|---|
+  | 12:04:48 | Se desconectó: sin señal desde las 12:04 | el CMS |
+  | 12:05:53 | Dejó de sincronizar con el servidor | la Pi |
+  | 13:15:27 | Volvió a sincronizar, después de 1 h 9 min | la Pi |
+  | 13:15:31 | Se conectó, después de 1 h 10 min sin señal | el CMS |
+
+  La desconexión figura con la hora de la última señal, que puede ser hasta 60 s anterior al corte (`HistorialReproductorService`, `registrar(..., $ultimaSenal)`).
+
+**2. Una alerta activada y desactivada con la Pi sin red (31/12, `#25`) — ✅.** Alerta «Prueba», para todas las pantallas.
+
+| Paso | Corte | Panel: desconectada | Panel | Red de vuelta | En la Pi |
+|---|---|---|---|---|---|
+| Activar | 13:22:41 | 13:24 | Activar 13:25:17, aviso amarillo con la pantalla | 13:26 | `Sync OK ... alerta=12` 13:26:23: **1 min 6 s después de activar**. Por MQTT, retenida, a las 13:26:45: se ignora por ser la misma |
+| Desactivar | 13:28 | 13:30 | Desactivar 13:30:24, aviso amarillo con la pantalla | 13:30:46 | «El sync no reporta alerta activa» 13:31:23: **37 s después de volver la red** |
+
+El «desactivada» por MQTT no se retiene y se pierde sin red: la Pi se entera por la sincronización. Sin red reintenta cada 30 ± 10 s, y volver a conectarse no adelanta el reintento, así que la demora después de volver la red llega, como mucho, a unos 50 s, dentro de los 60 s de CP06. Se decidió dejarlo así (Mateo, 02/01/2027).
+
+**3. Cambio de Wi-Fi real con la VM por Tailscale (`09` §16.5) — ✅.** La segunda red fue el hotspot de un celular, cargado con `09` §6.3 con prioridad 1 y borrado al terminar. El cambio, con `systemd-run --on-active=3 nmcli connection up`.
+- Al hotspot a las 13:37:05: `getent hosts` resolvió la VM, sin `NameResolution`, y MQTT no se cortó. **Sincronizar** desde el panel: `Sync OK` a las 13:39:29.
+- De vuelta a las 13:39:58: **Sincronizar**, `Sync OK` a las 13:40:06.
+- El panel la mostró Conectada todo el tiempo. El Historial anotó sólo los dos «Cambió de red» (79 % y 91 %).
+
+**4. CP11 y CP12 repetidos en la VM — ✅.** §3, «CP11 y CP12». Con el correo de avisos apagado en la VM durante las dos corridas (`11` §1.2) y encendido al terminar.
+
+**5. El contraste del turquesa en el tema claro (`#32`) — ✅.** `#147C80`: 4,62:1, medido sobre la imagen que dibuja la Pi, antes 2,9:1. Llevado a la VM y a la Pi, y visto en el TV. Al mirarlo en el panel apareció el defecto de los selectores que corrían el modal en una ventana baja, y se corrigió en `#33`.
 
 ### 30 y 31/12/2026 — CP01, CP03 a CP09 y R1 sobre la versión nueva, por log, con la VM
 
