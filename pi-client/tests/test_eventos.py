@@ -11,6 +11,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 from datetime import datetime, timezone
 from unittest import mock
@@ -325,6 +326,31 @@ class HeartbeatEventosTest(ConDirectorio):
         cliente = ClienteFalso()
         HeartbeatSender(cliente, registro_eventos=r)._enviar()
         self.assertEqual([len(l) for l in cliente.lotes], [200, 200, 50])
+        self.assertEqual(r.cantidad(), 0)
+
+    def test_dos_envios_a_la_vez_no_mandan_el_mismo_evento(self):
+        # 02/01/2027: el hilo del heartbeat y el «Volvió» de un corte mandaron
+        # el mismo lote a la vez, y el servidor respondió 500 al segundo.
+        import threading
+        r = self.registro(reloj=RelojFalso(), boot_id='a')
+        for i in range(450):
+            r.registrar('red', 'info', f'E{i}')
+
+        class ClienteLento(ClienteFalso):
+            def enviar_eventos(self, lote):
+                time.sleep(0.05)   # lo que tarda el servidor: el otro hilo llega mientras tanto
+                return super().enviar_eventos(lote)
+
+        cliente = ClienteLento()
+        hb = HeartbeatSender(cliente, registro_eventos=r)
+        hilos = [threading.Thread(target=hb.enviar_eventos_ahora) for _ in range(2)]
+        for h in hilos:
+            h.start()
+        for h in hilos:
+            h.join(5)
+        uids = [e['uid'] for lote in cliente.lotes for e in lote]
+        self.assertEqual(len(uids), 450)
+        self.assertEqual(len(set(uids)), 450)
         self.assertEqual(r.cantidad(), 0)
 
     def test_problemas_nuevos_y_resueltos_sin_contar_el_detalle(self):
