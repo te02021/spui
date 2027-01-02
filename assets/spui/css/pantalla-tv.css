@@ -15,7 +15,11 @@
     display: flex; flex-direction: column; overflow: hidden;
     font-family: 'Museo', sans-serif; font-weight: 300; line-height: 1.2;
 }
-.spui-tv--clara { background: #f4f7fa; color: #1f2d3b; }
+/* --tv-turquesa-texto: el turquesa de los textos (título del cronograma y rótulo del QR).
+   En el tema claro, más oscuro que el de la marca: 4,6:1 sobre el fondo, contra 2,9:1,
+   que no llegaba al 3:1 de WCAG para letra grande (02/01/2027). Las franjas y los bordes
+   siguen con --tv-turquesa. Igual en pi-client/spui/tv.py (TEMAS, 'turquesa_texto'). */
+.spui-tv--clara { background: #f4f7fa; color: #1f2d3b; --tv-turquesa-texto: #147C80; }
 .spui-tv--oscura { background: linear-gradient(160deg, #2c4762 0%, var(--tv-azul-osc) 70%); color: #fff; }
 .spui-tv b, .spui-tv strong, .spui-tv h1 { font-weight: 700; }
 .spui-tv p, .spui-tv h1 { margin: 0; }
@@ -60,7 +64,7 @@
 .tv-qrbox { margin: auto; display: flex; align-items: center; gap: 120px; padding: 0 40px; max-height: 100%; }
 .tv-qr-txt { max-width: 900px; }
 .tv-kicker { display: inline-block; font-size: 32px; font-weight: 700; text-transform: uppercase; letter-spacing: .12em;
-    color: var(--tv-turquesa); padding-bottom: 12px; border-bottom: 6px solid var(--tv-turquesa); }
+    color: var(--tv-turquesa-texto, var(--tv-turquesa)); padding-bottom: 12px; border-bottom: 6px solid var(--tv-turquesa); }
 .tv-qr-txt p { font-weight: 700; font-size: 80px; line-height: 1.1; margin-top: 40px; overflow-wrap: anywhere; }
 .tv-qr-marco { flex: none; background: #fff; padding: 36px; border-radius: 28px; box-shadow: 0 16px 40px rgba(20, 35, 55, .18); }
 .tv-qr-marco img, .tv-qr-pendiente { width: 600px; height: 600px; display: block; }
@@ -69,7 +73,7 @@
 
 /* Cronograma: tabla centrada, las filas que entren por página */
 .tv-crono-tit { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 20px; }
-.tv-crono-tit small { font-size: 28px; text-transform: uppercase; letter-spacing: .12em; font-weight: 700; color: var(--tv-turquesa); }
+.tv-crono-tit small { font-size: 28px; text-transform: uppercase; letter-spacing: .12em; font-weight: 700; color: var(--tv-turquesa-texto, var(--tv-turquesa)); }
 .tv-crono-tit h1 { font-size: 64px; line-height: 1; margin-top: 6px; }
 .tv-crono-ref { display: flex; align-items: center; gap: 36px; font-size: 26px; }
 .tv-ref::before { content: ''; display: inline-block; width: 10px; height: 30px; border-radius: 4px; vertical-align: -6px; margin-right: 12px; }
