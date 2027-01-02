@@ -74,6 +74,13 @@ class HeartbeatSender(threading.Thread):
         # El Historial: de dónde salen los eventos a mandar (spui/eventos.py),
         # y lo que se revisa en cada vuelta para anotar cambios (la red).
         self._registro = registro_eventos
+        # Un solo envío del Historial a la vez (02/01/2027): lo mandan este hilo
+        # y el ciclo principal (el «Volvió» de un corte, el «recibido» de un
+        # reinicio). Al volver la red salían los dos con el mismo lote, y el
+        # servidor respondió 500 al segundo. El que llega segundo espera y
+        # manda sólo lo que quede: no se saltea, porque el reinicio necesita
+        # que su «recibido» salga antes de cerrar el programa.
+        self._envio_eventos = threading.Lock()
         self._tareas = tareas or []
         # Lo que ya se informó al Historial, guardado para el próximo arranque
         # (21/12/2026): sin esto, después de cada reinicio la Pi volvía a
@@ -204,16 +211,17 @@ class HeartbeatSender(threading.Thread):
             self._enviar_eventos()
 
     def _enviar_eventos(self) -> None:
-        for _ in range(_LOTES_POR_VUELTA):
-            lote = self._registro.pendientes()
-            if not lote:
-                return
-            recibidos = self._client.enviar_eventos(lote)
-            if not recibidos:
-                return   # sin red o el CMS no respondió: quedan para la próxima vuelta
-            self._registro.confirmar(recibidos)
-            if len(lote) < _eventos.LOTE:
-                return
+        with self._envio_eventos:
+            for _ in range(_LOTES_POR_VUELTA):
+                lote = self._registro.pendientes()
+                if not lote:
+                    return
+                recibidos = self._client.enviar_eventos(lote)
+                if not recibidos:
+                    return   # sin red o el CMS no respondió: quedan para la próxima vuelta
+                self._registro.confirmar(recibidos)
+                if len(lote) < _eventos.LOTE:
+                    return
 
     def detener(self) -> None:
         self._stop.set()
