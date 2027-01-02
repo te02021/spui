@@ -76,55 +76,87 @@ final class HistorialReproductorService
             $porUid[$uid] = $e;
         }
 
-        $yaEstaban = array_flip($this->repo->uidsExistentes($reproductor, array_keys($porUid)));
         $em = $this->doctrine->getManager('SPUI');
+        $con = $em->getConnection();
         $ahora = new DateTimeImmutable();
         $nuevos = 0;
         $guardados = [];
-        foreach ($porUid as $uid => $e) {
-            if (isset($yaEstaban[$uid])) {
-                continue;
-            }
-            $tipo = mb_substr(preg_replace('/[^a-z_]/', '', strtolower((string) ($e['tipo'] ?? ''))), 0, 20);
-            $mensaje = trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string) ($e['mensaje'] ?? '')) ?? '');
-            // Tope de seguridad para lo que manda la Pi: sus mensajes son de
-            // unos cientos de caracteres; uno de más de 2000 no es de SPUI.
-            if (mb_strlen($mensaje) > self::MENSAJE_MAX) {
-                $descartados++;
-                continue;
-            }
-            if ($tipo === '' || in_array($tipo, self::SOLO_CMS, true) || $mensaje === '') {
-                $descartados++;
-                continue;
-            }
-            $nivel = (string) ($e['nivel'] ?? 'info');
-            [$cuando, $aproximada] = $this->hora($e['ocurrido_en'] ?? null, $ahora);
 
-            $evento = (new EventoReproductor())
-                ->setReproductor($reproductor)
-                ->setUid($uid)
-                ->setTipo($tipo)
-                ->setNivel(isset(EventoReproductor::NIVELES[$nivel]) ? $nivel : 'info')
-                ->setMensaje($mensaje)
-                ->setDatos($this->datos($e['datos'] ?? null))
-                ->setOcurridoEn($cuando)
-                ->setHoraAproximada($aproximada || !empty($e['hora_aproximada']))
-                ->setOrigen(EventoReproductor::ORIGEN_PI);
-            $em->persist($evento);
-            $guardados[] = $evento;
-            $nuevos++;
+        // Con la fila del reproductor bloqueada, desde ver qué uid ya están
+        // hasta grabar los nuevos (02/01/2027): la Pi puede mandar el mismo lote
+        // dos veces a la vez (el hilo del heartbeat y el «Volvió» de un corte,
+        // o un reintento por tiempo de espera mientras el primero todavía
+        // graba). Sin esto, los dos veían «ninguno está» y el segundo chocaba
+        // con uq_evento_reproductor_uid: HTTP 500 en la VM, al volver la red
+        // tras 12 h sin conexión. Con el bloqueo, el segundo espera al primero,
+        // ve sus uid ya grabados y los confirma como un reenvío. Mismo patrón
+        // que ReinicioRemotoService::pedir().
+        if ($porUid === []) {
+            $this->avisarDescartados($reproductor, $descartados);
+            return ['recibidos' => [], 'nuevos' => 0, 'eventos' => []];
+        }
+        $con->beginTransaction();
+        try {
+            $con->executeQuery('SELECT id FROM reproductor WHERE id = ? FOR UPDATE', [$reproductor->getId()]);
+            $yaEstaban = array_flip($this->repo->uidsExistentes($reproductor, array_keys($porUid)));
+            foreach ($porUid as $uid => $e) {
+                if (isset($yaEstaban[$uid])) {
+                    continue;
+                }
+                $tipo = mb_substr(preg_replace('/[^a-z_]/', '', strtolower((string) ($e['tipo'] ?? ''))), 0, 20);
+                $mensaje = trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string) ($e['mensaje'] ?? '')) ?? '');
+                // Tope de seguridad para lo que manda la Pi: sus mensajes son de
+                // unos cientos de caracteres; uno de más de 2000 no es de SPUI.
+                if (mb_strlen($mensaje) > self::MENSAJE_MAX) {
+                    $descartados++;
+                    continue;
+                }
+                if ($tipo === '' || in_array($tipo, self::SOLO_CMS, true) || $mensaje === '') {
+                    $descartados++;
+                    continue;
+                }
+                $nivel = (string) ($e['nivel'] ?? 'info');
+                [$cuando, $aproximada] = $this->hora($e['ocurrido_en'] ?? null, $ahora);
+
+                $evento = (new EventoReproductor())
+                    ->setReproductor($reproductor)
+                    ->setUid($uid)
+                    ->setTipo($tipo)
+                    ->setNivel(isset(EventoReproductor::NIVELES[$nivel]) ? $nivel : 'info')
+                    ->setMensaje($mensaje)
+                    ->setDatos($this->datos($e['datos'] ?? null))
+                    ->setOcurridoEn($cuando)
+                    ->setHoraAproximada($aproximada || !empty($e['hora_aproximada']))
+                    ->setOrigen(EventoReproductor::ORIGEN_PI);
+                $em->persist($evento);
+                $guardados[] = $evento;
+                $nuevos++;
+            }
+            if ($nuevos > 0) {
+                $em->flush();
+            }
+            $con->commit();
+        } catch (\Throwable $e) {
+            if ($con->isTransactionActive()) {
+                $con->rollBack();
+            }
+            throw $e;
         }
         if ($nuevos > 0) {
-            $em->flush();
             $this->publisher->avisar([(int) $reproductor->getId()]);
         }
+        $this->avisarDescartados($reproductor, $descartados);
+
+        return ['recibidos' => array_keys($porUid), 'nuevos' => $nuevos, 'eventos' => $guardados];
+    }
+
+    private function avisarDescartados(Reproductor $reproductor, int $descartados): void
+    {
         if ($descartados > 0) {
             $this->logger->warning('SPUI: {n} evento(s) del reproductor {hostname} con formato inválido: se descartan.', [
                 'n' => $descartados, 'hostname' => $reproductor->getHostname(),
             ]);
         }
-
-        return ['recibidos' => array_keys($porUid), 'nuevos' => $nuevos, 'eventos' => $guardados];
     }
 
     /**
