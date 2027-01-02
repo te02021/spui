@@ -1202,7 +1202,12 @@ a.spui-paginacion-btn:hover { background: #eef4fa; border-color: #9fb6cc; color:
     transition:
         transform .25s cubic-bezier(.34,1.56,.64,1),
         opacity .2s ease;
+    /* clip y no hidden: con hidden el marco se puede desplazar por código (un
+       foco o un scrollIntoView de algo de adentro), y el modal quedaba corrido
+       con el título afuera. Sólo se desplaza el cuerpo. hidden queda de
+       respaldo para un navegador sin clip. */
     overflow: hidden;
+    overflow: clip;
     position: relative;
 }
 .spui-abm-overlay.is-open .spui-abm-modal {
@@ -2861,6 +2866,13 @@ html.spui-sidebar-plegado .spui-sidebar-plegar img { transform: rotate(180deg); 
    lectores de pantalla), con la etiqueta como botón. */
 .spui-opciones { display: inline-flex; flex-wrap: wrap; border: 1px solid #cfd8e1; border-radius: 8px; overflow: hidden; background: #fff; max-width: 100%; }
 .spui-opcion-input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+/* El radio invisible tiene que quedar junto a su etiqueta. Sin un ancestro
+   posicionado cerca, su caja de referencia era el modal entero y quedaba fuera
+   de la vista en una ventana baja o en el celular: al tocar la opción, el foco
+   lo buscaba y desplazaba el marco del modal (el título desaparecía arriba y
+   quedaba un espacio blanco abajo; 02/01/2027). */
+.spui-opciones,
+:has(> .spui-opcion-input) { position: relative; }
 .spui-opcion {
     margin: 0; padding: .45rem .9rem; font-size: .9rem; font-weight: 600; color: #2b3a4a; cursor: pointer;
     border-left: 1px solid #cfd8e1; transition: background-color .15s ease, color .15s ease; user-select: none;

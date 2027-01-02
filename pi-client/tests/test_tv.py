@@ -86,6 +86,28 @@ class ReglasTest(unittest.TestCase):
         self.assertIsNone(filas[0]['fin'])
 
 
+class ContrasteTest(unittest.TestCase):
+    """El turquesa de los textos sobre el fondo de cada tema: al menos 3:1, lo que
+    pide WCAG para letra grande (02/01/2027: en el claro daba 2,9:1)."""
+
+    @staticmethod
+    def _contraste(a, b):
+        def lum(c):
+            c = [x / 255 for x in c]
+            c = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+            return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+        l1, l2 = sorted((lum(a), lum(b)), reverse=True)
+        return (l1 + 0.05) / (l2 + 0.05)
+
+    def test_el_turquesa_de_los_textos_se_lee_en_el_tema_claro(self):
+        t = tv.TEMAS['clara']
+        self.assertGreaterEqual(self._contraste(t['turquesa_texto'], t['fondo']), 3.0)
+
+    def test_en_el_oscuro_sigue_el_de_la_marca(self):
+        self.assertEqual(tv.TEMAS['oscura']['turquesa_texto'], tv.TURQUESA)
+        self.assertGreaterEqual(self._contraste(tv.TURQUESA, tv.AZUL_OSC), 3.0)
+
+
 @unittest.skipUnless(_PIL, 'Pillow no instalado')
 class DibujoTest(unittest.TestCase):
     def setUp(self):
