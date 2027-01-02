@@ -221,6 +221,7 @@ Para ver la calidad de la señal: `nmcli -f IN-USE,SSID,SIGNAL,CHAN device wifi 
 - Las redes del campus relevadas (clave fija, sin portal) están en `08_pendientes_vm.md` §2. Con un portal de usuario y contraseña esto no alcanza.
 - Por cable no hace falta nada: toma IP sola.
 - **Al llegar**, sin SSH todavía: si el panel la muestra **Conectado**, entró. Si no, conectarle teclado y monitor y revisar con `nmcli device status`.
+- **Si el servidor es la VM de ensayo, que se alcanza por Tailscale,** la Pi tiene que tener su nombre en `/etc/hosts` **antes** de llevarla (§16.5). Sin eso, al conectarse a otra Wi-Fi puede perder el DNS de Tailscale: entra por SSH pero no resuelve el servidor (`NameResolutionError` en `journalctl -u spui`), sigue con su caché y el panel la muestra Desconectada. El arreglo del momento es `sudo systemctl restart tailscaled`; el de fondo, §16.5.
 
 ---
 
@@ -699,6 +700,8 @@ SPUI_MQTT_SALT=<el mismo SPUI_MQTT_SALT que tiene el CMS>
 >
 > ⚠️ **`MQTT_HOST` es un nombre, nunca una IP:** el del servidor, o en desarrollo el del broker que se agregó al `/etc/hosts` en el paso 11.1. Una IP no coincide con el certificado, y el default `127.0.0.1` apuntaría a la propia Pi, donde no hay broker.
 >
+> Si `<servidor>` es la **VM de ensayo**, con su nombre de Tailscale: además, §16.5.
+>
 > ⚠️ **`MQTT_CA_CERT` vacío** quiere decir "las autoridades certificantes del sistema": es lo correcto con un certificado público (Let's Encrypt). Sólo en desarrollo apunta al `ca.crt` propio del broker.
 >
 > ⚠️ **`SPUI_MQTT_SALT` tiene que ser idéntico al del CMS.** El broker no acepta conexiones anónimas: el usuario de la Pi es `spui-repro-<id>` y su contraseña se calcula sola a partir de la API key y este salt, así que no hay usuario ni contraseña MQTT para cargar a mano. Con el salt mal copiado, el broker la rechaza y la Pi sigue sincronizando por HTTP, pero **sin alertas instantáneas ni telemetría**. El valor lo tiene quien administra el CMS (está en su `.env.local.php`).
@@ -1056,7 +1059,29 @@ sudo cp -p /etc/spui/spui.env.vm /etc/spui/spui.env && sudo systemctl restart sp
 - **El reproductor tiene que existir en los dos CMS con la misma API key.** En la VM de ensayo es así porque su base se copió de la de desarrollo. En un servidor con la base vacía, se lo da de alta ahí (§9) y se usa su API key nueva.
 - **Su usuario del broker también.** En un broker nuevo se crea a mano una vez: `08_pendientes_vm.md` §3, paso 3.
 - **Con el cortafuegos de §18**, la Pi sólo puede salir hacia el servidor que dice `spui.env`. El cambio lo toma sola en hasta 5 minutos; para que sea al instante: `sudo bash /opt/spui/hardening/endurecer.sh cortafuegos-refrescar`.
+- **Con la VM**, la Pi necesita su nombre en `/etc/hosts` (§16.5).
 - **Verificar** con `journalctl -u spui -n 30 --no-pager | grep -E 'Sync OK|MQTT listener conectado'`.
+
+### 16.5. La VM de ensayo por Tailscale: su nombre en `/etc/hosts`
+
+**Por qué (02/01/2027).** La Pi llega a la VM de ensayo por su nombre de Tailscale (`<servidor>`, el `*.ts.net`), y ese nombre lo resuelve el DNS de Tailscale. Pero en Raspberry Pi OS quien escribe `/etc/resolv.conf` es NetworkManager, y lo reescribe cada vez que se conecta a una red: la Pi pasó a otra Wi-Fi, NetworkManager puso los DNS del router y quitó el de Tailscale (`100.100.100.100`). Tailscale siguió conectado (había SSH), pero el cliente no resolvía el servidor (`NameResolutionError` en el heartbeat y el sync): siguió con su caché, no tomó cambios del panel y la VM la marcó Desconectada. `sudo systemctl restart tailscaled` lo arregló, porque Tailscale vuelve a escribir su DNS al arrancar, pero se repetiría con cada cambio o reconexión de la Wi-Fi.
+
+**El arreglo de fondo:** el nombre de la VM con su IP de Tailscale en `/etc/hosts`, que se consulta antes que cualquier DNS. Esa IP no cambia aunque cambie la red (§16), el nombre sigue siendo el del certificado, y el cortafuegos de §18 también la toma, porque resuelve el servidor con `getent`, que lee `/etc/hosts`. Cambiar de Wi-Fi deja de importar. Con el servidor de la intranet no hace falta: su nombre lo resuelve el DNS común.
+
+**La IP de la VM:** en la VM, `tailscale ip -4` → `<ip_tailscale_de_la_vm>`.
+
+**En la Pi:**
+
+```bash
+grep -n "<servidor>" /etc/hosts        # si ya hay una línea con ese nombre, corregirla en vez de sumar otra
+echo "<ip_tailscale_de_la_vm> <servidor>" | sudo tee -a /etc/hosts
+getent hosts <servidor>                # tiene que dar <ip_tailscale_de_la_vm>
+sudo bash /opt/spui/hardening/endurecer.sh cortafuegos-refrescar   # sólo con el cortafuegos de §18
+journalctl -u spui -n 30 --no-pager | grep -E 'Sync OK|MQTT listener conectado'
+```
+
+- **Si la VM se vuelve a registrar en Tailscale** (otra cuenta, o se borró el equipo en la consola), su IP cambia: corregir la línea.
+- **Para comprobar que ya no depende del DNS,** cambiar de Wi-Fi (o `sudo nmcli connection up "<nombre_conexion>"`) y, al minuto, el mismo `journalctl`: tiene que seguir el `Sync OK`.
 
 ---
 

@@ -163,6 +163,8 @@ Verificados contra código. Si algo "deja de andar", empezar por acá.
 
 41. **Las alertas no se bloquean por un reproductor caído** (desde el 31/12/2026, decisión de Mateo): Activar, Desactivar y «Guardar y activar» andan siempre, y el aviso amarillo nombra las pantallas desconectadas. Es la única excepción al bloqueo de `06` §6.2 que cambia lo que muestra una pantalla: no volver a sumarles `bloquearSiOffline()`. La Pi caída se pone al día con su primer sync al volver. Ver `06` §6.2.
 
+42. **Una Pi que llega a la VM de ensayo por Tailscale pierde el servidor al cambiar de Wi-Fi si no tiene su nombre en `/etc/hosts`** (02/01/2027): NetworkManager reescribe `/etc/resolv.conf` y saca el DNS de Tailscale. Síntoma: SSH anda, pero el journal dice `NameResolutionError` y el panel la muestra Desconectada. Del momento: `sudo systemctl restart tailscaled`; de fondo: `09` §16.5.
+
 ---
 
 ## 4. Convención de placeholders — no escribir IPs concretas
@@ -176,6 +178,7 @@ Las direcciones IP de este sistema **no son estables**: host del CMS y reproduct
 | `<ip_del_host>` | PC/servidor donde corre el CMS (Apache) y Mosquitto | Windows: `ipconfig` · Linux: `hostname -I` |
 | `<ip_de_la_pi>` | Reproductor Raspberry Pi | En la Pi: `hostname -I` · o escaneo de red |
 | `<ip_tailscale_del_host>` / `<ip_tailscale_de_la_pi>` | IP `100.x.y.z` que Tailscale le da a cada equipo (acceso remoto de desarrollo, `09` §16). No cambia con la red | En cada equipo: `tailscale ip -4` |
+| `<ip_tailscale_de_la_vm>` | IP `100.x.y.z` de la VM de ensayo en Tailscale: va en el `/etc/hosts` de la Pi junto a su nombre (`09` §16.5). No cambia con la red | En la VM: `tailscale ip -4` |
 | `<mac_de_la_pi>` | MAC del reproductor (para reservas DHCP) | En la Pi: `ip link show wlan0` / `eth0` |
 | `<tu_usuario>` | Usuario del sistema en la Pi | El definido en el Imager; confirmar con `whoami` |
 | `<nombre_conexion>` | Perfil de NetworkManager | `nmcli -t -f NAME,DEVICE connection show --active` |
