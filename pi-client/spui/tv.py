@@ -48,12 +48,18 @@ TEMAS = {
         'pie': ((0xe6, 0xec, 0xf2), 1.0),
         'fila': (BLANCO, 1.0), 'curso': ((0xe7, 0xf6, 0xf6), 1.0), 'sombra': True,
         'aula': AZUL,
+        # El turquesa de los textos (el título del cronograma y el rótulo del QR),
+        # más oscuro que el de la marca: sobre este fondo, 4,6:1 contra 2,9:1,
+        # que no llegaba al 3:1 de WCAG para letra grande (02/01/2027). Las
+        # franjas y los bordes siguen con TURQUESA. Igual en pantalla-tv.css.
+        'turquesa_texto': (0x14, 0x7C, 0x80),
     },
     'oscura': {
         'fondo': None, 'texto': BLANCO,   # fondo: degradé, ver _fondo()
         'pie': (NEGRO, .18),
         'fila': (BLANCO, .07), 'curso': (TURQUESA, .28), 'sombra': False,
         'aula': AMARILLO,
+        'turquesa_texto': TURQUESA,   # sobre el degradé ya cumple (3,1 a 3,8:1)
     },
 }
 
@@ -265,7 +271,7 @@ class Dibujante:
         elif tipo == 'imagen':
             self._imagen(lienzo, caja, archivo)
         elif tipo == 'qr':
-            self._qr(lienzo, caja, contenido.get('titulo') or '', archivo, color)
+            self._qr(lienzo, caja, contenido.get('titulo') or '', archivo, color, TEMAS[tema]['turquesa_texto'])
         elif cr is not None:
             lam = self._cronograma(lienzo, caja, cr, contenido.get('titulo') or '', tema, ahora, institucional)
 
@@ -581,7 +587,7 @@ class Dibujante:
         img = img.resize(tam, Image.LANCZOS)
         lienzo.alpha_composite(img, (round(x0 + (x1 - x0 - tam[0]) / 2), round(y0 + (y1 - y0 - tam[1]) / 2)))
 
-    def _qr(self, lienzo, caja, titulo: str, ruta: Optional[str], color) -> None:
+    def _qr(self, lienzo, caja, titulo: str, ruta: Optional[str], color, acento=TURQUESA) -> None:
         x0, y0, x1, y1 = caja
         # Texto: "Escaneá con tu celular" y el título, achicándolo hasta 640 px de alto.
         fk = self._fuente(32)
@@ -604,7 +610,7 @@ class Dibujante:
         total = ancho_t + 120 + marco
         x = (x0 + x1) / 2 - total / 2
         y_txt = (y0 + y1) / 2 - alto_txt / 2
-        self._escribir(lienzo, x, y_txt, 32 * 1.2, kicker, fk, TURQUESA, 1, esp)
+        self._escribir(lienzo, x, y_txt, 32 * 1.2, kicker, fk, acento, 1, esp)
         self._rect(lienzo, (x, y_txt + 32 * 1.2 + 12, x + ancho_k, y_txt + alto_k), TURQUESA)
         y = y_txt + alto_k + 40
         for r in renglones:
@@ -643,7 +649,7 @@ class Dibujante:
 
         # Título: "CRONOGRAMA DE HOY" y el edificio.
         fs = self._fuente(28)
-        self._escribir(lienzo, x0, y0, 28 * 1.2, 'CRONOGRAMA DE HOY', fs, TURQUESA, 1, 28 * .12)
+        self._escribir(lienzo, x0, y0, 28 * 1.2, 'CRONOGRAMA DE HOY', fs, t['turquesa_texto'], 1, 28 * .12)
         fh = self._fuente(64)
         nombre = cr.get('edificio') or titulo
         y_h1 = y0 + 28 * 1.2 + 6
